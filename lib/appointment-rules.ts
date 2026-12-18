@@ -7,10 +7,15 @@
  *
  * Decisões de produto citadas (D-xx) estão em `docs/decisoes.md`.
  */
+import {
+  fromClinicWallClock,
+  toClinicWallClock,
+  toMillis,
+  type Instant,
+} from './clinic-time'
 import { ACTIONS, type Action, type Appointment, type Status } from './types'
 
-/** Um instante: `Date` ou milissegundos desde a época (D-01). */
-export type Instant = Date | number
+export type { Instant }
 
 export interface ActionAvailability {
   readonly action: Action
@@ -23,12 +28,7 @@ export type ApplyResult =
   | { readonly ok: true; readonly appointment: Appointment }
   | { readonly ok: false; readonly reason: string }
 
-const CLINIC_TIME_ZONE = 'America/Sao_Paulo'
 const RESCHEDULE_OFFSET_DAYS = 7
-
-function toMillis(instant: Instant): number {
-  return typeof instant === 'number' ? instant : instant.getTime()
-}
 
 /**
  * A consulta "já passou" quando o início é anterior ou igual a agora.
@@ -214,80 +214,4 @@ export function suggestRescheduleDate(
       day: today.day + RESCHEDULE_OFFSET_DAYS,
     }),
   )
-}
-
-// ---------------------------------------------------------------------------
-// Conversão entre instante e horário de parede em São Paulo, sem depender do
-// fuso do processo e sem biblioteca externa (a escolha de lib de datas fica
-// para a issue #8; se ela vier, estas funções podem migrar para lá).
-// ---------------------------------------------------------------------------
-
-/** Data e hora "de relógio de parede" em São Paulo. `month` vai de 1 a 12. */
-interface WallClock {
-  readonly year: number
-  readonly month: number
-  readonly day: number
-  readonly hour: number
-  readonly minute: number
-  readonly second: number
-  readonly millisecond: number
-}
-
-const clinicPartsFormatter = new Intl.DateTimeFormat('en-US', {
-  timeZone: CLINIC_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
-  second: '2-digit',
-  hourCycle: 'h23',
-})
-
-function toClinicWallClock(ms: number): WallClock {
-  const parts: Partial<Record<Intl.DateTimeFormatPartTypes, number>> = {}
-  for (const part of clinicPartsFormatter.formatToParts(ms)) {
-    parts[part.type] = Number(part.value)
-  }
-  return {
-    year: parts.year ?? 0,
-    month: parts.month ?? 1,
-    day: parts.day ?? 1,
-    hour: parts.hour ?? 0,
-    minute: parts.minute ?? 0,
-    second: parts.second ?? 0,
-    // Intl não devolve milissegundos; eles não dependem do fuso.
-    millisecond: ((ms % 1000) + 1000) % 1000,
-  }
-}
-
-/** Diferença entre o horário de parede em São Paulo e o UTC, no instante dado. */
-function clinicOffsetMs(ms: number): number {
-  const wall = toClinicWallClock(ms)
-  return wallClockAsUtc(wall) - ms
-}
-
-/** Lê o horário de parede como se fosse UTC. `Date.UTC` normaliza dia 32 etc. */
-function wallClockAsUtc(wall: WallClock): number {
-  return Date.UTC(
-    wall.year,
-    wall.month - 1,
-    wall.day,
-    wall.hour,
-    wall.minute,
-    wall.second,
-    wall.millisecond,
-  )
-}
-
-/**
- * Instante em que São Paulo marca o horário de parede dado.
- * Primeiro chuta usando o offset no próprio "horário como UTC" e depois corrige
- * com o offset do instante encontrado, o que cobre uma eventual troca de offset
- * (horário de verão) entre os dois pontos.
- */
-function fromClinicWallClock(wall: WallClock): number {
-  const asUtc = wallClockAsUtc(wall)
-  const guess = asUtc - clinicOffsetMs(asUtc)
-  return asUtc - clinicOffsetMs(guess)
 }
