@@ -346,3 +346,32 @@ describe('suggestRescheduleDate (D-09)', () => {
     )
   })
 })
+
+describe('entradas inválidas', () => {
+  it('remarcar com nova data inválida é recusado com motivo, sem lançar', () => {
+    const a = makeAppointment({ status: 'confirmed', start: future() })
+    const r = applyAction(a, 'reschedule', NOW, new Date('lixo'))
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.reason.trim().length).toBeGreaterThan(0)
+  })
+
+  it('consulta com início inválido desabilita as 5 ações, cada uma com motivo', () => {
+    const a = makeAppointment({ start: 'lixo' })
+    const result = getAvailableActions(a, NOW)
+    expect(result.map((r) => r.action)).toEqual([...ACTIONS])
+    for (const item of result) {
+      expect(item.enabled).toBe(false)
+      expect(item.reason?.trim().length).toBeGreaterThan(0)
+    }
+  })
+
+  it.each(ACTIONS)(
+    'consulta com início inválido recusa %s sem lançar',
+    (action) => {
+      const a = makeAppointment({ start: 'lixo' })
+      const r = applyAction(a, action, NOW, FUTURE_NEW_START)
+      expect(r.ok).toBe(false)
+      if (!r.ok) expect(r.reason.trim().length).toBeGreaterThan(0)
+    },
+  )
+})

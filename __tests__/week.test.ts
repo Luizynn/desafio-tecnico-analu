@@ -36,7 +36,7 @@ function appointment(id: string, start: string): Appointment {
   return {
     id,
     patientName: 'Paciente Teste',
-    patientPhone: '11999990000',
+    patientPhone: '(11) 90000-0099',
     professionalId: 'p1',
     start,
     durationMinutes: 30,
@@ -218,5 +218,49 @@ describe('formatClinicTime', () => {
 
   it('completa hora e minuto com zero à esquerda', () => {
     expect(formatClinicTime(new Date('2026-12-18T12:05:00Z'))).toBe('09:05')
+  })
+})
+
+describe('critérios da história (CA-29 a CA-34)', () => {
+  it('CA-29: próxima semana de 14/12 começa em 21/12', () => {
+    expect(addWeeks('2026-12-14', 1)).toBe('2026-12-21')
+  })
+
+  it('CA-31: Hoje (sexta 18/12 14h em SP) leva à semana de 14/12', () => {
+    const now = new Date('2026-12-18T17:00:00Z')
+    expect(startOfWeek(todayKey(now))).toBe('2026-12-14')
+  })
+
+  it('CA-32: domingo 20/12 23h30 em SP ainda é dia 20 e semana de 14/12', () => {
+    const day = toDayKey(new Date('2026-12-21T02:30:00Z'))
+    expect(day).toBe('2026-12-20')
+    expect(startOfWeek(day)).toBe('2026-12-14')
+  })
+
+  it('CA-32: segunda 21/12 00h30 em SP cai na semana de 21/12', () => {
+    const day = toDayKey(new Date('2026-12-21T03:30:00Z'))
+    expect(startOfWeek(day)).toBe('2026-12-21')
+  })
+
+  it('CA-33: consulta de domingo 23h30 em SP conta no domingo da semana de 14/12', () => {
+    const counts = countByDay(
+      [appointment('a', '2026-12-21T02:30:00.000Z')],
+      '2026-12-14',
+    )
+    expect(counts['2026-12-20']).toBe(1)
+  })
+
+  it('CA-34: consulta de 2026-12-14T02:59Z conta em 13/12 na semana de 07/12', () => {
+    const counts = countByDay(
+      [appointment('a', '2026-12-14T02:59:00.000Z')],
+      '2026-12-07',
+    )
+    expect(counts['2026-12-13']).toBe(1)
+  })
+})
+
+describe('startOfWeek com data inválida', () => {
+  it.each(['2026-13-45', '2026-02-30'])('%s lança erro', (day) => {
+    expect(() => startOfWeek(day)).toThrow()
   })
 })
