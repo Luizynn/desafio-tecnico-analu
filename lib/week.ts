@@ -43,10 +43,24 @@ function parseDayKey(day: DayKey): CalendarDate {
   if (!match) {
     throw new Error(`Dia inválido: "${day}". Use o formato YYYY-MM-DD.`)
   }
-  return {
+  const date: CalendarDate = {
     year: Number(match[1]),
     month: Number(match[2]),
     day: Number(match[3]),
+  }
+  // Date.UTC aceita mês 13 ou 30 de fevereiro e "normaliza" para outra data.
+  // Se o dia não volta igual depois da ida e volta, ele não existe no calendário.
+  if (formatDayKey(fromUtcCalendar(calendarDateAsUtc(date))) !== day) {
+    throw new Error(`Dia inválido: "${day}" não existe no calendário.`)
+  }
+  return date
+}
+
+function fromUtcCalendar(date: Date): CalendarDate {
+  return {
+    year: date.getUTCFullYear(),
+    month: date.getUTCMonth() + 1,
+    day: date.getUTCDate(),
   }
 }
 
@@ -63,11 +77,7 @@ function addDays(day: DayKey, amount: number): DayKey {
   const { year, month, day: dayOfMonth } = parseDayKey(day)
   // Date.UTC normaliza o estouro: 31/12 + 1 vira 01/01 do ano seguinte.
   const shifted = calendarDateAsUtc({ year, month, day: dayOfMonth + amount })
-  return formatDayKey({
-    year: shifted.getUTCFullYear(),
-    month: shifted.getUTCMonth() + 1,
-    day: shifted.getUTCDate(),
-  })
+  return formatDayKey(fromUtcCalendar(shifted))
 }
 
 /** Dia em São Paulo daquele instante, mesmo que em UTC já seja outro dia. */
