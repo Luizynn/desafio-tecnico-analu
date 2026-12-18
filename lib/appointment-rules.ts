@@ -30,11 +30,25 @@ export type ApplyResult =
 
 const RESCHEDULE_OFFSET_DAYS = 7
 
+const INVALID_START_REASON = 'Data da consulta inválida'
+const INVALID_NEW_START_REASON = 'A nova data da consulta é inválida'
+
+/**
+ * D-11: um `start` que não é data (vindo do mock ou de uma API) não pode
+ * derrubar a tela. Quem decide regra confere isto antes de chamar `isPast`.
+ */
+function hasValidStart(appointment: Appointment): boolean {
+  return Number.isFinite(Date.parse(appointment.start))
+}
+
 /**
  * A consulta "já passou" quando o início é anterior ou igual a agora.
  * D-01: compara instantes absolutos, então o fuso do processo não interfere,
  * e só o início conta (fim e duração não entram).
  * D-04: começar exatamente agora já conta como passou (`<=`).
+ *
+ * Com `start` inválido o resultado não tem significado; por isso
+ * `getAvailableActions` e `applyAction` validam a data antes (D-11).
  */
 export function isPast(appointment: Appointment, now: Instant): boolean {
   return Date.parse(appointment.start) <= toMillis(now)
@@ -45,6 +59,8 @@ export function isPast(appointment: Appointment, now: Instant): boolean {
 //
 // Cada ação lista os requisitos que precisam valer para ela ficar habilitada.
 // O primeiro requisito que falhar desabilita a ação e fornece o `reason`.
+// Cada `reasonIfNot` decide o texto pelo próprio status, então o motivo não
+// depende da ordem em que os requisitos aparecem na lista.
 // Lida de cima para baixo, a tabela abaixo é a mesma do enunciado:
 //
 //   Confirmar       -> status Aguardando confirmação e ainda não começou
@@ -95,7 +111,16 @@ const isAwaitingConfirmation: Requirement = {
 const isAwaitingOrConfirmed: Requirement = {
   holds: ({ status }) =>
     status === 'awaiting_confirmation' || status === 'confirmed',
-  reasonIfNot: () => 'A falta já foi registrada',
+  reasonIfNot: ({ status }) => {
+    switch (status) {
+      case 'no_show':
+        return 'A falta já foi registrada'
+      case 'completed':
+        return 'A consulta já foi marcada como realizada'
+      default:
+        return 'Consultas canceladas não podem ser alteradas'
+    }
+  },
 }
 
 const ACTION_REQUIREMENTS: Readonly<Record<Action, readonly Requirement[]>> = {
@@ -131,6 +156,14 @@ export function getAvailableActions(
   appointment: Appointment,
   now: Instant,
 ): ActionAvailability[] {
+  // D-11: sem saber quando é a consulta, nenhuma ação é garantidamente válida.
+  if (!hasValidStart(appointment)) {
+    return ACTIONS.map((action) => ({
+      action,
+      enabled: false,
+      reason: INVALID_START_REASON,
+    }))
+  }
   const context: RuleContext = {
     status: appointment.status,
     past: isPast(appointment, now),
@@ -144,6 +177,7 @@ export function getAvailableActions(
  * D-08: confere a regra de novo com o `now` do clique, porque a tela pode estar
  * desatualizada (por exemplo, o horário de início chegou com o menu aberto).
  * D-09: remarcar exige `newStart` estritamente depois de `now`.
+ * D-11: datas inválidas viram `ok: false`, nunca exceção.
  */
 export function applyAction(
   appointment: Appointment,
@@ -151,6 +185,10 @@ export function applyAction(
   now: Instant,
   newStart?: Date,
 ): ApplyResult {
+  if (!hasValidStart(appointment)) {
+    return { ok: false, reason: INVALID_START_REASON }
+  }
+
   const availability = checkAction(action, {
     status: appointment.status,
     past: isPast(appointment, now),
@@ -167,6 +205,10 @@ export function applyAction(
 
   if (!newStart) {
     return { ok: false, reason: 'Escolha a nova data da consulta' }
+  }
+  // Sem esta checagem, `toISOString()` lançaria RangeError (D-11).
+  if (!Number.isFinite(newStart.getTime())) {
+    return { ok: false, reason: INVALID_NEW_START_REASON }
   }
   if (newStart.getTime() <= toMillis(now)) {
     return { ok: false, reason: 'A nova data precisa ser no futuro' }
