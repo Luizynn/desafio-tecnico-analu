@@ -38,14 +38,18 @@ describe('generateSeed', () => {
     }
   })
 
-  it('tem todos os status no passado e Aguardando/Confirmada no futuro', () => {
+  // D-10: no futuro só Aguardando, Confirmada ou Cancelada; no passado, os 5 status.
+  it('tem os 5 status no passado e nenhuma consulta futura Realizada ou Não compareceu', () => {
     const now = REFERENCE.getTime()
     const past = seed.appointments.filter((a) => Date.parse(a.start) <= now)
     const future = seed.appointments.filter((a) => Date.parse(a.start) > now)
     expect(new Set(past.map((a) => a.status))).toEqual(new Set(STATUSES))
     const futureStatuses = new Set(future.map((a) => a.status))
-    expect(futureStatuses.has('awaiting_confirmation')).toBe(true)
-    expect(futureStatuses.has('confirmed')).toBe(true)
+    expect(futureStatuses).toEqual(
+      new Set(['awaiting_confirmation', 'confirmed', 'cancelled']),
+    )
+    expect(futureStatuses.has('completed')).toBe(false)
+    expect(futureStatuses.has('no_show')).toBe(false)
   })
 
   it('marca tudo em horário comercial de São Paulo (8h às 18h)', () => {

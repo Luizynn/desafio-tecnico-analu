@@ -5,10 +5,19 @@
  * referência: usa um gerador pseudoaleatório (PRNG) com semente fixa e nunca lê o
  * relógio nem o fuso do processo. As consultas ficam espalhadas na semana anterior,
  * na atual e na seguinte (segunda a domingo, D-05), em horário comercial de São Paulo.
+ * A conversão de fuso e o cálculo da semana vêm de `lib/`, os mesmos da agenda.
  *
  * Nomes e telefones são inventados. Os telefones seguem o padrão (11) 90000-00xx.
  */
+import { fromClinicWallClock } from '@/lib/clinic-time'
 import type { Appointment, Professional, Status } from '@/lib/types'
+import {
+  addWeeks,
+  startOfWeek,
+  toDayKey,
+  weekDays,
+  type DayKey,
+} from '@/lib/week'
 
 export interface Seed {
   readonly professionals: readonly Professional[]
@@ -17,15 +26,8 @@ export interface Seed {
 
 const SEED = 20261218
 
-/**
- * São Paulo está em UTC-3 o ano todo desde 2019, quando o Brasil acabou com o
- * horário de verão. Com o offset fixo, o gerador não depende de `Intl` nem do fuso
- * do processo. Se o horário de verão voltar, só os dados de exemplo mudam de hora;
- * as regras de `lib/` continuam usando `America/Sao_Paulo`.
- */
-const SAO_PAULO_OFFSET_HOURS = -3
-const HOUR_MS = 60 * 60 * 1000
-const DAY_MS = 24 * HOUR_MS
+const SATURDAY_INDEX = 5
+const SUNDAY_INDEX = 6
 
 const OPENING_HOUR = 8
 const CLOSING_HOUR = 18
@@ -82,20 +84,19 @@ function createRandom(seed: number) {
   }
 }
 
-/** Data de calendário em São Paulo, como meia-noite UTC desse dia (só para contas de dia). */
-function saoPauloCalendarDay(instant: Date): number {
-  const local = new Date(instant.getTime() + SAO_PAULO_OFFSET_HOURS * HOUR_MS)
-  return Date.UTC(
-    local.getUTCFullYear(),
-    local.getUTCMonth(),
-    local.getUTCDate(),
-  )
-}
-
-/** Converte "dia X às HH:MM em São Paulo" para o instante UTC correspondente. */
-function saoPauloToUtc(calendarDay: number, hour: number, minute: number) {
+/** Instante em que São Paulo marca `hour:minute` no dia `day` (`YYYY-MM-DD`). */
+function clinicInstant(day: DayKey, hour: number, minute: number): Date {
+  const [year, month, dayOfMonth] = day.split('-').map(Number)
   return new Date(
-    calendarDay + (hour - SAO_PAULO_OFFSET_HOURS) * HOUR_MS + minute * 60_000,
+    fromClinicWallClock({
+      year,
+      month,
+      day: dayOfMonth,
+      hour,
+      minute,
+      second: 0,
+      millisecond: 0,
+    }),
   )
 }
 
@@ -141,20 +142,26 @@ interface Slot {
 export function generateSeed(referenceDate: Date): Seed {
   const random = createRandom(SEED)
 
-  // Segunda-feira da semana de referência, em São Paulo (getUTCDay: 0 = domingo).
-  const today = saoPauloCalendarDay(referenceDate)
-  const weekday = new Date(today).getUTCDay()
-  const monday = today - ((weekday + 6) % 7) * DAY_MS
+  // Semana anterior, atual e seguinte à data de referência, em São Paulo.
+  const currentWeek = startOfWeek(toDayKey(referenceDate))
+  const weeks = [-1, 0, 1].map((offset) => addWeeks(currentWeek, offset))
+
+  // weekDays vai de segunda (índice 0) a domingo (índice 6).
+  const days = weeks.flatMap((weekStart) =>
+    weekDays(weekStart).map((day, index) => ({
+      day,
+      isSaturday: index === SATURDAY_INDEX,
+      isSunday: index === SUNDAY_INDEX,
+    })),
+  )
 
   const slots: Slot[] = []
-  for (let dayOffset = -7; dayOffset < 14; dayOffset++) {
-    const day = monday + dayOffset * DAY_MS
-    const dayOfWeek = new Date(day).getUTCDay()
-    if (dayOfWeek === 0) continue // domingo: clínica fechada
+  for (const { day, isSaturday, isSunday } of days) {
+    if (isSunday) continue // clínica fechada
 
     // Dias úteis têm de 2 a 4 consultas (3 semanas x 5 dias x 2 = 30 no mínimo);
     // sábado tem de 0 a 2.
-    const count = dayOfWeek === 6 ? random.int(0, 2) : random.int(2, 4)
+    const count = isSaturday ? random.int(0, 2) : random.int(2, 4)
 
     // Cada consulta ocupa uma hora cheia diferente (8h a 17h) e dura no máximo
     // 60 minutos, então nunca há sobreposição e ninguém passa das 18h.
@@ -168,7 +175,7 @@ export function generateSeed(referenceDate: Date): Seed {
       const durationMinutes = random.pick([30, 45, 60])
       const minute = durationMinutes === 30 ? random.pick([0, 30]) : 0
       slots.push({
-        start: saoPauloToUtc(day, hour, minute),
+        start: clinicInstant(day, hour, minute),
         durationMinutes,
         professionalId: random.pick(PROFESSIONALS).id,
         patientIndex: random.int(0, PATIENT_NAMES.length - 1),
