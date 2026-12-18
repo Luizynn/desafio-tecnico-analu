@@ -3,7 +3,7 @@
 - **Data:** 2026-12-18
 - **Issue:** #2 (docs: registrar decisões de borda das regras)
 - **Prioridade:** obrigatória. Base para o menu ⋯ e para a faixa da semana.
-- **Decisões usadas:** D-01 a D-09 em `docs/decisoes.md`.
+- **Decisões usadas:** D-01 a D-09 e D-11 em `docs/decisoes.md`. A D-10 (dados do mock) explica por que as linhas 3 e 5 da D-07 só aparecem nos testes de unidade.
 
 ## História
 
@@ -21,11 +21,23 @@
 - Modal de remarcar, confirmação ao cancelar, URL, celular e atualização otimista (bônus, numa história própria).
 - Histórico de mudanças de status.
 
+## Nomes no código
+
+Os critérios usam os nomes da tela. Nos testes, use os nomes de `lib/`:
+
+- Status (`lib/types.ts`): Aguardando confirmação = `awaiting_confirmation`, Confirmada = `confirmed`, Realizada = `completed`, Cancelada = `cancelled`, Não compareceu = `no_show`.
+- Ações (`lib/types.ts`): Confirmar = `confirm`, Remarcar = `reschedule`, Cancelar = `cancel`, Realizada = `mark_completed`, Não compareceu = `mark_no_show`.
+- "Calculo as ações habilitadas" = `getAvailableActions(appointment, now)`. "Já passou" = `isPast(appointment, now)` (`lib/appointment-rules.ts`).
+- "Aplico uma ação" = `applyAction(appointment, action, now)`. "Remarco para X" = `applyAction(appointment, 'reschedule', now, newStart)`. "Recebo um erro" = resultado `{ ok: false, reason }`.
+- "Data sugerida" = `suggestRescheduleDate(appointment, now)`, que devolve um `Date`.
+- Semana (`lib/week.ts`): "dia em São Paulo" = `toDayKey(instant)`, "dia de hoje" = `todayKey(now)`, "semana do dia" = `weekDays(startOfWeek(day))`, "próxima/anterior" = `addWeeks(weekStart, 1)` / `addWeeks(weekStart, -1)`, "contagem por dia" = `countByDay(appointments, weekStart)`.
+
 ## Valores fixos usados nos critérios
 
-- `agora` = `2026-12-18T14:00:00-03:00` (sexta-feira, em São Paulo).
+- `agora` (parâmetro `now` no código) = `2026-12-18T14:00:00-03:00` (sexta-feira, em São Paulo), que é `2026-12-18T17:00:00.000Z`.
 - A semana de `agora` vai de segunda `2026-12-14` a domingo `2026-12-20`.
 - "Consulta no passado" = início `2026-12-18T10:00:00-03:00`. "Consulta no futuro" = início `2026-12-18T16:00:00-03:00`.
+- As datas com `-03:00` nos critérios são só para facilitar a leitura no horário de São Paulo. O modelo guarda `start` como ISO 8601 em UTC (`IsoUtcDateTime`), então as comparações nos testes devem usar o mesmo instante em UTC (por exemplo, `2026-12-22T09:00:00-03:00` é `2026-12-22T12:00:00.000Z`).
 
 ## Critérios de aceite
 
@@ -123,7 +135,7 @@ Então o status passa a ser "Não compareceu".
 **CA-18. Remarcar volta para Aguardando confirmação**
 Dado uma consulta "Confirmada" no futuro,
 Quando remarco para `2026-12-22T09:00:00-03:00`,
-Então o status passa a ser "Aguardando confirmação" e o início passa a ser `2026-12-22T09:00:00-03:00`.
+Então o status passa a ser "Aguardando confirmação" e o `start` passa a ser `2026-12-22T12:00:00.000Z` (09:00 em São Paulo).
 
 **CA-19. Remarcar uma Confirmada que já passou**
 Dado uma consulta "Confirmada" que começou às 10:00 e `agora` às 14:00,
@@ -163,10 +175,10 @@ Então recebo uma nova consulta, e o objeto original continua com o status e o i
 **CA-26. Data sugerida antes do modal existir**
 Dado uma consulta com início `2026-12-18T16:00:00-03:00` e `agora` às 14:00,
 Quando peço a data sugerida para remarcar,
-Então recebo `2026-12-25T16:00:00-03:00`.
+Então recebo o instante `2026-12-25T16:00:00-03:00` (`2026-12-25T19:00:00.000Z`).
 E dado uma consulta com início `2026-12-01T09:00:00-03:00` (7 dias depois ainda é passado),
 Quando peço a data sugerida,
-Então recebo `2026-12-25T09:00:00-03:00` (a mesma hora, 7 dias depois de hoje).
+Então recebo o instante `2026-12-25T09:00:00-03:00` (`2026-12-25T12:00:00.000Z`), a mesma hora 7 dias depois de hoje.
 
 ### D. Cálculo da semana (D-05)
 
@@ -217,7 +229,24 @@ Dado 3 consultas "Confirmada" na quarta `2026-12-16`, nenhuma na terça `2026-12
 Quando calculo a quantidade de consultas por dia da semana,
 Então a quarta mostra 3 e a terça mostra 0, e os 7 dias aparecem mesmo sem consulta.
 
+### E. Datas inválidas (D-11)
+
+**CA-36. Consulta com início inválido**
+Dado uma consulta "Aguardando confirmação" com `start` que não é uma data válida (por exemplo `"não é data"`),
+Quando calculo as ações habilitadas,
+Então as 5 ações estão desabilitadas, cada uma com um motivo em português, e nenhuma exceção é lançada.
+
+**CA-37. Aplicar ação em consulta com início inválido**
+Dado uma consulta "Confirmada" com `start` inválido,
+Quando aplico qualquer uma das 5 ações,
+Então recebo um erro com motivo, nenhuma exceção é lançada e a consulta não muda.
+
+**CA-38. Remarcar para uma data inválida**
+Dado uma consulta "Confirmada" no futuro,
+Quando remarco com `newStart = new Date("inválida")`,
+Então recebo um erro com motivo, nenhuma exceção é lançada e a consulta continua com o mesmo status e o mesmo início.
+
 ## Pendências
 
-- As decisões D-04, D-05, D-06, D-08 e D-09 estão **pendentes de aval da Camila**. Os critérios CA-09 a CA-13 e CA-19 a CA-35 dependem delas.
+- As decisões D-04, D-05, D-06, D-08, D-09, D-10 e D-11 estão **pendentes de aval da Camila**. Os critérios CA-09 a CA-13 e CA-19 a CA-38 dependem delas. A D-10 não muda nenhum critério desta história: ela só define o que o mock gera.
 - Pergunta em aberto, que não foi decidida aqui: a contagem da faixa deve seguir os filtros de profissional e de status, e consultas canceladas devem entrar na conta? Isso fica para a história dos filtros e vai ser registrado em `docs/decisoes.md` quando for decidido.
