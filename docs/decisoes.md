@@ -31,7 +31,7 @@ Termos usados aqui:
 - **Situação:** Aprovada (plano de entrega)
 - **Decisão:** remarcar troca o início da consulta para a nova data e hora e coloca o status em "Aguardando confirmação", seja qual for o status anterior (Aguardando, Confirmada ou Não compareceu).
 - **Motivo:** o paciente ainda não confirmou a nova data. Se a consulta continuasse "Confirmada", a clínica acharia que o paciente vem num horário que ele nunca aceitou.
-- **Impacto no código:** a função de domínio `remarcar(consulta, novoInicio, agora)` devolve uma nova consulta com `inicio = novoInicio` e `status = "aguardando"`. Ela não altera o objeto recebido.
+- **Impacto no código:** a função de domínio `applyAction(appointment, "reschedule", now, newStart)` devolve uma nova consulta com `start = newStart` e `status = "awaiting_confirmation"`. Ela não altera o objeto recebido.
 - **Impacto nos testes:** um caso para cada status de origem permitido (Aguardando, Confirmada, Não compareceu), sempre esperando "Aguardando confirmação" e o novo início.
 
 ## D-03. "Não compareceu" ainda pode ser remarcada ou cancelada
@@ -96,7 +96,7 @@ Termos usados aqui:
 - **Observações:**
   - As linhas 3 e 5 (Realizada ou Não compareceu no futuro) não aparecem usando o menu, porque essas ações exigem que a consulta já tenha passado. Mesmo assim elas podem existir nos dados mockados ou chegar de uma API. A tabela cobre esses casos para que a regra seja total, sem nenhuma combinação indefinida.
   - Nas linhas 3, 4, 8 e 9 todas as ações ficam desabilitadas. O menu continua abrindo e mostra as 5 ações desabilitadas, como pede o enunciado ("uma ação desabilitada aparece no menu, mas não pode ser escolhida").
-- **Impacto no código:** a regra é uma função pura, por exemplo `acoesHabilitadas(consulta, agora)`, que devolve os 5 booleanos. A interface só lê esse resultado.
+- **Impacto no código:** a regra é uma função pura, `getAvailableActions(appointment, now)`, que devolve as 5 ações na ordem do menu, cada uma com `enabled` e, quando desabilitada, um `reason` em português para a interface mostrar. A interface só lê esse resultado.
 - **Impacto nos testes:** um teste parametrizado (`it.each`) com as 10 linhas, conferindo as 5 ações de cada uma (50 verificações).
 
 ## D-08. Ação escolhida, status resultante e revalidação
@@ -108,7 +108,7 @@ Termos usados aqui:
   2. O domínio confere a regra outra vez antes de aplicar a ação, usando o `agora` do momento do clique. Se a ação não estiver habilitada (porque a tela ficou desatualizada ou o horário passou com o menu aberto), a consulta não muda e a função devolve um erro que a interface pode mostrar.
   3. A interface calcula `agora` quando o menu abre, e não só quando a página carrega. Assim, uma tela que ficou aberta por horas mostra as ações certas.
 - **Motivo:** o status de uma consulta pode mudar só porque o tempo passou (por exemplo, "Confirmar" deixa de valer no horário de início). Conferir de novo no domínio evita uma mudança que a regra proíbe, e deixa a regra isolada da interface, que é um dos pontos avaliados.
-- **Impacto no código:** a função `aplicarAcao(consulta, acao, agora, novoInicio?)` devolve `{ ok: true, consulta }` ou `{ ok: false, motivo }`.
+- **Impacto no código:** a função `applyAction(appointment, action, now, newStart?)` devolve `{ ok: true, appointment }` ou `{ ok: false, reason }`.
 - **Impacto nos testes:** um teste para cada ação no caminho feliz, mais pelo menos um caso de rejeição (por exemplo, Confirmar com `agora` igual ao início, que a D-04 trata como já passou).
 
 ## D-09. A nova data de uma remarcação precisa estar no futuro
