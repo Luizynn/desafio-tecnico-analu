@@ -638,8 +638,10 @@ describe('carregando e erro', () => {
     )
 
     const rows = await findRows()
-    expect(rows).toHaveLength(1)
+    // Sexta 18/12: Paula (15:00) e Rui (16:00, cancelada, visível com "Todos").
+    expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent('Paula Reis')
+    expect(rows[1]).toHaveTextContent('Rui Teixeira')
     expect(listAppointments).toHaveBeenCalledTimes(2)
     expect(listAppointments).toHaveBeenLastCalledWith('2026-12-14')
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
