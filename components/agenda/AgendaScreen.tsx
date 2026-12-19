@@ -7,7 +7,10 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { useAppointmentAction } from '@/hooks/useAppointmentAction'
+import {
+  ActionInProgressError,
+  useAppointmentAction,
+} from '@/hooks/useAppointmentAction'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import {
   agendaQueryKeys,
@@ -33,7 +36,7 @@ import type { AgendaApi } from '@/lib/api'
 import { countByDayForStrip, filterAppointments } from '@/lib/filters'
 import type { Clock } from '@/lib/clock'
 import type { Action, Appointment, Professional } from '@/lib/types'
-import { changeWeek, type AgendaParams } from '@/lib/url-state'
+import { changeWeek, toAgendaSearch, type AgendaParams } from '@/lib/url-state'
 import { todayKey, weekDays, type DayKey } from '@/lib/week'
 import { AppointmentList, type ListState } from './AppointmentList'
 import { CancelDialog } from './CancelDialog'
@@ -56,6 +59,8 @@ export interface AgendaScreenProps {
    */
   readonly clock?: Clock
   readonly params: AgendaParams
+  /** `?falhas=1`: mostra o aviso de simulação de falha no topo (D-29). */
+  readonly simulatingFailures?: boolean
   readonly onParamsChange: (
     next: AgendaParams,
     options: { replace: boolean },
@@ -64,7 +69,7 @@ export interface AgendaScreenProps {
 
 const NO_PROFESSIONALS: readonly Professional[] = []
 
-/** Aviso depois de uma ação do menu (D-19, D-20). */
+/** Aviso depois de uma ação do menu (D-19, D-27, D-28). */
 interface ActionFeedback {
   /** Muda a cada aviso, para o leitor de tela anunciar mesmo texto repetido. */
   readonly id: number
@@ -112,6 +117,7 @@ export function AgendaScreen({
   now,
   clock,
   params,
+  simulatingFailures = false,
   onParamsChange,
 }: AgendaScreenProps) {
   const getNow: Clock = clock ?? (() => now)
@@ -175,7 +181,8 @@ export function AgendaScreen({
 
   // --- Ações do menu ⋯ (issue #19) ---------------------------------------
   const queryClient = useQueryClient()
-  const { applyAppointmentAction, pendingIds } = useAppointmentAction(api)
+  const { applyAppointmentAction, pendingIds, isPending } =
+    useAppointmentAction(api)
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [feedback, setFeedback] = useState<ActionFeedback | null>(null)
   const feedbackCount = useRef(0)
@@ -212,7 +219,8 @@ export function AgendaScreen({
     const ownButton = findMenuButton(card, appointmentId)
     if (active && active !== document.body && active !== ownButton) return
 
-    // A lista nova sai do cache, que o hook já atualizou com a resposta.
+    // A lista nova sai do cache, que o hook já atualizou (versão otimista
+    // ou resposta da API).
     const current = latestParams.current
     const week = queryClient.getQueryData<Appointment[]>(
       agendaQueryKeys.week(current.week),
@@ -259,7 +267,8 @@ export function AgendaScreen({
   }
 
   function handleMenuAction(appointment: Appointment, action: Action) {
-    if (pendingIds.has(appointment.id)) return
+    // Salvando: o menu já não abre, mas um clique duplo no item chega aqui.
+    if (isPending(appointment.id)) return
     if (action === 'cancel') {
       // D-22: nada muda e nenhuma chamada é feita até confirmar.
       setDialog({ kind: 'cancel', appointment })
@@ -291,20 +300,43 @@ export function AgendaScreen({
     closeDialog(() => moveFocusAfterAction(appointment.id, previousIds))
   }
 
+  /**
+   * Confirmar, Cancelar, Realizada e Não compareceu: atualização otimista
+   * (D-27). A pílula, a lista e a contagem mudam na hora e o foco segue a
+   * D-19 já com a lista nova; o aviso de sucesso só vem com a resposta.
+   */
   function handleAction(appointment: Appointment, action: Action) {
     // D-19: o foco é decidido pela posição na lista de antes da ação.
     const previousIds = (visible ?? []).map((a) => a.id)
-    applyAppointmentAction({ appointment, action, now: getNow() }).then(
-      (updated) => {
-        showFeedback('success', actionSuccessMessage(updated, action))
-        moveFocusAfterAction(appointment.id, previousIds)
+    applyAppointmentAction(
+      { appointment, action, now: getNow() },
+      {
+        onOptimisticUpdate: () =>
+          moveFocusAfterAction(appointment.id, previousIds),
       },
+    ).then(
+      (saved) => showFeedback('success', actionSuccessMessage(saved, action)),
       (error: unknown) => {
-        // D-20: nada mudou; o ⋯ volta a funcionar e recebe o foco.
+        // Segunda ação na mesma consulta: só é ignorada (D-27, item 9).
+        if (error instanceof ActionInProgressError) return
+        // A consulta já voltou à versão de antes no cache (D-27, item 5).
         showFeedback('error', actionFailureMessage(appointment, action, error))
-        moveFocusAfterAction(appointment.id, previousIds)
+        keepFocusAfterRollback(appointment.id)
       },
     )
+  }
+
+  /**
+   * D-27, item 7: a volta atrás não move o foco. Exceção: se o elemento com
+   * foco sumiu na nova renderização, o foco vai para o ⋯ da consulta que
+   * voltou. O `setTimeout` espera a lista desenhada com o cache restaurado.
+   */
+  function keepFocusAfterRollback(appointmentId: string) {
+    setTimeout(() => {
+      const active = document.activeElement
+      if (active && active !== document.body && active.isConnected) return
+      focusMenuButton(appointmentId)
+    }, 0)
   }
 
   // Região viva: a busca só é anunciada quando a pessoa para de digitar.
@@ -331,6 +363,21 @@ export function AgendaScreen({
 
   return (
     <>
+      {simulatingFailures && (
+        <p className="mb-4 rounded-control border border-amber-line bg-amber-soft px-3.5 py-2 text-amber">
+          Simulação de falhas ligada: cerca de 1 em cada 5 alterações falha de
+          propósito.{' '}
+          {/* Link comum (e não do Next): recarregar a página é o que desliga,
+              porque a simulação é lida ao carregar (D-29). A mesma tela, sem
+              `falhas`. */}
+          <a
+            href={`?${toAgendaSearch(params, now)}`}
+            className="inline-flex min-h-touch items-center font-medium underline underline-offset-2 desktop:min-h-0"
+          >
+            Desligar simulação
+          </a>
+        </p>
+      )}
       <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <div>
           <p className={eyebrowClass}>
@@ -389,7 +436,7 @@ export function AgendaScreen({
           </p>
         )}
       </div>
-      {/* Falha em role="alert" (D-20). Diferente do status, o alerta é
+      {/* Falha e volta atrás em role="alert" (D-27, D-28). Diferente do status, o alerta é
           anunciado quando entra na página já com o texto, então ele só existe
           enquanto há falha (e a `key` nova repete o anúncio). */}
       {visibleFeedback?.kind === 'error' && (

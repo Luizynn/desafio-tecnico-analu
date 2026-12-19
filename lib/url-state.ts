@@ -1,6 +1,8 @@
 /**
  * Estado da agenda na URL (D-14): leitura sempre válida e escrita que omite os
- * padrões. Parâmetros: `semana`, `dia`, `prof`, `status` e `q`.
+ * padrões. Parâmetros: `semana`, `dia`, `prof`, `status` e `q`, e `falhas`, a
+ * simulação de falha da página (D-29), que fica fora de `AgendaParams` porque
+ * não muda o que a agenda mostra.
  *
  * Funções puras: recebem `now` (o relógio injetado) em vez de chamar
  * `new Date()`, e nunca lançam erro com valor vindo da URL.
@@ -36,7 +38,11 @@ const PARAM = {
   professional: 'prof',
   status: 'status',
   query: 'q',
+  failures: 'falhas',
 } as const
+
+/** Valor de `falhas` que liga a simulação de falha (D-29). */
+const FAILURES_ON = '1'
 
 /** Valor do parâmetro; vazio conta como ausente. */
 function readParam(search: AgendaSearch, name: string): string | undefined {
@@ -97,14 +103,34 @@ export function parseAgendaParams(
 }
 
 /**
+ * Valor de `falhas` como veio na URL (D-29), ou `undefined`. A escrita devolve
+ * o mesmo valor, para trocar de semana, dia ou filtro (e recarregar) manter a
+ * simulação, e para um valor desconhecido não ser reescrito.
+ */
+export function readFailuresParam(search: AgendaSearch): string | undefined {
+  return readParam(search, PARAM.failures)
+}
+
+/** Só `falhas=1` liga a simulação; `0`, `abc` ou ausente deixam desligada. */
+export function isFailureSimulationOn(value: string | undefined): boolean {
+  return value === FAILURES_ON
+}
+
+/**
  * Monta a query string (sem `?`). `semana` e `dia` sempre vão, para o link
  * abrir o mesmo dia amanhã; `prof`, `status` e `q` só quando não são padrão.
+ *
+ * `failures` é o valor de `falhas` a manter (ver `readFailuresParam`); vai por
+ * último e só quando existe.
  *
  * `now` não é usado hoje: fica na assinatura do contrato (D-14) para a escrita
  * poder depender do relógio sem mudar quem chama.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- `now` faz parte do contrato
-export function toAgendaSearch(params: AgendaParams, _now: Instant): string {
+export function toAgendaSearch(
+  params: AgendaParams,
+  _now: Instant,
+  { failures }: { failures?: string } = {},
+): string {
   const search = new URLSearchParams()
   search.set(PARAM.week, params.week)
   search.set(PARAM.day, params.day)
@@ -116,6 +142,9 @@ export function toAgendaSearch(params: AgendaParams, _now: Instant): string {
   }
   if (params.query !== '') {
     search.set(PARAM.query, params.query)
+  }
+  if (failures !== undefined && failures !== '') {
+    search.set(PARAM.failures, failures)
   }
   return search.toString()
 }
