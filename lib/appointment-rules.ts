@@ -12,7 +12,10 @@ import {
   toClinicWallClock,
   toMillis,
   type Instant,
+  type WallClock,
 } from './clinic-time'
+import { isClinicClosed } from './holidays'
+import { toDayKey } from './week'
 import { ACTIONS, type Action, type Appointment, type Status } from './types'
 
 export type { Instant }
@@ -230,7 +233,8 @@ export function applyAction(
  * não estiver no futuro, mesma hora 7 dias depois de hoje em São Paulo.
  *
  * Os dias são somados no calendário, não em milissegundos (D-05), para não
- * quebrar caso o horário de verão volte.
+ * quebrar caso o horário de verão volte. Se a data cair num domingo ou
+ * feriado nacional, avança para o próximo dia de atendimento (D-12).
  */
 export function suggestRescheduleDate(
   appointment: Appointment,
@@ -239,21 +243,35 @@ export function suggestRescheduleDate(
   const nowMs = toMillis(now)
   const startWall = toClinicWallClock(Date.parse(appointment.start))
 
-  const weekAfterStart = fromClinicWallClock({
+  const weekAfterStart = {
     ...startWall,
     day: startWall.day + RESCHEDULE_OFFSET_DAYS,
-  })
-  if (weekAfterStart > nowMs) {
-    return new Date(weekAfterStart)
+  }
+  if (fromClinicWallClock(weekAfterStart) > nowMs) {
+    return new Date(nextOpenDay(weekAfterStart))
   }
 
   const today = toClinicWallClock(nowMs)
   return new Date(
-    fromClinicWallClock({
+    nextOpenDay({
       ...startWall,
       year: today.year,
       month: today.month,
       day: today.day + RESCHEDULE_OFFSET_DAYS,
     }),
   )
+}
+
+/**
+ * D-12: avança dia a dia, mantendo a hora, até um dia em que a clínica atende.
+ * Sempre termina: nenhuma semana tem mais de dois dias fechados seguidos.
+ */
+function nextOpenDay(wall: WallClock): number {
+  let candidate = fromClinicWallClock(wall)
+  let extraDays = 0
+  while (isClinicClosed(toDayKey(candidate))) {
+    extraDays += 1
+    candidate = fromClinicWallClock({ ...wall, day: wall.day + extraDays })
+  }
+  return candidate
 }

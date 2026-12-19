@@ -73,7 +73,7 @@ function calendarDateAsUtc({ year, month, day }: CalendarDate): Date {
 }
 
 /** Soma `amount` dias de calendário (negativo volta). */
-function addDays(day: DayKey, amount: number): DayKey {
+export function addDays(day: DayKey, amount: number): DayKey {
   const { year, month, day: dayOfMonth } = parseDayKey(day)
   // Date.UTC normaliza o estouro: 31/12 + 1 vira 01/01 do ano seguinte.
   const shifted = calendarDateAsUtc({ year, month, day: dayOfMonth + amount })
@@ -90,10 +90,14 @@ export function todayKey(now: Instant): DayKey {
   return toDayKey(now)
 }
 
+/** Dia da semana: 0 = domingo, 1 = segunda, ..., 6 = sábado. */
+export function dayOfWeek(day: DayKey): number {
+  return calendarDateAsUtc(parseDayKey(day)).getUTCDay()
+}
+
 /** Segunda-feira da semana que contém o dia. */
 export function startOfWeek(day: DayKey): DayKey {
-  // getUTCDay: 0 = domingo, 1 = segunda, ..., 6 = sábado.
-  const weekday = calendarDateAsUtc(parseDayKey(day)).getUTCDay()
+  const weekday = dayOfWeek(day)
   const daysSinceMonday = (weekday + 6) % DAYS_PER_WEEK
   return addDays(day, -daysSinceMonday)
 }
