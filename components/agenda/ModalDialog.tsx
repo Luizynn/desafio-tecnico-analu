@@ -13,18 +13,22 @@
  * - o foco inicial vai para `initialFocusRef`;
  * - Tab e Shift+Tab dão a volta dentro do diálogo (CA-118). O `showModal()`
  *   deixa o resto da página inerte, mas depois do último controle o Chrome
- *   leva o foco para a barra do navegador, e a D-22 pede a volta.
+ *   leva o foco para a barra do navegador, e a D-22 pede a volta. A volta usa
+ *   sentinelas focáveis no começo e no fim (ver `FocusSentinel`), e não
+ *   intercepta o Tab nos controles: assim o navegador continua decidindo os
+ *   passos de dentro de cada controle (o campo de data do Chrome tem um passo
+ *   por segmento: dia, mês e ano).
  * Quem usa devolve o foco ao ⋯ depois de desmontar (o ⋯ pode ter sido recriado).
  */
 import {
   useEffect,
   useRef,
-  type KeyboardEvent,
+  type FocusEvent,
   type ReactNode,
   type RefObject,
 } from 'react'
 
-/** Controles que entram na ordem do Tab dentro do diálogo. */
+/** Controles que entram na ordem do Tab dentro do conteúdo do diálogo. */
 const TABBABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
@@ -61,6 +65,7 @@ export function ModalDialog({
   // O clique só conta como "no fundo" se também começou no fundo: arrastar
   // para selecionar um texto e soltar fora não fecha o diálogo.
   const pressStartedOnBackdrop = useRef(false)
+  const contentRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -74,26 +79,28 @@ export function ModalDialog({
     if (canDismiss) onDismiss()
   }
 
-  /** Foco preso: do último controle volta ao primeiro, e vice-versa. */
-  function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
-    if (event.key !== 'Tab') return
-    const tabbable = Array.from(
-      event.currentTarget.querySelectorAll<HTMLElement>(TABBABLE),
-    )
+  /**
+   * Uma sentinela recebeu o foco, então ele está saindo do conteúdo. Vindo de
+   * dentro, dá a volta: a do começo (Shift+Tab no primeiro controle) manda ao
+   * último e a do fim (Tab no último) manda ao primeiro. Vindo de fora (ex.:
+   * da barra do navegador, ou o `showModal()` focando o primeiro focável),
+   * entra pelo lado mais próximo.
+   */
+  function handleSentinelFocus(
+    event: FocusEvent<HTMLSpanElement>,
+    edge: 'start' | 'end',
+  ) {
+    const content = contentRef.current
+    if (!content) return
+    const tabbable = Array.from(content.querySelectorAll<HTMLElement>(TABBABLE))
     const first = tabbable[0]
     const last = tabbable.at(-1)
     if (!first || !last) return
-    const active = document.activeElement
-    if (
-      event.shiftKey &&
-      (active === first || active === event.currentTarget)
-    ) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault()
-      first.focus()
-    }
+    const cameFromInside =
+      event.relatedTarget instanceof Node &&
+      content.contains(event.relatedTarget)
+    const goToLast = cameFromInside ? edge === 'start' : edge === 'end'
+    ;(goToLast ? last : first).focus()
   }
 
   return (
@@ -103,7 +110,6 @@ export function ModalDialog({
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       className={dialogClass}
-      onKeyDown={handleKeyDown}
       onCancel={(event) => {
         // Esc: quem decide é quem usa (o diálogo some ao ser desmontado).
         event.preventDefault()
@@ -129,7 +135,24 @@ export function ModalDialog({
         }
       }}
     >
-      <div className="flex flex-col gap-4 p-5">{children}</div>
+      <FocusSentinel onFocus={(event) => handleSentinelFocus(event, 'start')} />
+      <div ref={contentRef} className="flex flex-col gap-4 p-5">
+        {children}
+      </div>
+      <FocusSentinel onFocus={(event) => handleSentinelFocus(event, 'end')} />
     </dialog>
   )
+}
+
+/**
+ * Elemento vazio na ordem do Tab, só para perceber o foco saindo do conteúdo
+ * do diálogo. Nunca fica com o foco (quem recebe o evento o manda adiante) e
+ * não ocupa espaço. Sem texto nem papel, o leitor de tela não tem o que ler.
+ */
+function FocusSentinel({
+  onFocus,
+}: {
+  readonly onFocus: (event: FocusEvent<HTMLSpanElement>) => void
+}) {
+  return <span tabIndex={0} className="sr-only" onFocus={onFocus} />
 }

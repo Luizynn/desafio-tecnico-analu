@@ -197,3 +197,51 @@ test.describe('cancelar só com teclado', () => {
     }
   })
 })
+
+test.describe('remarcar só com teclado', () => {
+  /** Abre o modal de remarcar (com clique) e espera o foco inicial. */
+  async function openRescheduleDialog(page: Page) {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openBusiestDay(page)
+    await openMenuWithEnabled(page, /^Remarcar/)
+    await page.getByRole('menuitem', { name: /^Remarcar/ }).click()
+    const dialog = page.getByRole('dialog', { name: 'Remarcar consulta' })
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByLabel('Nova data')).toBeFocused()
+    return dialog
+  }
+
+  /**
+   * Aperta Tab até `target` ficar com o foco. O campo de data do Chrome tem
+   * um passo de Tab por segmento (dia, mês, ano), então o número de Tabs
+   * varia de navegador para navegador.
+   */
+  async function tabUntilFocused(
+    page: Page,
+    target: ReturnType<Page['getByRole']>,
+  ) {
+    for (let guard = 0; guard < 10; guard += 1) {
+      if (await target.evaluate((el) => el === document.activeElement)) return
+      await page.keyboard.press('Tab')
+    }
+    await expect(target).toBeFocused()
+  }
+
+  test('Shift+Tab volta pelos segmentos do campo de data sem pular para Salvar', async ({
+    page,
+  }) => {
+    const dialog = await openRescheduleDialog(page)
+    const date = dialog.getByLabel('Nova data')
+    const time = dialog.getByRole('combobox', { name: 'Horário' })
+
+    await tabUntilFocused(page, time)
+    await page.keyboard.press('Shift+Tab')
+    await expect(date).toBeFocused()
+    // Ainda há segmentos antes (dia/mês): o foco continua no campo de data.
+    await page.keyboard.press('Shift+Tab')
+    await expect(date).toBeFocused()
+    await expect(
+      dialog.getByRole('button', { name: 'Salvar nova data' }),
+    ).not.toBeFocused()
+  })
+})
