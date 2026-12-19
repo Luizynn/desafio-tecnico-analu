@@ -56,6 +56,19 @@ function parseDayKey(day: DayKey): CalendarDate {
   return date
 }
 
+/**
+ * Diz se o texto é um dia real no formato `YYYY-MM-DD`, sem lançar erro.
+ * Serve para validar o que chega da URL antes de usar as outras funções.
+ */
+export function isValidDayKey(value: string): value is DayKey {
+  try {
+    parseDayKey(value)
+    return true
+  } catch {
+    return false
+  }
+}
+
 function fromUtcCalendar(date: Date): CalendarDate {
   return {
     year: date.getUTCFullYear(),

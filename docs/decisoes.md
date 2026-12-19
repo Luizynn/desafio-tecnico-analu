@@ -160,3 +160,116 @@ Termos usados aqui:
 - **Motivo:** sugerir remarcação para o Natal ou para um domingo seria um erro óbvio para a recepção. A Sexta-feira Santa muda de data todo ano, então é calculada a partir da Páscoa, sem lista fixa por ano.
 - **Impacto no código:** `lib/holidays.ts` com `nationalHolidays(year)`, `holidayName(day)`, `isHoliday(day)` e `isClinicClosed(day)`. `suggestRescheduleDate` usa `isClinicClosed`.
 - **Impacto nos testes:** feriados fixos e móveis de anos diferentes, domingo fechado, e a sugestão de remarcação pulando Natal e domingo.
+
+## D-13. Contagem da faixa de dias
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:** o número de cada dia na faixa é a quantidade de consultas daquele dia (em São Paulo, D-05) que passam pelo **filtro de profissional**, **sem contar as canceladas**. O filtro de status e a busca **não** mudam a contagem.
+- **Motivo:**
+  1. A faixa serve para responder "quão cheio está cada dia" e escolher para onde ir. Uma consulta cancelada não ocupa a agenda, então contar ela faria um dia parecer mais cheio do que está.
+  2. O filtro de profissional muda a pergunta de forma natural ("quantas consultas a Dra. Ana tem em cada dia"), por isso entra.
+  3. O filtro de status não entra porque deixaria a faixa com números que mudam de sentido: com "Canceladas" escolhido, a faixa mostraria só canceladas e esconderia o tamanho real do dia. Com a regra fixa, o número da faixa quer dizer sempre a mesma coisa.
+  4. A busca é só dentro do dia selecionado (enunciado), então não faz sentido ela mudar o número dos outros dias.
+  5. Consequência aceita: com um filtro de status ativo, o número do dia pode ser diferente do tamanho da lista. O vazio "Nenhuma consulta com esses filtros" explica a diferença.
+- **Impacto no código:** a tela filtra por profissional e tira as canceladas antes de chamar `countByDay(appointments, weekStart)`. `countByDay` continua uma função simples que só agrupa. Consultas com `start` inválido não contam (D-11).
+- **Impacto nos testes:** CA-45 a CA-49 (história 02). O CA-35 da história 01 continua valendo.
+
+## D-14. Estado na URL: valores padrão, validação e histórico
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:** a URL é a fonte da verdade da tela. Parâmetros: `semana`, `dia`, `prof`, `status` e `q`.
+  1. **Padrões:** `semana` = semana de hoje em São Paulo. `dia` = hoje, se hoje estiver na semana; senão, a segunda da semana. `prof=all`, `status=all`, `q` vazio.
+  2. **Validação:** valor inválido cai para o padrão, sem mensagem de erro.
+     - `semana`: precisa ser uma data real `YYYY-MM-DD`. Uma data válida que não é segunda é ajustada para a segunda da sua semana (`startOfWeek`).
+     - `dia`: precisa ser uma data real dentro da semana; senão vale o padrão do item 1. Se só `dia` vier na URL (sem `semana`), a semana é a do dia.
+     - `prof`: `all` ou um id de profissional que existe. `status`: `all` ou um dos 5 ids de `STATUSES`.
+     - `q`: qualquer texto; espaços nas pontas são ignorados (D-16).
+  3. **Trocar de semana** (Anterior ou Próxima): o dia selecionado vira a segunda da nova semana, ou hoje se a nova semana for a atual. "Hoje" vai para a semana atual e seleciona hoje. Profissional, status e busca continuam os mesmos.
+  4. **Trocar de dia** mantém profissional, status e busca. "Limpar filtros" volta profissional, status e busca para o padrão e não muda semana nem dia.
+  5. **Escrita na URL:** `semana` e `dia` são gravados assim que o usuário navega; `prof`, `status` e `q` só aparecem quando são diferentes do padrão. Abrir a tela sem parâmetros não reescreve a URL.
+  6. **Histórico:** trocar semana, dia, profissional ou status cria uma entrada nova (Voltar desfaz um passo). Digitar na busca substitui a entrada atual, para não criar uma entrada por letra. Corrigir um valor inválido também substitui a entrada atual.
+- **Motivo:** é o comportamento mais simples que atende o bônus ("recarregar mantém a tela") sem nenhum caso que quebre a tela. Manter o "mesmo dia da semana" ao trocar de semana seria mais um cálculo e mais casos de teste, sem ganho claro para a recepção. Ajustar uma semana que não é segunda, em vez de descartar, aproveita links escritos à mão.
+- **Impacto no código:** uma função pura de leitura (`parseAgendaParams(searchParams, now, professionals)`, nome sugerido) que devolve um estado sempre válido, e uma de escrita (`toAgendaSearch(state, now)`) que omite padrões. Os componentes leem o estado só por essas funções.
+- **Impacto nos testes:** testes de unidade da leitura com cada valor inválido, e CA-39 a CA-44 e CA-73 a CA-83 (história 02).
+
+## D-15. Ordem da lista e consultas canceladas
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:** a lista do dia é ordenada pelo horário de início. Em empate, pelo nome do paciente (ordem alfabética em português, sem diferenciar acento e maiúscula), e depois pelo id, para a ordem ser sempre a mesma. Consultas canceladas **aparecem** na lista, com hora e nome riscados e a pílula "Cancelada". Elas só somem quando o filtro de status as exclui (qualquer status diferente de "Todos" e de "Canceladas").
+- **Motivo:** a recepção precisa saber que o horário foi cancelado (por exemplo, para encaixar outro paciente ou responder uma ligação). Esconder daria a impressão de horário livre sem explicação. O desempate deixa a tela e os testes previsíveis.
+- **Impacto no código:** ordenação numa função pura (por exemplo `sortAppointments`), usando `Date.parse(start)` e `localeCompare(..., 'pt-BR', { sensitivity: 'base' })`. O estilo riscado segue `docs/design/agenda.md`.
+- **Impacto nos testes:** CA-51 a CA-53 e CA-56 (história 02).
+
+## D-16. Como a busca compara o nome do paciente
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:** a busca procura o termo **em qualquer parte** do nome do paciente, sem diferenciar maiúsculas e minúsculas e sem diferenciar acentos (inclui "ç" = "c"). Espaços nas pontas do termo são ignorados; um termo vazio ou só com espaços não filtra nada. A busca vale só para o dia selecionado e se soma aos filtros de profissional e status.
+- **Motivo:** a recepção digita rápido e muitas vezes sem acento ("jose", "conceicao"). Procurar em qualquer parte do nome acha o paciente pelo sobrenome também, que é como a recepção costuma perguntar.
+- **Impacto no código:** uma função pura de normalização (`normalize('NFD')`, remover as marcas diacríticas, `toLocaleLowerCase('pt-BR')`, `trim`) aplicada ao nome e ao termo, e `includes` para comparar.
+- **Impacto nos testes:** CA-58 a CA-62 (história 02), mais testes de unidade da normalização.
+
+## D-17. Remarcar na fase 4 aplica a data sugerida direto, sem modal
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:**
+  1. Nesta fase, escolher "Remarcar" no menu aplica direto `suggestRescheduleDate(appointment, now)` (D-09 e D-12), com o `now` do clique, e não pede confirmação. O status vira "Aguardando confirmação" (D-02).
+  2. A tela mostra uma mensagem com a nova data, no formato "Consulta de {paciente} remarcada para {dia da semana}, {dia} {mês}, {hora}." (por exemplo "Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00."), no horário de São Paulo.
+  3. Como a nova data é sempre outro dia, a consulta sai da lista do dia atual (e muitas vezes da semana). A contagem do dia de origem cai na hora, e a do dia de destino sobe quando aquela semana for aberta. A tela não navega sozinha para a nova data.
+  4. A issue #23 (fase 5, modal de remarcar) troca o passo 1 por um modal que abre com essa mesma sugestão como valor inicial. A mensagem do passo 2 e o passo 3 continuam valendo.
+- **Motivo:** o enunciado exige que Remarcar funcione e mude o status. Aplicar a sugestão é o menor passo que cumpre isso sem atrasar o menu (o modal é bônus). A mensagem com a data é indispensável: sem ela a consulta some da lista e a recepção não sabe para onde foi. Navegar sozinha para a nova semana tiraria a recepção do dia que ela estava tratando.
+- **Impacto no código:** a ação de remarcar chama a API com a data sugerida. Depois do sucesso, o cache da semana de origem e o da semana de destino (se for outra) precisam ser atualizados ou invalidados.
+- **Impacto nos testes:** CA-111 e CA-112 (história 03).
+
+## D-18. Cancelar não pede confirmação na fase 4
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:** nesta fase, escolher "Cancelar" cancela na hora, sem diálogo de confirmação. A confirmação de cancelamento é a issue #22 (fase 5, segundo bônus da lista) e entra logo depois do menu.
+- **Motivo:** a ordem de prioridade põe o menu obrigatório antes de qualquer bônus, e a confirmação é um diálogo com foco e teclado próprios (mais um padrão para testar). O risco é real: cancelar é definitivo, porque uma consulta cancelada não aceita mais nenhuma ação (D-07). Aceitamos esse risco só até a #22, e a mensagem de sucesso deixa claro o que aconteceu.
+- **Impacto no código:** nenhum além da chamada da ação. A #22 deve entrar entre a escolha do item e a chamada da API, sem mudar o resto do fluxo.
+- **Impacto nos testes:** CA-110 (história 03). Quando a #22 entrar, esse critério é substituído pelos dela.
+
+## D-19. Depois da ação: lista, contagem, foco e aviso
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:**
+  1. Depois que a ação dá certo, a lista, os filtros e a contagem da faixa usam o novo status na hora (mesmas regras da D-13 e da D-15). Se a consulta deixa de passar pelo filtro atual (por exemplo, filtro "Aguardando confirmação" e a recepção confirma), ela **sai da lista na hora**. Os filtros não mudam sozinhos.
+  2. Foco: o menu fecha e o foco volta para o ⋯ da mesma consulta. Se a consulta saiu da lista, o foco vai para o ⋯ da consulta que ficou no lugar dela (a seguinte); se ela era a última, para o ⋯ da anterior; se a lista ficou vazia, para o título do card do dia.
+  3. Aviso: uma mensagem curta numa região `role="status"` (por exemplo "Consulta de Paula Reis confirmada."). Ela não some por tempo; fica até a próxima ação ou até a recepção trocar de dia, de semana ou de filtro.
+- **Motivo:** os filtros são o que a recepção pediu para ver, então manter na lista uma consulta que não passa mais por eles mostraria dados errados. Como a linha some, o aviso confirma que a ação aconteceu, e o foco precisa ir para um lugar previsível, senão quem usa teclado ou leitor de tela fica perdido no topo da página. Mensagem sem tempo de sumir segue a WCAG 2.2.1.
+- **Impacto no código:** a tela continua derivando a lista e a contagem dos dados da semana, sem cópia separada. O foco depois da ação é decidido pela posição da consulta na lista de antes da ação.
+- **Impacto nos testes:** CA-104 a CA-109 (história 03).
+
+## D-20. Falha ao salvar uma ação, sem atualização otimista
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:**
+  1. Nesta fase a tela espera a resposta da API antes de mudar o status (não é otimista). Enquanto espera, o ⋯ daquela consulta fica indisponível (`aria-disabled="true"`) e a linha mostra "Salvando…"; as outras linhas continuam usáveis. Uma mesma consulta nunca tem duas ações em andamento.
+  2. Se a API falhar, o status não muda, a lista e a contagem ficam como estavam, e aparece uma mensagem com `role="alert"`: "Não foi possível {ação no infinitivo} a consulta de {paciente}. Tente de novo." (por exemplo "Não foi possível confirmar a consulta de Paula Reis. Tente de novo."). O ⋯ volta a ficar disponível e recebe o foco.
+  3. A API fake confere a regra de novo com o seu próprio `now` (D-08, usando `applyAction`). Se recusar, a tela mostra o `reason` da regra no mesmo lugar do erro (por exemplo "A consulta já começou.").
+  4. A atualização otimista com volta atrás em caso de falha é a issue #25 (fase 5) e substitui o item 1. A simulação de falha na página (`failureRate` maior que zero) também é da fase 5; nesta fase a falha só é provocada nos testes, injetando `failureRate: 1`.
+- **Motivo:** esperar a resposta é o caminho mais simples que nunca mostra um status que não foi salvo. Bloquear só a linha em andamento evita clique duplo sem travar a agenda inteira. Conferir a regra na API protege contra tela desatualizada (o horário de início chegou com o menu aberto).
+- **Impacto no código:** a `AgendaApi` ganha um método para aplicar uma ação numa consulta (nome a cargo do planejamento), que usa `applyAction` e devolve a consulta atualizada ou rejeita com a mensagem.
+- **Impacto nos testes:** CA-113 a CA-116 (história 03).
+
+## D-21. Detalhes de teclado e foco do menu que o padrão deixa em aberto
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:**
+  1. As setas pulam itens desabilitados e dão a volta. Home e End vão para o primeiro e o último item **habilitado**.
+  2. Se **todos** os itens estiverem desabilitados (consulta Cancelada, Realizada ou com data inválida), o menu abre mesmo assim, o foco vai para o primeiro item e as setas percorrem os itens desabilitados, para quem usa leitor de tela ouvir os motivos. Enter e Espaço não fazem nada.
+  3. Abrir com Enter, Espaço, seta para baixo ou clique foca o primeiro item habilitado; abrir com seta para cima foca o último habilitado.
+  4. O motivo de um item desabilitado aparece escrito no próprio item, abaixo do nome da ação, e está ligado a ele por `aria-describedby`. Não usamos tooltip.
+  5. Esc e clique numa área que não recebe foco fecham o menu e devolvem o foco ao ⋯. Clique num elemento que recebe foco (outro ⋯, busca, filtro) fecha o menu e deixa o foco onde foi o clique; se foi outro ⋯, ele abre o seu menu no mesmo clique. Tab e Shift+Tab fecham o menu e seguem a ordem normal da página a partir do ⋯.
+  6. Busca por letra dentro do menu (typeahead) fica fora: são só 5 itens.
+- **Motivo:** pular desabilitados é o pedido da issue e deixa o teclado rápido, mas no caso de tudo desabilitado o menu ficaria sem nenhum lugar para o foco e o motivo seria invisível para leitor de tela. Motivo escrito no item funciona com mouse, toque e teclado, enquanto tooltip não funciona bem no toque. Devolver o foco ao ⋯ só quando o clique não cai noutro controle evita "roubar" o foco de onde a recepção clicou.
+- **Impacto no código:** a lógica de qual item recebe foco pode ser uma função pura (próximo, anterior, primeiro e último habilitado, com volta) testada à parte do componente.
+- **Impacto nos testes:** CA-88 a CA-97 e CA-100 (história 03).

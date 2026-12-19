@@ -1,0 +1,347 @@
+'use client'
+
+/**
+ * Tela da agenda (issue #14). Não conhece o router: recebe `params` já
+ * validados e devolve as mudanças por `onParamsChange` (a página grava na URL).
+ * Toda regra vem de `lib/`; aqui só se junta dados, regra e componentes.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useAppointmentAction } from '@/hooks/useAppointmentAction'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import {
+  agendaQueryKeys,
+  useProfessionals,
+  useWeekAppointments,
+} from '@/hooks/useAppointments'
+import {
+  actionFailureMessage,
+  actionSuccessMessage,
+  focusTargetAfterAction,
+} from '@/lib/action-feedback'
+import {
+  clearFilters,
+  emptyStateFor,
+  formatListTitle,
+  formatWeekRange,
+  listAnnouncement,
+  showsPastTag,
+  summarizeDay,
+  type DayCount,
+} from '@/lib/agenda-view'
+import type { AgendaApi } from '@/lib/api'
+import { countByDayForStrip, filterAppointments } from '@/lib/filters'
+import type { Clock } from '@/lib/clock'
+import type { Action, Appointment, Professional } from '@/lib/types'
+import { changeWeek, type AgendaParams } from '@/lib/url-state'
+import { todayKey, weekDays, type DayKey } from '@/lib/week'
+import { AppointmentList, type ListState } from './AppointmentList'
+import { DayStrip } from './DayStrip'
+import { Filters } from './Filters'
+import { eyebrowClass } from './styles'
+import { WeekNav } from './WeekNav'
+
+/** Espera depois da última tecla antes de anunciar o resultado da busca. */
+const ANNOUNCE_SEARCH_DELAY_MS = 300
+
+export interface AgendaScreenProps {
+  readonly api: AgendaApi
+  /** Relógio injetado: a tela nunca lê a hora sozinha. */
+  readonly now: Date
+  /**
+   * Relógio lido quando o menu abre e quando a ação é escolhida (D-08). Sem
+   * ele, vale o `now` fixo (testes).
+   */
+  readonly clock?: Clock
+  readonly params: AgendaParams
+  readonly onParamsChange: (
+    next: AgendaParams,
+    options: { replace: boolean },
+  ) => void
+}
+
+const NO_PROFESSIONALS: readonly Professional[] = []
+
+/** Aviso depois de uma ação do menu (D-19, D-20). */
+interface ActionFeedback {
+  /** Muda a cada aviso, para o leitor de tela anunciar mesmo texto repetido. */
+  readonly id: number
+  readonly kind: 'success' | 'error'
+  readonly message: string
+  /** Tela (semana, dia e filtros) em que o aviso apareceu. */
+  readonly viewKey: string
+}
+
+/** Identifica o que está na tela: trocar dia, semana ou filtro some com o aviso. */
+function viewKeyOf(params: AgendaParams): string {
+  return [
+    params.week,
+    params.day,
+    params.professionalId,
+    params.status,
+    params.query,
+  ].join('|')
+}
+
+/** Botão ⋯ de uma consulta dentro do card (ver `data-appointment-id` no ActionMenu). */
+function findMenuButton(
+  container: Element | null | undefined,
+  appointmentId: string,
+): HTMLElement | null {
+  return (
+    container?.querySelector<HTMLElement>(
+      `[data-appointment-id="${CSS.escape(appointmentId)}"]`,
+    ) ?? null
+  )
+}
+
+export function AgendaScreen({
+  api,
+  now,
+  clock,
+  params,
+  onParamsChange,
+}: AgendaScreenProps) {
+  const getNow: Clock = clock ?? (() => now)
+  const appointmentsQuery = useWeekAppointments(api, params.week)
+  const professionalsQuery = useProfessionals(api)
+
+  const professionals = professionalsQuery.data ?? NO_PROFESSIONALS
+  const professionalsById = useMemo(
+    () => new Map(professionals.map((p) => [p.id, p])),
+    [professionals],
+  )
+
+  const days = weekDays(params.week)
+  const today = todayKey(now)
+  const appointments = appointmentsQuery.data
+
+  const counts = useMemo(
+    () =>
+      appointments &&
+      countByDayForStrip(appointments, params.week, params.professionalId),
+    [appointments, params.week, params.professionalId],
+  )
+  const countOf = (day: DayKey): DayCount =>
+    counts
+      ? (counts[day] ?? 0)
+      : appointmentsQuery.isError
+        ? 'unavailable'
+        : 'loading'
+
+  const visible = useMemo(
+    () => appointments && filterAppointments(appointments, params),
+    [appointments, params],
+  )
+
+  // Pílulas do card: o dia inteiro do profissional escolhido, como a faixa (D-13).
+  const summary = useMemo(
+    () =>
+      appointments &&
+      summarizeDay(
+        filterAppointments(appointments, {
+          day: params.day,
+          professionalId: params.professionalId,
+          status: 'all',
+          query: '',
+        }),
+      ),
+    [appointments, params.day, params.professionalId],
+  )
+
+  let listState: ListState
+  if (visible) {
+    listState =
+      visible.length > 0
+        ? { kind: 'ready', appointments: visible }
+        : { kind: 'empty', reason: emptyStateFor(params) }
+  } else if (appointmentsQuery.isError && !appointmentsQuery.isFetching) {
+    listState = { kind: 'error' }
+  } else {
+    listState = { kind: 'loading' }
+  }
+
+  // --- Ações do menu ⋯ (issue #19) ---------------------------------------
+  const queryClient = useQueryClient()
+  const { applyAppointmentAction, pendingIds } = useAppointmentAction(api)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const [feedback, setFeedback] = useState<ActionFeedback | null>(null)
+  const feedbackCount = useRef(0)
+  const viewKey = viewKeyOf(params)
+  // A resposta da API chega depois; ela precisa da tela de agora, não da do clique.
+  const latestParams = useRef(params)
+  useEffect(() => {
+    latestParams.current = params
+  })
+  // O aviso só vale para a tela em que apareceu (CA-109).
+  const visibleFeedback = feedback?.viewKey === viewKey ? feedback : null
+
+  function showFeedback(kind: ActionFeedback['kind'], message: string) {
+    feedbackCount.current += 1
+    setFeedback({
+      id: feedbackCount.current,
+      kind,
+      message,
+      viewKey: viewKeyOf(latestParams.current),
+    })
+  }
+
+  /**
+   * Foco depois da ação (D-19). Só mexe no foco se ele ainda está no ⋯ da
+   * consulta (ou se perdeu): quem já foi para outro lugar enquanto salvava não
+   * é puxado de volta.
+   */
+  function moveFocusAfterAction(
+    appointmentId: string,
+    previousIds: readonly string[],
+  ) {
+    const card = titleRef.current?.closest('section')
+    const active = document.activeElement
+    const ownButton = findMenuButton(card, appointmentId)
+    if (active && active !== document.body && active !== ownButton) return
+
+    // A lista nova sai do cache, que o hook já atualizou com a resposta.
+    const current = latestParams.current
+    const week = queryClient.getQueryData<Appointment[]>(
+      agendaQueryKeys.week(current.week),
+    )
+    const nextIds = filterAppointments(week ?? [], current).map((a) => a.id)
+    const target = focusTargetAfterAction(previousIds, nextIds, appointmentId)
+    if (target.kind === 'title') {
+      titleRef.current?.focus()
+    } else {
+      findMenuButton(card, target.id)?.focus()
+    }
+  }
+
+  function handleAction(appointment: Appointment, action: Action) {
+    // D-19: o foco é decidido pela posição na lista de antes da ação.
+    const previousIds = (visible ?? []).map((a) => a.id)
+    applyAppointmentAction({ appointment, action, now: getNow() }).then(
+      (updated) => {
+        showFeedback('success', actionSuccessMessage(updated, action))
+        moveFocusAfterAction(appointment.id, previousIds)
+      },
+      (error: unknown) => {
+        // D-20: nada mudou; o ⋯ volta a funcionar e recebe o foco.
+        showFeedback('error', actionFailureMessage(appointment, action, error))
+        moveFocusAfterAction(appointment.id, previousIds)
+      },
+    )
+  }
+
+  // Região viva: a busca só é anunciada quando a pessoa para de digitar.
+  const announcedQuery = useDebouncedValue(
+    params.query,
+    ANNOUNCE_SEARCH_DELAY_MS,
+  )
+  const announcement = useMemo(() => {
+    if (!appointments) {
+      return appointmentsQuery.isError ? '' : 'Carregando consultas…'
+    }
+    const announced = { ...params, query: announcedQuery }
+    return listAnnouncement(
+      announced,
+      filterAppointments(appointments, announced).length,
+    )
+  }, [appointments, appointmentsQuery.isError, params, announcedQuery])
+
+  const change = (next: AgendaParams) => {
+    // Trocar de dia, semana ou filtro tira o aviso da ação (CA-109).
+    setFeedback(null)
+    onParamsChange(next, { replace: false })
+  }
+
+  return (
+    <>
+      <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
+        <div>
+          <p className={eyebrowClass}>
+            <span aria-hidden="true" className="text-accent">
+              —{' '}
+            </span>
+            Painel · Agenda
+          </p>
+          <h1 className="text-title-mobile font-bold desktop:text-title">
+            Agenda da semana
+          </h1>
+        </div>
+        <WeekNav
+          rangeLabel={formatWeekRange(days)}
+          onPrevious={() => change(changeWeek(params, -1, now))}
+          onToday={() => change(changeWeek(params, 'today', now))}
+          onNext={() => change(changeWeek(params, 1, now))}
+        />
+      </header>
+
+      <DayStrip
+        days={days}
+        selectedDay={params.day}
+        today={today}
+        countOf={countOf}
+        onSelectDay={(day) => change({ ...params, day })}
+      />
+
+      <Filters
+        professionals={professionals}
+        professionalId={params.professionalId}
+        status={params.status}
+        query={params.query}
+        onProfessionalChange={(professionalId) =>
+          change({ ...params, professionalId })
+        }
+        onStatusChange={(status) => change({ ...params, status })}
+        onQueryChange={(query) => {
+          setFeedback(null)
+          onParamsChange({ ...params, query }, { replace: true })
+        }}
+      />
+
+      {/* Sucesso em role="status" (D-19). A região fica sempre montada, vazia
+          e sem ocupar espaço quando não há aviso: alguns leitores de tela não
+          anunciam uma região viva que já nasce preenchida. Só o texto de
+          dentro muda; a `key` nova troca o nó e faz o leitor anunciar de novo
+          um texto repetido. */}
+      <div role="status">
+        {visibleFeedback?.kind === 'success' && (
+          <p
+            key={visibleFeedback.id}
+            className="rounded-control border border-green-line bg-green-soft px-3.5 py-2.5 text-green"
+          >
+            {visibleFeedback.message}
+          </p>
+        )}
+      </div>
+      {/* Falha em role="alert" (D-20). Diferente do status, o alerta é
+          anunciado quando entra na página já com o texto, então ele só existe
+          enquanto há falha (e a `key` nova repete o anúncio). */}
+      {visibleFeedback?.kind === 'error' && (
+        <p
+          key={visibleFeedback.id}
+          role="alert"
+          className="rounded-control border border-red/30 bg-red-soft px-3.5 py-2.5 text-red"
+        >
+          {visibleFeedback.message}
+        </p>
+      )}
+
+      <AppointmentList
+        title={formatListTitle(params.day)}
+        state={listState}
+        summary={summary}
+        professionalsById={professionalsById}
+        isPastTagShown={(appointment) => showsPastTag(appointment, now)}
+        onClearFilters={() => change(clearFilters(params))}
+        onRetry={() => void appointmentsQuery.refetch()}
+        titleRef={titleRef}
+        getNow={getNow}
+        isPending={(appointment) => pendingIds.has(appointment.id)}
+        onAction={handleAction}
+      />
+
+      <p aria-live="polite" aria-atomic="true" className="sr-only">
+        {announcement}
+      </p>
+    </>
+  )
+}
