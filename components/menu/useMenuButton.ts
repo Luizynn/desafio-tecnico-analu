@@ -85,6 +85,16 @@ export function useMenuButton<T>({
     buttonRef.current?.focus()
   }, [])
 
+  /**
+   * Fecha por um motivo externo (ex.: a página rolou). Se o foco estava no
+   * menu, volta ao botão sem rolar a página de novo; senão, fica onde está.
+   */
+  const dismiss = useCallback(() => {
+    const focusWasInMenu = menuRef.current?.contains(document.activeElement)
+    setOpenState(null)
+    if (focusWasInMenu) buttonRef.current?.focus({ preventScroll: true })
+  }, [])
+
   function open(initialFocus: OpenState<T>['initialFocus']) {
     if (blocked) return
     if (closeActiveMenu && closeActiveMenu !== closeSilently) {
@@ -228,6 +238,7 @@ export function useMenuButton<T>({
     items: openState?.items ?? [],
     buttonRef,
     menuRef,
+    dismiss,
     buttonProps: {
       id: buttonId,
       type: 'button' as const,

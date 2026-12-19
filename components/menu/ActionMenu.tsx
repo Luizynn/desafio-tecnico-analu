@@ -9,7 +9,7 @@
  * que o menu abre (D-08). A ação em si (API, aviso) fica com quem usa, por
  * `onAction`.
  */
-import { useId, useLayoutEffect } from 'react'
+import { useId } from 'react'
 import { createPortal } from 'react-dom'
 import {
   getAvailableActions,
@@ -19,9 +19,7 @@ import type { Clock } from '@/lib/clock'
 import { ACTION_LABEL, type Action, type Appointment } from '@/lib/types'
 import { formatClinicTime } from '@/lib/week'
 import { useMenuButton } from './useMenuButton'
-
-/** Distância entre o botão e o menu. */
-const MENU_GAP_PX = 4
+import { useMenuPosition } from './usePosition'
 
 /** Divisória decorativa antes destes itens: isola "Cancelar" (spec, Anatomia). */
 const DIVIDER_BEFORE: ReadonlySet<Action> = new Set([
@@ -32,8 +30,9 @@ const DIVIDER_BEFORE: ReadonlySet<Action> = new Set([
 const buttonClass =
   'inline-grid size-touch shrink-0 place-items-center rounded-control text-ink-2 hover:bg-line-2 aria-expanded:bg-line-2 aria-disabled:cursor-not-allowed aria-disabled:text-faint aria-disabled:hover:bg-transparent desktop:size-8'
 
+/** Nasce `invisible`; `useMenuPosition` mostra depois de posicionar. */
 const panelClass =
-  'fixed z-50 max-h-[calc(100vh-16px)] w-[min(280px,calc(100vw-16px))] overflow-y-auto rounded-menu border border-line bg-card p-1 shadow-menu desktop:w-60'
+  'invisible fixed z-50 max-h-[calc(100vh-16px)] w-[min(280px,calc(100vw-16px))] overflow-y-auto rounded-menu border border-line bg-card p-1 shadow-menu desktop:w-60'
 
 const itemBaseClass =
   'flex min-h-touch w-full flex-col items-start justify-center rounded-item px-3 py-2 text-left text-body font-medium focus-visible:outline-offset-[-2px] desktop:min-h-control'
@@ -76,16 +75,12 @@ export function ActionMenu({
     blocked: pending,
   })
   const { isOpen, buttonRef, menuRef } = menu
-
-  // Abre logo abaixo do botão, alinhado à esquerda dele.
-  useLayoutEffect(() => {
-    const button = buttonRef.current
-    const panel = menuRef.current
-    if (!isOpen || !button || !panel) return
-    const rect = button.getBoundingClientRect()
-    panel.style.top = `${rect.bottom + MENU_GAP_PX}px`
-    panel.style.left = `${rect.left}px`
-  }, [isOpen, buttonRef, menuRef])
+  useMenuPosition({
+    isOpen,
+    triggerRef: buttonRef,
+    menuRef,
+    onScroll: menu.dismiss,
+  })
 
   return (
     <>
