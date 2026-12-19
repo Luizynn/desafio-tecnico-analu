@@ -22,6 +22,20 @@ async function expectTouchTarget(locator: Locator, what: string) {
   expect(box!.height, `${what}: altura`).toBeGreaterThanOrEqual(TOUCH)
 }
 
+/** O diálogo cabe inteiro na janela, com 8px de folga em cada lado (D-30). */
+async function expectInsideWindow(
+  dialog: Locator,
+  width: number,
+  height: number,
+) {
+  const box = await dialog.boundingBox()
+  expect(box).not.toBeNull()
+  expect(box!.x).toBeGreaterThanOrEqual(8)
+  expect(box!.y).toBeGreaterThanOrEqual(8)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(width - 8)
+  expect(box!.y + box!.height).toBeLessThanOrEqual(height - 8)
+}
+
 function dayStrip(page: Page) {
   return page.getByRole('group', { name: 'Dias da semana' })
 }
@@ -139,6 +153,7 @@ test.describe('alvos de toque (CA-148)', () => {
 
 for (const [width, height] of [
   [320, 568],
+  [375, 667],
   [639, 800],
   [759, 800],
 ] as const) {
@@ -154,10 +169,12 @@ for (const [width, height] of [
 
     await openMenuWithEnabled(page, /^Cancelar/)
     await page.getByRole('menuitem', { name: /^Cancelar/ }).click()
-    await expect(
-      page.getByRole('dialog', { name: 'Cancelar a consulta?' }),
-    ).toBeVisible()
+    const cancelDialog = page.getByRole('dialog', {
+      name: 'Cancelar a consulta?',
+    })
+    await expect(cancelDialog).toBeVisible()
     await expectNoHorizontalScroll(page)
+    await expectInsideWindow(cancelDialog, width, height)
     await page.keyboard.press('Escape')
 
     await openMenuWithEnabled(page, /^Remarcar/)
@@ -165,9 +182,7 @@ for (const [width, height] of [
     const modal = page.getByRole('dialog', { name: 'Remarcar consulta' })
     await expect(modal).toBeVisible()
     await expectNoHorizontalScroll(page)
-    const box = await modal.boundingBox()
-    expect(box!.x).toBeGreaterThanOrEqual(8)
-    expect(box!.x + box!.width).toBeLessThanOrEqual(width - 8)
+    await expectInsideWindow(modal, width, height)
   })
 }
 

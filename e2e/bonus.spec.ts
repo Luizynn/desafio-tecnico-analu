@@ -1,6 +1,8 @@
 /**
  * Bônus da fase 5 no navegador (história 04): celular (CA-146, CA-148 a
- * CA-150) e cancelar só com teclado passando pelo diálogo (CA-117 a CA-121).
+ * CA-150), cancelar só com teclado passando pelo diálogo (CA-117 a CA-121) e
+ * o foco preso no modal de remarcar (CA-122), inclusive pelos segmentos do
+ * campo de data.
  * O foco preso e o resto da página inerte (CA-118) só se verificam aqui, com o
  * `<dialog>` de verdade.
  *
@@ -243,5 +245,37 @@ test.describe('remarcar só com teclado', () => {
     await expect(
       dialog.getByRole('button', { name: 'Salvar nova data' }),
     ).not.toBeFocused()
+  })
+
+  test('foco preso: Tab e Shift+Tab dão a volta e não saem do modal (CA-122)', async ({
+    page,
+  }) => {
+    const dialog = await openRescheduleDialog(page)
+    const date = dialog.getByLabel('Nova data')
+    const back = dialog.getByRole('button', { name: 'Voltar' })
+    const save = dialog.getByRole('button', { name: 'Salvar nova data' })
+
+    // Para a frente: data (segmentos), horário, Voltar, Salvar e volta à data.
+    await tabUntilFocused(page, save)
+    await page.keyboard.press('Tab')
+    await expect(date).toBeFocused()
+
+    // Para trás: do começo da data volta para Salvar, depois Voltar.
+    await page.keyboard.press('Shift+Tab')
+    await expect(save).toBeFocused()
+    await page.keyboard.press('Shift+Tab')
+    await expect(back).toBeFocused()
+
+    // Nenhum Tab ou Shift+Tab leva o foco para fora do modal.
+    for (const key of ['Tab', 'Shift+Tab']) {
+      for (let i = 0; i < 12; i += 1) {
+        await page.keyboard.press(key)
+        expect(
+          await page.evaluate(
+            () => !!document.activeElement?.closest('dialog[open]'),
+          ),
+        ).toBe(true)
+      }
+    }
   })
 })
