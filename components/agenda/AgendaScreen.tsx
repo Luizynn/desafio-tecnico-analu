@@ -36,6 +36,7 @@ import type { Action, Appointment, Professional } from '@/lib/types'
 import { changeWeek, type AgendaParams } from '@/lib/url-state'
 import { todayKey, weekDays, type DayKey } from '@/lib/week'
 import { AppointmentList, type ListState } from './AppointmentList'
+import { CancelDialog } from './CancelDialog'
 import { DayStrip } from './DayStrip'
 import { Filters } from './Filters'
 import { eyebrowClass } from './styles'
@@ -71,6 +72,9 @@ interface ActionFeedback {
   /** Tela (semana, dia e filtros) em que o aviso apareceu. */
   readonly viewKey: string
 }
+
+/** Diálogo aberto sobre a agenda, com a consulta de quando foi aberto. */
+type OpenDialog = { readonly kind: 'cancel'; readonly appointment: Appointment }
 
 /** Identifica o que está na tela: trocar dia, semana ou filtro some com o aviso. */
 function viewKeyOf(params: AgendaParams): string {
@@ -214,6 +218,48 @@ export function AgendaScreen({
     }
   }
 
+  // --- Diálogos (D-22) ----------------------------------------------------
+  const [dialog, setDialog] = useState<OpenDialog | null>(null)
+  // O que fazer depois que o diálogo sai da tela. Enquanto o <dialog> está
+  // aberto o resto da página é inerte e não aceita foco, então devolver o
+  // foco ao ⋯ precisa esperar a renderização sem ele.
+  const afterDialogCloses = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (dialog) return
+    const run = afterDialogCloses.current
+    afterDialogCloses.current = null
+    run?.()
+  })
+
+  function closeDialog(then: () => void) {
+    afterDialogCloses.current = then
+    setDialog(null)
+  }
+
+  function focusMenuButton(appointmentId: string) {
+    const card = titleRef.current?.closest('section')
+    const button = findMenuButton(card, appointmentId)
+    if (button) button.focus()
+    else titleRef.current?.focus()
+  }
+
+  function professionalNameOf(appointment: Appointment): string {
+    return (
+      professionalsById.get(appointment.professionalId)?.name ??
+      'o profissional'
+    )
+  }
+
+  function handleMenuAction(appointment: Appointment, action: Action) {
+    if (pendingIds.has(appointment.id)) return
+    if (action === 'cancel') {
+      // D-22: nada muda e nenhuma chamada é feita até confirmar.
+      setDialog({ kind: 'cancel', appointment })
+      return
+    }
+    handleAction(appointment, action)
+  }
+
   function handleAction(appointment: Appointment, action: Action) {
     // D-19: o foco é decidido pela posição na lista de antes da ação.
     const previousIds = (visible ?? []).map((a) => a.id)
@@ -336,8 +382,25 @@ export function AgendaScreen({
         titleRef={titleRef}
         getNow={getNow}
         isPending={(appointment) => pendingIds.has(appointment.id)}
-        onAction={handleAction}
+        onAction={handleMenuAction}
       />
+
+      {dialog?.kind === 'cancel' && (
+        <CancelDialog
+          appointment={dialog.appointment}
+          professionalName={professionalNameOf(dialog.appointment)}
+          onKeep={() =>
+            closeDialog(() => focusMenuButton(dialog.appointment.id))
+          }
+          onConfirm={() =>
+            closeDialog(() => {
+              // O foco volta ao ⋯ antes da ação, que decide o foco seguinte (D-19).
+              focusMenuButton(dialog.appointment.id)
+              handleAction(dialog.appointment, 'cancel')
+            })
+          }
+        />
+      )}
 
       <p aria-live="polite" aria-atomic="true" className="sr-only">
         {announcement}

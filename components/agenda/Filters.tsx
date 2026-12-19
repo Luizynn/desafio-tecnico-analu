@@ -4,10 +4,7 @@ import { useState } from 'react'
 import { STATUS_FILTER_LABEL } from '@/lib/agenda-view'
 import { STATUSES, type Professional, type Status } from '@/lib/types'
 import type { AgendaParams } from '@/lib/url-state'
-import { eyebrowClass } from './styles'
-
-const fieldClass =
-  'h-touch w-full rounded-control border border-line-strong bg-card px-2.5 text-body hover:border-ink-2 desktop:h-control'
+import { eyebrowClass, fieldClass } from './styles'
 
 interface FiltersProps {
   readonly professionals: readonly Professional[]

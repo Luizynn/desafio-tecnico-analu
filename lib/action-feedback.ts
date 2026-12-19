@@ -34,6 +34,18 @@ export function formatRescheduledDate(start: string): string {
   return `${formatDayShort(toDayKey(ms))}, ${formatClinicTime(ms)}`
 }
 
+/** "Consulta de Paula Reis com Dra. Ana Exemplo, sex, 18 dez, 15:00." (D-22) */
+export function cancelDialogSummary(
+  appointment: Appointment,
+  professionalName: string,
+): string {
+  return `Consulta de ${appointment.patientName} com ${professionalName}, ${formatRescheduledDate(appointment.start)}.`
+}
+
+/** Consequência do cancelamento, logo abaixo do resumo (D-22, D-07). */
+export const CANCEL_DIALOG_WARNING =
+  'Depois de cancelada, a consulta não pode mais ser alterada.'
+
 /**
  * Aviso de sucesso (D-19), com a consulta já atualizada pela API:
  * "Consulta de Paula Reis confirmada." ou
