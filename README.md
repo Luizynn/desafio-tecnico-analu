@@ -157,6 +157,6 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 
 ## Próximos passos
 
-- **Bônus da Fase 5:** confirmação ao cancelar (#22), modal de remarcar com a data sugerida como valor inicial (#23), ajustes para celular, atualização otimista com volta atrás em caso de falha (#25).
-- **Extra:** botão "Nova consulta".
+- **Bônus da Fase 5:** confirmação ao cancelar (#22), modal de remarcar com a data sugerida como valor inicial (#23), ajustes para celular (#24), atualização otimista com volta atrás em caso de falha (#25).
+- **Extra:** botão "Nova consulta" (#31 a #34).
 - **Backend real:** implementar `AgendaApi` sobre um servidor com persistência, mantendo a revalidação da regra no servidor.
