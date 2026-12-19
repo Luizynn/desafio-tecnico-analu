@@ -211,7 +211,8 @@ describe('botão ⋯ nas linhas', () => {
     await choose(user, 'Paula Reis', 'Realizada')
     expect(spy).not.toHaveBeenCalled()
     expect(screen.getByRole('menu')).toBeInTheDocument()
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    // A região de aviso fica sempre montada; sem mensagem, ela está vazia.
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
     expect(
       within(await rowOf('Paula Reis')).getByText('Aguardando confirmação'),
     ).toBeInTheDocument()

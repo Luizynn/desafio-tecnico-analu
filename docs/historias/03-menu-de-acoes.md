@@ -159,7 +159,7 @@ E no menu do José Antônio, "Confirmar" mostra "A consulta já começou"; no da
 **CA-100. Item desabilitado não dispara ação**
 Dado o menu da Paula Reis aberto,
 Quando clico em "Realizada",
-Então o status continua "Aguardando confirmação", nenhuma chamada à API é feita, o menu continua aberto e nenhuma mensagem aparece.
+Então o status continua "Aguardando confirmação", nenhuma chamada à API é feita, o menu continua aberto e nenhuma mensagem aparece (a região de aviso, sempre presente para o leitor de tela, continua vazia).
 
 **CA-101. Menu não é cortado embaixo**
 Dado a janela com 1280×720 e a última consulta de um dia com muitas consultas encostada na borda de baixo,

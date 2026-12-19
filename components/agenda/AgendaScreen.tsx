@@ -297,27 +297,33 @@ export function AgendaScreen({
         }}
       />
 
-      {/* Sucesso em role="status" e falha em role="alert" (D-19, D-20). O
-          elemento só existe com aviso; a `key` nova faz o leitor de tela
-          anunciar de novo um texto repetido. */}
-      {visibleFeedback &&
-        (visibleFeedback.kind === 'success' ? (
+      {/* Sucesso em role="status" (D-19). A região fica sempre montada, vazia
+          e sem ocupar espaço quando não há aviso: alguns leitores de tela não
+          anunciam uma região viva que já nasce preenchida. Só o texto de
+          dentro muda; a `key` nova troca o nó e faz o leitor anunciar de novo
+          um texto repetido. */}
+      <div role="status">
+        {visibleFeedback?.kind === 'success' && (
           <p
             key={visibleFeedback.id}
-            role="status"
             className="rounded-control border border-green-line bg-green-soft px-3.5 py-2.5 text-green"
           >
             {visibleFeedback.message}
           </p>
-        ) : (
-          <p
-            key={visibleFeedback.id}
-            role="alert"
-            className="rounded-control border border-red/30 bg-red-soft px-3.5 py-2.5 text-red"
-          >
-            {visibleFeedback.message}
-          </p>
-        ))}
+        )}
+      </div>
+      {/* Falha em role="alert" (D-20). Diferente do status, o alerta é
+          anunciado quando entra na página já com o texto, então ele só existe
+          enquanto há falha (e a `key` nova repete o anúncio). */}
+      {visibleFeedback?.kind === 'error' && (
+        <p
+          key={visibleFeedback.id}
+          role="alert"
+          className="rounded-control border border-red/30 bg-red-soft px-3.5 py-2.5 text-red"
+        >
+          {visibleFeedback.message}
+        </p>
+      )}
 
       <AppointmentList
         title={formatListTitle(params.day)}
