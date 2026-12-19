@@ -310,9 +310,16 @@ describe('suggestRescheduleDate (D-09)', () => {
   // hoje em São Paulo + 7 dias com a mesma hora de parede do início.
 
   it('início no futuro: mesma hora 7 dias depois do início', () => {
+    const a = makeAppointment({ start: '2026-12-16T16:00:00-03:00' })
+    expect(suggestRescheduleDate(a, NOW).toISOString()).toBe(
+      new Date('2026-12-23T16:00:00-03:00').toISOString(),
+    )
+  })
+
+  it('D-12: se cair no Natal, pula para o próximo dia de atendimento', () => {
     const a = makeAppointment({ start: '2026-12-18T16:00:00-03:00' })
     expect(suggestRescheduleDate(a, NOW).toISOString()).toBe(
-      new Date('2026-12-25T16:00:00-03:00').toISOString(),
+      new Date('2026-12-26T16:00:00-03:00').toISOString(),
     )
   })
 
@@ -324,18 +331,28 @@ describe('suggestRescheduleDate (D-09)', () => {
   })
 
   it('início muito antigo: mesma hora 7 dias depois de hoje em São Paulo', () => {
+    const now = new Date('2026-12-16T17:00:00Z')
     const a = makeAppointment({ start: '2026-12-01T09:00:00-03:00' })
-    expect(suggestRescheduleDate(a, NOW).toISOString()).toBe(
-      new Date('2026-12-25T09:00:00-03:00').toISOString(),
+    expect(suggestRescheduleDate(a, now).toISOString()).toBe(
+      new Date('2026-12-23T09:00:00-03:00').toISOString(),
     )
   })
 
   it('fallback usa o dia de hoje em São Paulo, não o de UTC', () => {
-    // 22:30 em SP de 20/12 já é 21/12 em UTC; hoje em SP é 20/12, então 27/12.
-    const now = new Date('2026-12-20T22:30:00-03:00')
+    // 22:30 em SP de 21/12 já é 22/12 em UTC; hoje em SP é 21/12, então 28/12.
+    const now = new Date('2026-12-21T22:30:00-03:00')
     const a = makeAppointment({ start: '2026-12-01T09:00:00-03:00' })
     expect(suggestRescheduleDate(a, now).toISOString()).toBe(
-      new Date('2026-12-27T09:00:00-03:00').toISOString(),
+      new Date('2026-12-28T09:00:00-03:00').toISOString(),
+    )
+  })
+
+  it('D-12: se cair num domingo, pula para segunda', () => {
+    // 13/12 (domingo) + 7 = 20/12 (domingo) -> 21/12.
+    const a = makeAppointment({ start: '2026-12-13T10:00:00-03:00' })
+    const now = new Date('2026-12-14T12:00:00Z')
+    expect(suggestRescheduleDate(a, now).toISOString()).toBe(
+      new Date('2026-12-21T10:00:00-03:00').toISOString(),
     )
   })
 
