@@ -12,7 +12,10 @@ const MENU_BUTTON = /^Ações da consulta de /
 async function openBusiestDay(page: Page) {
   await page.goto('/')
   const days = page.getByRole('group', { name: 'Dias da semana' })
-  await expect(days.getByRole('button', { name: /…/ })).toHaveCount(0)
+  // Espera a faixa aparecer e a contagem carregar ("…" na tela, "carregando"
+  // no nome acessível).
+  await expect(days.getByRole('button')).toHaveCount(7)
+  await expect(days.getByRole('button', { name: /carregando/ })).toHaveCount(0)
   const names = await days
     .getByRole('button')
     .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''))
@@ -23,7 +26,11 @@ async function openBusiestDay(page: Page) {
     if (count > best.count) best = { index, count }
   })
   expect(best.index).toBeGreaterThanOrEqual(0)
-  await days.getByRole('button').nth(best.index).click()
+  const busiest = days.getByRole('button').nth(best.index)
+  await busiest.click()
+  // O dia muda pela URL: espera a troca terminar, senão o ⋯ achado abaixo
+  // pode ser da lista do dia anterior.
+  await expect(busiest).toHaveAttribute('aria-pressed', 'true')
   await expect(
     page.getByRole('button', { name: MENU_BUTTON }).first(),
   ).toBeVisible()

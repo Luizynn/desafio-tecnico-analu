@@ -1,6 +1,7 @@
-import { useId } from 'react'
+import { useId, type Ref } from 'react'
 import type { EmptyState } from '@/lib/agenda-view'
-import type { Appointment, Professional } from '@/lib/types'
+import type { Clock } from '@/lib/clock'
+import type { Action, Appointment, Professional } from '@/lib/types'
 import { AppointmentRow } from './AppointmentRow'
 import { secondaryButtonClass } from './styles'
 
@@ -23,6 +24,11 @@ interface AppointmentListProps {
   readonly isPastTagShown: (appointment: Appointment) => boolean
   readonly onClearFilters: () => void
   readonly onRetry: () => void
+  /** Título do card; recebe o foco quando a lista fica vazia após uma ação (D-19). */
+  readonly titleRef?: Ref<HTMLHeadingElement>
+  readonly getNow: Clock
+  readonly isPending: (appointment: Appointment) => boolean
+  readonly onAction: (appointment: Appointment, action: Action) => void
 }
 
 /** Card da lista do dia (spec, seção 5, e estados carregando, vazio e erro). */
@@ -34,6 +40,10 @@ export function AppointmentList({
   isPastTagShown,
   onClearFilters,
   onRetry,
+  titleRef,
+  getNow,
+  isPending,
+  onAction,
 }: AppointmentListProps) {
   const titleId = useId()
 
@@ -44,7 +54,12 @@ export function AppointmentList({
       className="rounded-card border border-line bg-card"
     >
       <div className="flex flex-col gap-2 border-b border-line px-4 py-3.5 desktop:flex-row desktop:flex-wrap desktop:items-center desktop:justify-between">
-        <h2 id={titleId} className="text-title-sm font-semibold">
+        <h2
+          ref={titleRef}
+          id={titleId}
+          tabIndex={-1}
+          className="text-title-sm font-semibold"
+        >
           {title}
         </h2>
         {summary && (
@@ -72,6 +87,9 @@ export function AppointmentList({
               appointment={appointment}
               professional={professionalsById.get(appointment.professionalId)}
               showPastTag={isPastTagShown(appointment)}
+              getNow={getNow}
+              pending={isPending(appointment)}
+              onAction={onAction}
             />
           ))}
         </ul>

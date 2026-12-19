@@ -52,6 +52,8 @@ export interface ActionMenuProps {
   readonly onAction: (action: Action) => void
   /** Ação desta consulta salvando: o ⋯ fica `aria-disabled` e não abre (D-20). */
   readonly pending?: boolean
+  /** Classes extras do botão ⋯ (posição na grade da linha). */
+  readonly className?: string
 }
 
 /** "Ações da consulta de Paula Reis às 15:00" (hora de São Paulo). */
@@ -67,6 +69,7 @@ export function ActionMenu({
   getNow,
   onAction,
   pending = false,
+  className = '',
 }: ActionMenuProps) {
   const menu = useMenuButton<ActionAvailability>({
     getItems: () => getAvailableActions(appointment, getNow()),
@@ -89,7 +92,7 @@ export function ActionMenu({
         {...menu.buttonProps}
         aria-label={buttonLabel(appointment)}
         data-appointment-id={appointment.id}
-        className={`col-start-3 row-start-1 ${buttonClass}`}
+        className={`${buttonClass} ${className}`}
       >
         <span aria-hidden="true" className="text-title-sm leading-none">
           ⋯

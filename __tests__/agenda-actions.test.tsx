@@ -291,7 +291,7 @@ describe('a ação muda a tela (D-19)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(
       'Consulta de Paula Reis cancelada.',
     )
-    expect(dayButton(/^Sexta.*Nenhuma/)).toBeInTheDocument()
+    expect(dayButton(/^Sexta.*nenhuma/i)).toBeInTheDocument()
     await user.click(menuButton('Paula Reis'))
     for (const i of screen.getAllByRole('menuitem')) {
       expect(i).toHaveAttribute('aria-disabled', 'true')
@@ -305,7 +305,10 @@ describe('a ação muda a tela (D-19)', () => {
       'Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00.',
     )
     expect(within(card()).queryByText('Paula Reis')).not.toBeInTheDocument()
-    expect(dayButton(/^Sexta.*Nenhuma/)).toHaveAttribute('aria-pressed', 'true')
+    expect(dayButton(/^Sexta.*nenhuma/i)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
   })
 
   it('a consulta remarcada aparece no sábado da semana seguinte (CA-111)', async () => {

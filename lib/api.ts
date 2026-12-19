@@ -7,14 +7,36 @@
  * `lib/week.ts` usadas na tela. Consultas com `start` inválido nunca entram (D-11).
  */
 import { generateSeed } from '@/data/seed'
+import { applyAction, suggestRescheduleDate } from './appointment-rules'
 import { systemClock } from './clock'
-import type { Appointment, Professional } from './types'
+import type { Action, Appointment, Professional } from './types'
 import { toDayKey, weekDays, type DayKey } from './week'
 
 export interface AgendaApi {
   listProfessionals(): Promise<Professional[]>
   /** Consultas cujo início, no dia de São Paulo, cai na semana de `weekStart`. */
   listAppointments(weekStart: DayKey): Promise<Appointment[]>
+  /**
+   * Aplica uma ação do menu e devolve a consulta atualizada (D-20). Confere a
+   * regra de novo com o `now` recebido, o do clique (D-08). Remarcar usa a data
+   * sugerida (D-17). Se a regra recusar, rejeita com `ActionRefusedError`.
+   */
+  applyAppointmentAction(
+    id: Appointment['id'],
+    action: Action,
+    now: Date,
+  ): Promise<Appointment>
+}
+
+/**
+ * A regra recusou a ação (por exemplo, o horário chegou com o menu aberto).
+ * `message` é o `reason` da regra, sem ponto final, pronto para a tela.
+ */
+export class ActionRefusedError extends Error {
+  constructor(reason: string) {
+    super(reason)
+    this.name = 'ActionRefusedError'
+  }
 }
 
 export interface FakeApiOptions {
@@ -29,6 +51,8 @@ export interface FakeApiOptions {
 }
 
 export const LOAD_ERROR_MESSAGE = 'Não foi possível carregar a agenda.'
+export const SAVE_ERROR_MESSAGE = 'Não foi possível salvar a alteração.'
+export const NOT_FOUND_MESSAGE = 'Consulta não encontrada.'
 
 /** Dia da consulta em São Paulo, ou `null` se o `start` não for data (D-11). */
 function appointmentDay(appointment: Appointment): DayKey | null {
@@ -38,26 +62,63 @@ function appointmentDay(appointment: Appointment): DayKey | null {
 
 export function createFakeApi(options: FakeApiOptions): AgendaApi {
   const {
-    appointments,
     professionals,
     latencyMs = 0,
     failureRate = 0,
     random = Math.random,
   } = options
 
-  /** Espera a latência e então devolve o valor ou rejeita com a falha simulada. */
-  function respond<T>(produce: () => T): Promise<T> {
+  // A "base de dados" desta API: uma cópia própria, para as ações nunca
+  // mexerem no array recebido (o seed ou os dados de um teste).
+  let appointments: readonly Appointment[] = options.appointments.map(
+    (appointment) => ({ ...appointment }),
+  )
+
+  /**
+   * Espera a latência e então devolve o valor ou rejeita com a falha simulada.
+   * Se `produce` lançar um erro, a promessa rejeita com ele.
+   */
+  function respond<T>(
+    produce: () => T,
+    failureMessage = LOAD_ERROR_MESSAGE,
+  ): Promise<T> {
     // O sorteio acontece na hora da chamada, não depois da espera.
     const fails = random() < failureRate
     return new Promise<T>((resolve, reject) => {
       setTimeout(() => {
         if (fails) {
-          reject(new Error(LOAD_ERROR_MESSAGE))
-        } else {
+          reject(new Error(failureMessage))
+          return
+        }
+        try {
           resolve(produce())
+        } catch (error) {
+          reject(error)
         }
       }, latencyMs)
     })
+  }
+
+  /** Aplica a regra; devolve a consulta nova ou lança o erro da recusa. */
+  function changeAppointment(
+    id: Appointment['id'],
+    action: Action,
+    now: Date,
+  ): Appointment {
+    const current = appointments.find((appointment) => appointment.id === id)
+    if (!current) throw new Error(NOT_FOUND_MESSAGE)
+    // A data sugerida só é calculada com início válido; com início inválido
+    // `applyAction` já recusa (D-11).
+    const newStart =
+      action === 'reschedule' && appointmentDay(current) !== null
+        ? suggestRescheduleDate(current, now)
+        : undefined
+    const result = applyAction(current, action, now, newStart)
+    if (!result.ok) throw new ActionRefusedError(result.reason)
+    appointments = appointments.map((appointment) =>
+      appointment.id === id ? result.appointment : appointment,
+    )
+    return { ...result.appointment }
   }
 
   return {
@@ -76,6 +137,12 @@ export function createFakeApi(options: FakeApiOptions): AgendaApi {
           })
           .map((appointment) => ({ ...appointment }))
       })
+    },
+    applyAppointmentAction(id, action, now) {
+      return respond(
+        () => changeAppointment(id, action, now),
+        SAVE_ERROR_MESSAGE,
+      )
     },
   }
 }
@@ -109,4 +176,6 @@ export const defaultApi: AgendaApi = {
   listProfessionals: () => getDefaultFakeApi().listProfessionals(),
   listAppointments: (weekStart) =>
     getDefaultFakeApi().listAppointments(weekStart),
+  applyAppointmentAction: (id, action, now) =>
+    getDefaultFakeApi().applyAppointmentAction(id, action, now),
 }

@@ -93,8 +93,10 @@ export function computeMenuPosition({
  * (o navegador não foca elementos com `visibility: hidden`).
  *
  * - Redimensionar a janela: recalcula a posição.
- * - Rolar a página (ou qualquer área rolável fora do menu): chama `onScroll`,
- *   que fecha o menu (o botão saiu do lugar e o menu ficaria solto).
+ * - Rolagem que tira o botão do lugar (a página ou uma área que contém o
+ *   botão): chama `onScroll`, que fecha o menu, senão ele ficaria solto.
+ *   Rolagens que não mexem no botão (a faixa de dias, que rola na horizontal
+ *   no celular, ou o próprio menu) são ignoradas.
  */
 export function useMenuPosition({
   isOpen,
@@ -112,10 +114,14 @@ export function useMenuPosition({
     const panel = menuRef.current
     if (!isOpen || !trigger || !panel) return
 
+    // Onde o botão estava na última vez que o menu foi posicionado.
+    let placedFrom = trigger.getBoundingClientRect()
+
     function place() {
       if (!trigger || !panel) return
+      placedFrom = trigger.getBoundingClientRect()
       const { top, left } = computeMenuPosition({
-        trigger: trigger.getBoundingClientRect(),
+        trigger: placedFrom,
         menu: { width: panel.offsetWidth, height: panel.offsetHeight },
         // clientWidth/Height descontam a barra de rolagem, diferente de innerWidth.
         viewport: {
@@ -129,10 +135,13 @@ export function useMenuPosition({
       panel.style.visibility = 'visible'
     }
 
-    function handleScroll(event: Event) {
-      // Rolar dentro do próprio menu (tela muito baixa) não fecha.
-      if (event.target instanceof Node && panel?.contains(event.target)) return
-      onScroll()
+    function handleScroll() {
+      if (!trigger) return
+      const now = trigger.getBoundingClientRect()
+      const moved =
+        Math.abs(now.top - placedFrom.top) > 0.5 ||
+        Math.abs(now.left - placedFrom.left) > 0.5
+      if (moved) onScroll()
     }
 
     place()

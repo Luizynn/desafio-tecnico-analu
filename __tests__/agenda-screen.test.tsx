@@ -596,6 +596,7 @@ describe('carregando e erro', () => {
     const api: AgendaApi = {
       listProfessionals: () => Promise.resolve([...PROFESSIONALS]),
       listAppointments: () => new Promise<Appointment[]>(() => {}),
+      applyAppointmentAction: () => new Promise<Appointment>(() => {}),
     }
     const { user, onChange } = renderScreen({}, api)
     const card = listCard()
@@ -628,6 +629,7 @@ describe('carregando e erro', () => {
     const api: AgendaApi = {
       listProfessionals: () => working.listProfessionals(),
       listAppointments,
+      applyAppointmentAction: working.applyAppointmentAction,
     }
     const { user, onChange } = renderScreen({}, api)
 

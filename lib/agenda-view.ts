@@ -81,9 +81,14 @@ export function formatWeekRange(weekDays: readonly DayKey[]): string {
   return `${shortDate(weekDays[0])} – ${shortDate(weekDays[weekDays.length - 1])}`
 }
 
+/** Dia curto: "qua, 16 dez". */
+export function formatDayShort(day: DayKey): string {
+  return `${weekdayShort(day).toLowerCase()}, ${shortDate(day)}`
+}
+
 /** Título do card: "Consultas · qua, 16 dez". */
 export function formatListTitle(day: DayKey): string {
-  return `Consultas · ${weekdayShort(day).toLowerCase()}, ${shortDate(day)}`
+  return `Consultas · ${formatDayShort(day)}`
 }
 
 /** Dia por extenso para leitor de tela: "Quarta, 16 de dezembro". */
