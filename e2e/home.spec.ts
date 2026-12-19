@@ -4,7 +4,7 @@
  * Não depende da data real: a semana é lida da própria URL depois de navegar,
  * e a comparação usa regex.
  */
-import { expect, test } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 test('página inicial mostra a agenda da semana', async ({ page }) => {
   await page.goto('/')

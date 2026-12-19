@@ -1,10 +1,11 @@
 /**
  * Menu de ações ⋯ no navegador (issue #19; história 03, CA-86 a CA-97, CA-101).
  *
- * Os dados vêm do seed em volta de hoje, então os testes escolhem a consulta
+ * Os dados vêm do seed em volta de "hoje" (relógio fixo em ./fixtures), então os testes escolhem a consulta
  * pela tela (primeiro dia com consultas), nunca por data ou nome fixos.
  */
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './fixtures'
 
 const MENU_BUTTON = /^Ações da consulta de /
 
