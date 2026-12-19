@@ -1,5 +1,8 @@
 /**
- * Menu de ações ⋯ no navegador (issue #19; história 03, CA-86 a CA-97, CA-101).
+ * Menu de ações ⋯ no navegador (issue #19; história 03): abrir com clique e
+ * teclado (CA-86, CA-88), Esc (CA-94), menu dentro da janela (CA-101, CA-102)
+ * e confirmar só com teclado (CA-104). O resto do teclado (incluindo Tab,
+ * CA-97) está nos testes de unidade do menu.
  *
  * Os dados vêm do seed em volta de "hoje" (relógio fixo em ./fixtures), então os testes escolhem a consulta
  * pela tela (primeiro dia com consultas), nunca por data ou nome fixos.

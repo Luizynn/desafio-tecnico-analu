@@ -17,6 +17,7 @@
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -31,6 +32,7 @@ import type { AgendaParams } from '@/lib/url-state'
 import type { Appointment, Professional, Status } from '@/lib/types'
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
 })
 
@@ -389,6 +391,59 @@ describe('aviso (CA-109)', () => {
       expect(
         screen.queryByText(/Consulta de Paula Reis confirmada/),
       ).not.toBeInTheDocument(),
+    )
+  })
+
+  it('some ao trocar de semana', async () => {
+    const { user } = renderScreen(FRIDAY, makeApi().base)
+    await choose(user, 'Paula Reis', 'Confirmar')
+    await screen.findByText('Consulta de Paula Reis confirmada.')
+    await user.click(screen.getByRole('button', { name: 'Próxima semana' }))
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/Consulta de Paula Reis confirmada/),
+      ).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('some ao trocar o filtro de status', async () => {
+    const { user } = renderScreen(FRIDAY, makeApi().base)
+    await choose(user, 'Paula Reis', 'Confirmar')
+    await screen.findByText('Consulta de Paula Reis confirmada.')
+    await user.selectOptions(screen.getByLabelText('Status'), 'confirmed')
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/Consulta de Paula Reis confirmada/),
+      ).not.toBeInTheDocument(),
+    )
+    expect(screen.getByRole('status')).toBeEmptyDOMElement()
+  })
+
+  it('some ao digitar na busca', async () => {
+    const { user } = renderScreen(FRIDAY, makeApi().base)
+    await choose(user, 'Paula Reis', 'Confirmar')
+    await screen.findByText('Consulta de Paula Reis confirmada.')
+    await user.type(screen.getByRole('searchbox'), 'Paula')
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/Consulta de Paula Reis confirmada/),
+      ).not.toBeInTheDocument(),
+    )
+  })
+
+  it('continua na tela depois de 30 segundos', async () => {
+    // Relógio falso desde o começo, para controlar qualquer timer que a tela
+    // crie; `shouldAdvanceTime` deixa ele andar sozinho para o resto do teste.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { user } = renderScreen(FRIDAY, makeApi().base)
+    await choose(user, 'Paula Reis', 'Confirmar')
+    await screen.findByText('Consulta de Paula Reis confirmada.')
+    act(() => {
+      vi.advanceTimersByTime(30_000)
+    })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Consulta de Paula Reis confirmada.',
     )
   })
 
