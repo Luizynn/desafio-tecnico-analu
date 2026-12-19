@@ -4,7 +4,7 @@
 - **Issues:** #22 (confirmação ao cancelar), #23 (modal de remarcar), #24 (layout no celular), #25 (atualização otimista com falha e volta atrás)
 - **Prioridade:** bônus, na ordem da lista: confirmação de cancelamento, celular, modal de remarcar, otimista com falha. O estado na URL (primeiro bônus) já entrou na história 02. Nada aqui pode quebrar os critérios obrigatórios das histórias 01 a 03; quando um critério da 03 muda, a seção "Critérios da história 03 que mudam" diz qual substitui qual.
 - **Decisões usadas:** D-02, D-04, D-07, D-08, D-09, D-12, D-13, D-14, D-15, D-19, D-21, e as novas D-22 a D-30. Esta fase substitui a D-17 (pela D-23), a D-18 (pela D-22) e a D-20 (pelas D-27, D-28 e D-29).
-- **Spec visual:** `docs/design/agenda.md` (responsivo) e `docs/design/menu-acoes.md`. O diálogo de cancelar e o modal de remarcar ainda não têm spec visual: pedir à designer antes de implementar (usar os tokens existentes).
+- **Spec visual:** `docs/design/agenda.md` (responsivo), `docs/design/menu-acoes.md` e `docs/design/dialogos.md` (diálogo de cancelar e modal de remarcar).
 
 ## História
 
