@@ -29,11 +29,11 @@
  * - Latência: a promessa só resolve depois de `latencyMs` (setTimeout), então
  *   com `vi.useFakeTimers()` ela fica pendente até o relógio falso avançar.
  *
- * - defaultApi: uma AgendaApi pronta com `generateSeed(dataDeReferência)`,
- *   usada pela página. Deve ter failureRate 0 (a simulação de falha é da fase 5).
+ * - createDefaultApi(0): uma AgendaApi pronta com `generateSeed(dataDeReferência)`,
+ *   usada pela página. Com failureRate 0 nunca falha (a simulação de falha é da fase 5).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createDefaultApi, createFakeApi, defaultApi } from '@/lib/api'
+import { createDefaultApi, createFakeApi } from '@/lib/api'
 import type { Appointment, Professional } from '@/lib/types'
 
 const PROFESSIONALS: readonly Professional[] = [
@@ -223,10 +223,10 @@ describe('latência', () => {
   })
 })
 
-describe('defaultApi', () => {
+describe('createDefaultApi(0)', () => {
   it('existe e lista profissionais', async () => {
     vi.useFakeTimers()
-    const result = defaultApi.listProfessionals()
+    const result = createDefaultApi(0).listProfessionals()
     await vi.runAllTimersAsync()
     const professionals = await result
     expect(professionals.length).toBeGreaterThan(0)
@@ -257,7 +257,7 @@ describe('defaultApi', () => {
  * - Fase 5 (D-29): `FakeApiOptions.failOnlyOnChanges?: boolean` (padrão false):
  *   com true, a falha sorteada vale só para `applyAppointmentAction`.
  *   `createDefaultApi(failureRate: number): AgendaApi` (a página usa com 0 ou
- *   0.2, sempre com failOnlyOnChanges) fica ao lado de `defaultApi`.
+ *   0.2, sempre com failOnlyOnChanges).
  * - Regra recusa (ação desabilitada): rejeita com um Error de `name`
  *   'ActionRefusedError' e `message` igual ao `reason` da regra, sem alterar nada.
  * - Falha simulada (`random() < failureRate`) rejeita com Error em português e
@@ -549,7 +549,7 @@ describe('applyAppointmentAction', () => {
     })
   })
 
-  it('defaultApi expõe applyAppointmentAction', () => {
-    expect(typeof defaultApi.applyAppointmentAction).toBe('function')
+  it('createDefaultApi(0) expõe applyAppointmentAction', () => {
+    expect(typeof createDefaultApi(0).applyAppointmentAction).toBe('function')
   })
 })

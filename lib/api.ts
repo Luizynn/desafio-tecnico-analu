@@ -234,20 +234,3 @@ export function createDefaultApi(failureRate: number): AgendaApi {
     failOnlyOnChanges: true,
   })
 }
-
-let defaultFakeApi: AgendaApi | undefined
-
-/** A API sem falhas é criada na primeira chamada, e não ao importar o módulo. */
-function getDefaultFakeApi(): AgendaApi {
-  defaultFakeApi ??= createDefaultApi(0)
-  return defaultFakeApi
-}
-
-/** API pronta e sem falha simulada (D-29, item 1). */
-export const defaultApi: AgendaApi = {
-  listProfessionals: () => getDefaultFakeApi().listProfessionals(),
-  listAppointments: (weekStart) =>
-    getDefaultFakeApi().listAppointments(weekStart),
-  applyAppointmentAction: (id, action, now, options) =>
-    getDefaultFakeApi().applyAppointmentAction(id, action, now, options),
-}
