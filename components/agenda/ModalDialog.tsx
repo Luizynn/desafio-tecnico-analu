@@ -28,8 +28,13 @@ import {
 const TABBABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+/**
+ * Celular (D-30): 16px de margem de cada lado e altura máxima da janela menos
+ * 32px, com rolagem por dentro (teclado virtual, telas baixas). A rolagem não
+ * "vaza" para a página (`overscroll-contain`).
+ */
 const dialogClass =
-  'm-auto max-h-[calc(100dvh-32px)] w-[min(440px,calc(100vw-32px))] overflow-y-auto rounded-modal border border-line bg-card p-0 text-ink shadow-menu backdrop:bg-overlay'
+  'm-auto max-h-[calc(100dvh-32px)] w-[min(440px,calc(100vw-32px))] overflow-y-auto overscroll-contain rounded-modal border border-line bg-card p-0 text-ink shadow-menu backdrop:bg-overlay'
 
 interface ModalDialogProps {
   /** Id do título (nome acessível). */
