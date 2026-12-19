@@ -59,7 +59,7 @@
 - Cada dia é um `<button type="button">` `bg-card border border-line rounded-card py-2.5 px-3 text-left flex flex-col gap-0.5`:
   1. Dia da semana: `font-mono text-eyebrow uppercase text-muted` (SEG, TER, QUA, QUI, SEX, SÁB, DOM).
   2. Número: `text-day font-semibold`.
-  3. Contagem: `text-caption text-muted`: "1 consulta", "8 consultas", "Nenhuma" (o protótipo usava "—"; trocamos por palavra para leitor de tela e leitura rápida). O número vem de `countByDay` (`lib/week.ts`) com os filtros de profissional e status aplicados; se cancelada conta ou não é decisão do PM/engenheiro, a cor não muda.
+  3. Contagem: `text-caption text-muted`: "1 consulta", "8 consultas", "Nenhuma" (o protótipo usava "—"; trocamos por palavra para leitor de tela e leitura rápida). O número vem de `countByDay` (`lib/week.ts`) seguindo a D-13 (`docs/decisoes.md`): conta só as consultas que passam pelo filtro de profissional, sem as canceladas, e não muda com o filtro de status nem com a busca. A cor não muda.
 - **Hoje:** o rótulo vira `SEG · HOJE` em `text-accent-ink`. A palavra "HOJE" garante que não é só cor. `aria-current="date"`.
 - **Feriado** (`holidayName(day)` de `lib/holidays.ts`, D-12): fundo `bg-surface`, borda `border-dashed`, e uma 4ª linha `text-caption text-muted truncate` com o nome do feriado (ex.: "Natal"). O nome completo vai também no nome acessível.
 - **Selecionado:** `bg-ink border-ink text-white`; dia da semana e contagem em `text-faint` (8,49:1 sobre `ink`); "HOJE" em `text-accent-on-ink`; feriado no selecionado mantém o nome em `text-faint`.
