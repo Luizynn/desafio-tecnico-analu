@@ -1,24 +1,30 @@
 /**
  * Integração do menu de ações na tela da agenda (issue #19; história 03,
- * CA-84 a CA-116; D-17 a D-20).
+ * CA-84 a CA-116; D-17 a D-20), ajustada na fase 5 (história 04): cancelar
+ * passa pelo diálogo (CA-110 vira CA-117 a CA-121), remarcar passa pelo modal
+ * (CA-111 e CA-112 viram CA-122 a CA-126) e a atualização é otimista (CA-113 e
+ * CA-114 viram CA-136 e CA-137, em agenda-optimistic.test.tsx).
  *
  * Contrato assumido (além de `AgendaScreen` com as mesmas props de hoje):
  * - Cada linha tem o botão ⋯ de `ActionMenu` ("Ações da consulta de {paciente}
  *   às {HH:mm}").
- * - Escolher um item chama `api.applyAppointmentAction(id, action, now)` (now é
- *   uma Date). A tela espera a resposta (sem atualização otimista).
- * - Enquanto espera: a linha mostra "Salvando…" e o ⋯ fica aria-disabled.
- * - Sucesso: status/lista/contagem mudam na hora; o aviso fica numa região
+ * - Escolher Confirmar, Realizada ou Não compareceu chama
+ *   `api.applyAppointmentAction(id, action, now)`; Cancelar e Remarcar abrem o
+ *   diálogo e o modal (ver agenda-dialogs.test.tsx), e Remarcar passa a nova
+ *   data como 4º argumento `{ start: Date }`.
+ * - Sucesso: status/lista/contagem mudam; o aviso fica numa região
  *   role="status"; foco volta ao ⋯ da consulta (ou à vizinha/título, D-19).
- * - Falha: role="alert" "Não foi possível {infinitivo} a consulta de {paciente}.
- *   Tente de novo." e o foco volta ao ⋯. Se o erro tiver name
- *   'ActionRefusedError', a mensagem é o `message` do erro com um ponto final.
+ * - Falha (D-27, D-28): a consulta volta ao status anterior e aparece, em
+ *   role="alert", "Não foi possível {verbo}. A consulta voltou para {status}.".
+ *   Se o erro tiver name 'ActionRefusedError', a mensagem é o `message` do erro
+ *   com um ponto final.
  */
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   act,
   cleanup,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -26,10 +32,13 @@ import {
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { installDialogStub } from './helpers/dialog-stub'
 import { AgendaScreen } from '@/components/agenda/AgendaScreen'
 import { createFakeApi, type AgendaApi } from '@/lib/api'
 import type { AgendaParams } from '@/lib/url-state'
 import type { Appointment, Professional, Status } from '@/lib/types'
+
+installDialogStub()
 
 afterEach(() => {
   vi.useRealTimers()
@@ -180,6 +189,37 @@ async function avisoCom(message: string | RegExp) {
   )
 }
 
+/** Cancelar passa pelo diálogo (D-22): escolhe o item e confirma. */
+async function cancelConfirmed(
+  user: ReturnType<typeof userEvent.setup>,
+  patient: string,
+) {
+  await choose(user, patient, 'Cancelar')
+  await user.click(
+    within(
+      screen.getByRole('dialog', { name: 'Cancelar a consulta?' }),
+    ).getByRole('button', { name: 'Cancelar consulta' }),
+  )
+}
+
+/** Remarcar passa pelo modal (D-23): escolhe o item, ajusta e salva. */
+async function rescheduleVia(
+  user: ReturnType<typeof userEvent.setup>,
+  patient: string,
+  to?: { date: string; time: string },
+) {
+  await choose(user, patient, 'Remarcar')
+  if (to) {
+    fireEvent.change(screen.getByLabelText('Nova data'), {
+      target: { value: to.date },
+    })
+    fireEvent.change(screen.getByLabelText('Horário'), {
+      target: { value: to.time },
+    })
+  }
+  await user.click(screen.getByRole('button', { name: 'Salvar nova data' }))
+}
+
 function dayButton(name: RegExp) {
   return within(
     screen.getByRole('group', { name: 'Dias da semana' }),
@@ -288,9 +328,9 @@ describe('a ação muda a tela (D-19)', () => {
     }
   })
 
-  it('Cancelar é direto, sem diálogo, e a linha fica riscada (CA-106, CA-110)', async () => {
+  it('Cancelar, depois de confirmar no diálogo, risca a linha e desabilita o menu (CA-106, CA-121)', async () => {
     const { user } = renderScreen(FRIDAY, makeApi().base)
-    await choose(user, 'Paula Reis', 'Cancelar')
+    await cancelConfirmed(user, 'Paula Reis')
     const row = await rowOf('Paula Reis')
     await waitFor(() =>
       expect(within(row).getByText('Cancelada')).toBeInTheDocument(),
@@ -304,9 +344,10 @@ describe('a ação muda a tela (D-19)', () => {
     }
   })
 
-  it('Remarcar aplica a data sugerida: sai da lista e avisa a nova data (CA-111)', async () => {
+  it('Remarcar pelo modal: sai da lista e avisa a nova data (CA-111, CA-122)', async () => {
     const { user } = renderScreen(FRIDAY, makeApi().base)
-    await choose(user, 'Paula Reis', 'Remarcar')
+    // O modal vem com a sugestão (26 dez, 15:00): salvar sem mexer.
+    await rescheduleVia(user, 'Paula Reis')
     await avisoCom('Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00.')
     expect(within(card()).queryByText('Paula Reis')).not.toBeInTheDocument()
     expect(dayButton(/^Sexta.*nenhuma/i)).toHaveAttribute(
@@ -317,7 +358,7 @@ describe('a ação muda a tela (D-19)', () => {
 
   it('a consulta remarcada aparece no sábado da semana seguinte (CA-111)', async () => {
     const { user } = renderScreen(FRIDAY, makeApi().base)
-    await choose(user, 'Paula Reis', 'Remarcar')
+    await rescheduleVia(user, 'Paula Reis')
     await avisoCom('Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00.')
     await user.click(screen.getByRole('button', { name: 'Próxima semana' }))
     await user.click(await screen.findByRole('button', { name: /^Sábado, 26/ }))
@@ -331,7 +372,7 @@ describe('a ação muda a tela (D-19)', () => {
     const { user } = renderScreen(WEDNESDAY, makeApi().base)
     await rowOf('João Marcelo')
     expect(dayButton(/^Quarta.*4 consultas/)).toBeInTheDocument()
-    await choose(user, 'João Marcelo', 'Remarcar')
+    await rescheduleVia(user, 'João Marcelo')
     await avisoCom(
       'Consulta de João Marcelo remarcada para qua, 23 dez, 14:00.',
     )
@@ -369,14 +410,14 @@ describe('filtro e foco depois da ação (D-19)', () => {
 
   it('primeira da lista sai: foco vai para o ⋯ da seguinte (CA-108)', async () => {
     const { user } = renderScreen(WEDNESDAY, makeApi().base)
-    await choose(user, 'Márcia Conceição', 'Remarcar')
+    await rescheduleVia(user, 'Márcia Conceição')
     await avisoCom(/Consulta de Márcia Conceição remarcada/)
     await waitFor(() => expect(menuButton('José Antônio')).toHaveFocus())
   })
 
   it('última da lista sai: foco vai para o ⋯ da anterior (CA-108)', async () => {
     const { user } = renderScreen(WEDNESDAY, makeApi().base)
-    await choose(user, 'João Marcelo', 'Remarcar')
+    await rescheduleVia(user, 'João Marcelo')
     await avisoCom(/Consulta de João Marcelo remarcada/)
     await waitFor(() => expect(menuButton('Ana Júlia Souza')).toHaveFocus())
   })
@@ -460,65 +501,8 @@ describe('aviso (CA-109)', () => {
   })
 })
 
-describe('salvando e falha (D-20)', () => {
-  it('enquanto salva: "Salvando…", ⋯ desabilitado, outros ⋯ funcionam (CA-113)', async () => {
-    const { base } = makeApi()
-    let release: (a: Appointment) => void = () => {}
-    const api: AgendaApi = {
-      ...base,
-      applyAppointmentAction: vi.fn(
-        () => new Promise<Appointment>((resolve) => (release = resolve)),
-      ),
-    }
-    const { user } = renderScreen(FRIDAY, api)
-    await choose(user, 'Paula Reis', 'Confirmar')
-
-    const row = await rowOf('Paula Reis')
-    expect(within(row).getByText('Salvando…')).toBeInTheDocument()
-    expect(within(row).getByText('Aguardando confirmação')).toBeInTheDocument()
-    expect(menuButton('Paula Reis')).toHaveAttribute('aria-disabled', 'true')
-    await user.click(menuButton('Paula Reis'))
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
-    await user.click(menuButton('Rui Teixeira'))
-    expect(screen.getByRole('menu')).toBeInTheDocument()
-    await user.keyboard('{Escape}')
-
-    release({ ...APPOINTMENTS[5], status: 'confirmed' })
-    await waitFor(() =>
-      expect(within(row).getByText('Confirmada')).toBeInTheDocument(),
-    )
-    expect(within(row).queryByText('Salvando…')).not.toBeInTheDocument()
-    expect(api.applyAppointmentAction).toHaveBeenCalledTimes(1)
-  })
-
-  it('a API falha: status não muda, alerta aparece, ⋯ volta e recebe o foco (CA-114)', async () => {
-    const { control, base } = makeApi()
-    const { user } = renderScreen(FRIDAY, base)
-    await rowOf('Paula Reis')
-    control.failing = true
-    await choose(user, 'Paula Reis', 'Confirmar')
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Não foi possível confirmar a consulta de Paula Reis. Tente de novo.',
-    )
-    const row = await rowOf('Paula Reis')
-    expect(within(row).getByText('Aguardando confirmação')).toBeInTheDocument()
-    expect(dayButton(/^Sexta.*1 consulta/)).toBeInTheDocument()
-    expect(menuButton('Paula Reis')).not.toHaveAttribute(
-      'aria-disabled',
-      'true',
-    )
-    await waitFor(() => expect(menuButton('Paula Reis')).toHaveFocus())
-
-    control.failing = false
-    await choose(user, 'Paula Reis', 'Confirmar')
-    await waitFor(() =>
-      expect(within(row).getByText('Confirmada')).toBeInTheDocument(),
-    )
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
-  })
-
-  it('a regra recusa na API: mostra o motivo no alerta (CA-115)', async () => {
+describe('falha e regra recusada (D-27, D-28)', () => {
+  it('a regra recusa na API: volta atrás e mostra o motivo no alerta (CA-115)', async () => {
     const { base } = makeApi()
     const refused = Object.assign(new Error('A consulta já começou'), {
       name: 'ActionRefusedError',
@@ -533,7 +517,11 @@ describe('salvando e falha (D-20)', () => {
       'A consulta já começou.',
     )
     const row = await rowOf('Paula Reis')
-    expect(within(row).getByText('Aguardando confirmação')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        within(row).getByText('Aguardando confirmação'),
+      ).toBeInTheDocument(),
+    )
   })
 
   it('falha numa consulta não afeta as outras (CA-116)', async () => {
@@ -542,7 +530,10 @@ describe('salvando e falha (D-20)', () => {
     await rowOf('José Antônio')
     control.failing = true
     await choose(user, 'José Antônio', 'Realizada')
-    await screen.findByRole('alert')
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent?.trim()).toBe(
+      'Não foi possível marcar como realizada. A consulta voltou para Aguardando.',
+    )
 
     control.failing = false
     await choose(user, 'Márcia Conceição', 'Realizada')
