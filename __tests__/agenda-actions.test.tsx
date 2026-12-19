@@ -173,6 +173,13 @@ async function choose(
   )
 }
 
+/** Espera o texto do aviso: a região de status está sempre montada. */
+async function avisoCom(message: string | RegExp) {
+  await waitFor(() =>
+    expect(screen.getByRole('status')).toHaveTextContent(message),
+  )
+}
+
 function dayButton(name: RegExp) {
   return within(
     screen.getByRole('group', { name: 'Dias da semana' }),
@@ -236,9 +243,7 @@ describe('a ação muda a tela (D-19)', () => {
     expect(spy).toHaveBeenCalledWith('a6', 'confirm', expect.any(Date))
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(menuButton('Paula Reis')).toHaveFocus()
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Consulta de Paula Reis confirmada.',
-    )
+    await avisoCom('Consulta de Paula Reis confirmada.')
     expect(dayButton(/^Sexta.*1 consulta/)).toBeInTheDocument()
 
     await user.click(menuButton('Paula Reis'))
@@ -269,14 +274,14 @@ describe('a ação muda a tela (D-19)', () => {
       await waitFor(() =>
         expect(within(row).getByText(pill)).toBeInTheDocument(),
       )
-      expect(await screen.findByRole('status')).toHaveTextContent(message)
+      await avisoCom(message)
     },
   )
 
   it('Realizada deixa as 5 ações desabilitadas (CA-105)', async () => {
     const { user } = renderScreen(WEDNESDAY, makeApi().base)
     await choose(user, 'Márcia Conceição', 'Realizada')
-    await screen.findByRole('status')
+    await avisoCom('Consulta de Márcia Conceição marcada como realizada.')
     await user.click(menuButton('Márcia Conceição'))
     for (const i of screen.getAllByRole('menuitem')) {
       expect(i).toHaveAttribute('aria-disabled', 'true')
@@ -291,9 +296,7 @@ describe('a ação muda a tela (D-19)', () => {
       expect(within(row).getByText('Cancelada')).toBeInTheDocument(),
     )
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Consulta de Paula Reis cancelada.',
-    )
+    await avisoCom('Consulta de Paula Reis cancelada.')
     expect(dayButton(/^Sexta.*nenhuma/i)).toBeInTheDocument()
     await user.click(menuButton('Paula Reis'))
     for (const i of screen.getAllByRole('menuitem')) {
@@ -304,9 +307,7 @@ describe('a ação muda a tela (D-19)', () => {
   it('Remarcar aplica a data sugerida: sai da lista e avisa a nova data (CA-111)', async () => {
     const { user } = renderScreen(FRIDAY, makeApi().base)
     await choose(user, 'Paula Reis', 'Remarcar')
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00.',
-    )
+    await avisoCom('Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00.')
     expect(within(card()).queryByText('Paula Reis')).not.toBeInTheDocument()
     expect(dayButton(/^Sexta.*nenhuma/i)).toHaveAttribute(
       'aria-pressed',
@@ -317,7 +318,7 @@ describe('a ação muda a tela (D-19)', () => {
   it('a consulta remarcada aparece no sábado da semana seguinte (CA-111)', async () => {
     const { user } = renderScreen(FRIDAY, makeApi().base)
     await choose(user, 'Paula Reis', 'Remarcar')
-    await screen.findByRole('status')
+    await avisoCom('Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00.')
     await user.click(screen.getByRole('button', { name: 'Próxima semana' }))
     await user.click(await screen.findByRole('button', { name: /^Sábado, 26/ }))
     const row = await rowOf('Paula Reis')
@@ -331,7 +332,7 @@ describe('a ação muda a tela (D-19)', () => {
     await rowOf('João Marcelo')
     expect(dayButton(/^Quarta.*4 consultas/)).toBeInTheDocument()
     await choose(user, 'João Marcelo', 'Remarcar')
-    expect(await screen.findByRole('status')).toHaveTextContent(
+    await avisoCom(
       'Consulta de João Marcelo remarcada para qua, 23 dez, 14:00.',
     )
     expect(dayButton(/^Quarta.*3 consultas/)).toBeInTheDocument()
@@ -369,14 +370,14 @@ describe('filtro e foco depois da ação (D-19)', () => {
   it('primeira da lista sai: foco vai para o ⋯ da seguinte (CA-108)', async () => {
     const { user } = renderScreen(WEDNESDAY, makeApi().base)
     await choose(user, 'Márcia Conceição', 'Remarcar')
-    await screen.findByRole('status')
+    await avisoCom(/Consulta de Márcia Conceição remarcada/)
     await waitFor(() => expect(menuButton('José Antônio')).toHaveFocus())
   })
 
   it('última da lista sai: foco vai para o ⋯ da anterior (CA-108)', async () => {
     const { user } = renderScreen(WEDNESDAY, makeApi().base)
     await choose(user, 'João Marcelo', 'Remarcar')
-    await screen.findByRole('status')
+    await avisoCom(/Consulta de João Marcelo remarcada/)
     await waitFor(() => expect(menuButton('Ana Júlia Souza')).toHaveFocus())
   })
 })
@@ -385,7 +386,7 @@ describe('aviso (CA-109)', () => {
   it('some ao trocar de dia', async () => {
     const { user } = renderScreen(FRIDAY, makeApi().base)
     await choose(user, 'Paula Reis', 'Confirmar')
-    await screen.findByRole('status')
+    await avisoCom('Consulta de Paula Reis confirmada.')
     await user.click(dayButton(/^Quarta/))
     await waitFor(() =>
       expect(
@@ -548,9 +549,7 @@ describe('salvando e falha (D-20)', () => {
     await waitFor(() =>
       expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
     )
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Consulta de Márcia Conceição marcada como realizada.',
-    )
+    await avisoCom('Consulta de Márcia Conceição marcada como realizada.')
     const marcia = await rowOf('Márcia Conceição')
     expect(within(marcia).getByText('Realizada')).toBeInTheDocument()
     const jose = await rowOf('José Antônio')
