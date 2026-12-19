@@ -34,14 +34,20 @@ const buttonClass =
 const panelClass =
   'invisible fixed z-50 max-h-[calc(100vh-16px)] w-[min(280px,calc(100vw-16px))] overflow-y-auto rounded-menu border border-line bg-card p-1 shadow-menu desktop:w-60'
 
+/**
+ * O anel de foco usa `focus:` (e não só o `:focus-visible` global): aberto pelo
+ * mouse, o navegador pode não considerar "visível" o foco que o menu põe no
+ * primeiro item, e com todos desabilitados nada mostraria onde ele está. O
+ * offset negativo deixa o anel dentro do painel, sem ser cortado pelo `p-1`.
+ */
 const itemBaseClass =
-  'flex min-h-touch w-full flex-col items-start justify-center rounded-item px-3 py-2 text-left text-body font-medium focus-visible:outline-offset-[-2px] desktop:min-h-control'
+  'flex min-h-touch w-full flex-col items-start justify-center rounded-item px-3 py-2 text-left text-body font-medium focus:outline-2 focus:outline-offset-[-2px] focus:outline-ink desktop:min-h-control'
 
 /** Strings completas por estado, para o Tailwind encontrar as classes. */
 const ITEM_STATE_CLASS = {
   enabled: 'text-ink hover:bg-line-2 focus:bg-line-2',
   destructive: 'text-red hover:bg-red-soft focus:bg-red-soft',
-  disabled: 'cursor-not-allowed text-muted',
+  disabled: 'cursor-not-allowed text-muted focus:bg-line-2',
 } as const
 
 export interface ActionMenuProps {
