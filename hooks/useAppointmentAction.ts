@@ -21,6 +21,8 @@ export interface AppointmentActionVariables {
   readonly action: Action
   /** O "agora" do clique (D-08). */
   readonly now: Date
+  /** Nova data escolhida no modal, só em `reschedule` (D-23). */
+  readonly start?: Date
 }
 
 /** Segunda-feira da semana da consulta, ou `null` com data inválida (D-11). */
@@ -55,8 +57,15 @@ export function useAppointmentAction(api: AgendaApi) {
 
   const mutation = useMutation({
     mutationKey: [...agendaQueryKeys.all, 'action'],
-    mutationFn: ({ appointment, action, now }: AppointmentActionVariables) =>
-      api.applyAppointmentAction(appointment.id, action, now),
+    mutationFn: ({
+      appointment,
+      action,
+      now,
+      start,
+    }: AppointmentActionVariables) =>
+      start
+        ? api.applyAppointmentAction(appointment.id, action, now, { start })
+        : api.applyAppointmentAction(appointment.id, action, now),
     onSuccess: (updated, { appointment }) => {
       const weeks = new Set([weekOf(appointment.start), weekOf(updated.start)])
       for (const weekStart of weeks) {

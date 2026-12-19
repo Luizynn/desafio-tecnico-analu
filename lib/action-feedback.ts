@@ -46,6 +46,19 @@ export function cancelDialogSummary(
 export const CANCEL_DIALOG_WARNING =
   'Depois de cancelada, a consulta não pode mais ser alterada.'
 
+/** "Consulta de Paula Reis com Dra. Ana Exemplo, marcada para sex, 18 dez, 15:00." (D-23) */
+export function rescheduleDialogSummary(
+  appointment: Appointment,
+  professionalName: string,
+): string {
+  return `Consulta de ${appointment.patientName} com ${professionalName}, marcada para ${formatRescheduledDate(appointment.start)}.`
+}
+
+/** Falha ao salvar a remarcação, no topo do modal (D-28, item 2). */
+export function rescheduleFailureMessage(appointment: Appointment): string {
+  return `Não foi possível remarcar. A consulta continua em ${formatRescheduledDate(appointment.start)}.`
+}
+
 /**
  * Aviso de sucesso (D-19), com a consulta já atualizada pela API:
  * "Consulta de Paula Reis confirmada." ou

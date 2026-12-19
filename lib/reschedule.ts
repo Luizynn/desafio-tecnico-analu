@@ -6,6 +6,7 @@
  * Data e horário chegam como texto de parede de São Paulo ("YYYY-MM-DD" e
  * "HH:mm"), do jeito que saem dos campos do modal, e viram instante só aqui.
  */
+import { suggestRescheduleDate } from './appointment-rules'
 import { availableStartTimes } from './clinic-hours'
 import { fromClinicWallClock, toMillis, type Instant } from './clinic-time'
 import { holidayName } from './holidays'
@@ -14,6 +15,7 @@ import {
   dayOfWeek,
   formatClinicTime,
   isValidDayKey,
+  toDayKey,
   todayKey,
   type DayKey,
 } from './week'
@@ -158,4 +160,26 @@ export function validateReschedule({
     }
   }
   return null
+}
+
+/**
+ * Valores iniciais do modal (D-23, item 2): a data sugerida (D-09, D-12) e o
+ * mesmo horário de parede. Se esse horário não está na lista da duração
+ * (consulta às 08:15, por exemplo), o horário vem sem escolha (D-24, item 4).
+ */
+export function initialRescheduleValues(
+  appointment: Appointment,
+  now: Instant,
+): { date: DayKey; time: string } {
+  if (!Number.isFinite(Date.parse(appointment.start))) {
+    return { date: todayKey(now), time: '' }
+  }
+  const suggestion = suggestRescheduleDate(appointment, now)
+  const time = formatClinicTime(suggestion)
+  return {
+    date: toDayKey(suggestion),
+    time: availableStartTimes(appointment.durationMinutes).includes(time)
+      ? time
+      : '',
+  }
 }

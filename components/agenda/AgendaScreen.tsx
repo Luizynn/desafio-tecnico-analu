@@ -37,6 +37,7 @@ import { changeWeek, type AgendaParams } from '@/lib/url-state'
 import { todayKey, weekDays, type DayKey } from '@/lib/week'
 import { AppointmentList, type ListState } from './AppointmentList'
 import { CancelDialog } from './CancelDialog'
+import { RescheduleDialog } from './RescheduleDialog'
 import { DayStrip } from './DayStrip'
 import { Filters } from './Filters'
 import { eyebrowClass } from './styles'
@@ -74,7 +75,14 @@ interface ActionFeedback {
 }
 
 /** Diálogo aberto sobre a agenda, com a consulta de quando foi aberto. */
-type OpenDialog = { readonly kind: 'cancel'; readonly appointment: Appointment }
+type OpenDialog =
+  | { readonly kind: 'cancel'; readonly appointment: Appointment }
+  | {
+      readonly kind: 'reschedule'
+      readonly appointment: Appointment
+      /** Relógio de quando o modal abriu (sugestão e validação, D-23). */
+      readonly now: Date
+    }
 
 /** Identifica o que está na tela: trocar dia, semana ou filtro some com o aviso. */
 function viewKeyOf(params: AgendaParams): string {
@@ -257,7 +265,30 @@ export function AgendaScreen({
       setDialog({ kind: 'cancel', appointment })
       return
     }
+    if (action === 'reschedule') {
+      // D-23: a nova data é escolhida no modal.
+      setDialog({ kind: 'reschedule', appointment, now: getNow() })
+      return
+    }
     handleAction(appointment, action)
+  }
+
+  /**
+   * Salva a remarcação do modal (D-23, item 5). Sem atualização otimista: a
+   * tela espera a API. Se ela falhar, a promessa rejeita e o modal (que
+   * continua aberto) mostra o erro.
+   */
+  async function saveReschedule(appointment: Appointment, start: Date) {
+    const previousIds = (visible ?? []).map((a) => a.id)
+    const updated = await applyAppointmentAction({
+      appointment,
+      action: 'reschedule',
+      now: getNow(),
+      start,
+    })
+    showFeedback('success', actionSuccessMessage(updated, 'reschedule'))
+    // A tela não navega para a nova data; o foco segue a D-19.
+    closeDialog(() => moveFocusAfterAction(appointment.id, previousIds))
   }
 
   function handleAction(appointment: Appointment, action: Action) {
@@ -385,6 +416,17 @@ export function AgendaScreen({
         onAction={handleMenuAction}
       />
 
+      {dialog?.kind === 'reschedule' && (
+        <RescheduleDialog
+          appointment={dialog.appointment}
+          professionalName={professionalNameOf(dialog.appointment)}
+          now={dialog.now}
+          onSubmit={(start) => saveReschedule(dialog.appointment, start)}
+          onClose={() =>
+            closeDialog(() => focusMenuButton(dialog.appointment.id))
+          }
+        />
+      )}
       {dialog?.kind === 'cancel' && (
         <CancelDialog
           appointment={dialog.appointment}
