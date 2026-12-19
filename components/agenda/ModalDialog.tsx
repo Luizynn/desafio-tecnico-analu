@@ -10,10 +10,23 @@
  * - abrir = montar: o diálogo abre ao montar e quem usa o desmonta para fechar;
  * - Esc e clique no fundo chamam `onDismiss` (nunca fecham sozinhos), e nada
  *   fecha enquanto `canDismiss` é false (salvando);
- * - o foco inicial vai para `initialFocusRef`.
+ * - o foco inicial vai para `initialFocusRef`;
+ * - Tab e Shift+Tab dão a volta dentro do diálogo (CA-118). O `showModal()`
+ *   deixa o resto da página inerte, mas depois do último controle o Chrome
+ *   leva o foco para a barra do navegador, e a D-22 pede a volta.
  * Quem usa devolve o foco ao ⋯ depois de desmontar (o ⋯ pode ter sido recriado).
  */
-import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
+import {
+  useEffect,
+  useRef,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+
+/** Controles que entram na ordem do Tab dentro do diálogo. */
+const TABBABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
 const dialogClass =
   'm-auto max-h-[calc(100dvh-32px)] w-[min(440px,calc(100vw-32px))] overflow-y-auto rounded-modal border border-line bg-card p-0 text-ink shadow-menu backdrop:bg-overlay'
@@ -56,6 +69,28 @@ export function ModalDialog({
     if (canDismiss) onDismiss()
   }
 
+  /** Foco preso: do último controle volta ao primeiro, e vice-versa. */
+  function handleKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key !== 'Tab') return
+    const tabbable = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>(TABBABLE),
+    )
+    const first = tabbable[0]
+    const last = tabbable.at(-1)
+    if (!first || !last) return
+    const active = document.activeElement
+    if (
+      event.shiftKey &&
+      (active === first || active === event.currentTarget)
+    ) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
   return (
     <dialog
       ref={dialogRef}
@@ -63,6 +98,7 @@ export function ModalDialog({
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
       className={dialogClass}
+      onKeyDown={handleKeyDown}
       onCancel={(event) => {
         // Esc: quem decide é quem usa (o diálogo some ao ser desmontado).
         event.preventDefault()
