@@ -266,5 +266,8 @@ Então a Márcia vira "Realizada", a mensagem de erro do José é substituída p
 
 - As decisões **D-17, D-18, D-19, D-20 e D-21 estão pendentes de aval da Camila**. Dependem delas: CA-86 a CA-97 e CA-100 (D-21), CA-104 a CA-109 (D-19), CA-110 (D-18), CA-111 e CA-112 (D-17), CA-113 a CA-116 (D-20).
 - A D-18 aceita, até a #22, que um clique errado cancele uma consulta sem volta. Se a Camila não aceitar esse risco, a #22 sobe para dentro da fase 4.
-- A `AgendaApi` precisa de um método para aplicar a ação (D-20). O nome e o formato ficam com o `planejador-tasks`.
-- Não li o texto das issues #15 a #21 (sem acesso ao `gh` nesta sessão). Se algum critério delas divergir destes, vale conferir antes de fechar o plano.
+
+### Resolvidas
+
+- Método da API para aplicar a ação (D-20): `AgendaApi.applyAppointmentAction(id, action, now)`, em `lib/api.ts`. Confere a regra de novo com o `now` recebido e recusa com `ActionRefusedError` se a ação deixou de valer (CA-115).
+- Texto das issues #15 a #21 conferido com estes critérios.
