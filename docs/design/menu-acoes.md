@@ -82,7 +82,7 @@ A consulta já está confirmada  <- text-caption text-muted (motivo)
 
 - Rótulo e motivo em `text-muted` (`#6B6A6F`, 5,36:1 sobre `card`; passa 4,5:1 mesmo sendo texto desabilitado, que a WCAG isenta). Sem `opacity-50`: reduzir opacidade derruba o contraste do motivo.
 - Marcas além da cor: segunda linha de texto com o motivo, cursor `cursor-not-allowed`, sem fundo no hover. O texto do motivo é o que o usuário lê; a cor cinza só reforça.
-- ARIA: `aria-disabled="true"` (não o atributo `disabled`), e `aria-describedby` apontando para o `<span id>` do motivo. Assim o item continua alcançável pelas setas e o leitor de tela lê "Confirmar, desabilitado, A consulta já está confirmada". Ativar um item desabilitado (clique, Enter, Espaço) não faz nada e não fecha o menu.
+- ARIA: `aria-disabled="true"` (não o atributo `disabled`), e `aria-describedby` apontando para o `<span id>` do motivo. Assim, quando todos os itens estão desabilitados e as setas passam por eles (D-21), o leitor de tela lê "Confirmar, desabilitado, A consulta já está confirmada". Ativar um item desabilitado (clique, Enter, Espaço) não faz nada e não fecha o menu.
 - Classes sugeridas (item): `cursor-not-allowed text-muted` e, no motivo: `text-caption font-normal text-muted`.
 
 Motivos que a regra devolve hoje (lista de referência para revisão e testes; a fonte é o código):
@@ -119,14 +119,14 @@ Quando desabilitada, vira `text-muted` como qualquer outro item (sem vermelho, p
 
 **Dentro do menu:**
 
-| Tecla                                         | Efeito                                                                                                                             |
-| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Seta para baixo / cima                        | Move entre **todos** os itens, com volta ao início/fim. Itens desabilitados recebem foco (para o motivo ser lido), mas não ativam. |
-| Home / End                                    | Primeiro / último item.                                                                                                            |
-| Enter / Espaço                                | Ativa o item habilitado, fecha o menu.                                                                                             |
-| Esc                                           | Fecha e foca o botão ⋯.                                                                                                            |
-| Tab / Shift+Tab                               | Fecha o menu; o foco segue para o próximo/anterior elemento a partir do botão.                                                     |
-| Clique fora, rolagem da página, redimensionar | Fecha. Clique fora não rouba o foco do elemento clicado.                                                                           |
+| Tecla                                         | Efeito                                                                                                                                        |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Seta para baixo / cima                        | Move entre os itens **habilitados**, com volta ao início/fim (D-21). Se todos estiverem desabilitados, percorre todos para o motivo ser lido. |
+| Home / End                                    | Primeiro / último item.                                                                                                                       |
+| Enter / Espaço                                | Ativa o item habilitado, fecha o menu.                                                                                                        |
+| Esc                                           | Fecha e foca o botão ⋯.                                                                                                                       |
+| Tab / Shift+Tab                               | Fecha o menu; o foco segue para o próximo/anterior elemento a partir do botão.                                                                |
+| Clique fora, rolagem da página, redimensionar | Fecha. Clique fora não rouba o foco do elemento clicado.                                                                                      |
 
 - **Ao abrir:** foco no primeiro item habilitado. Se nenhuma ação estiver habilitada (consulta cancelada, realizada ou com data inválida), foco no **primeiro item** (desabilitado), para o leitor de tela ler o motivo imediatamente.
 - **Ao fechar** (Esc, Tab, ação concluída, clique no botão): o foco volta ao botão ⋯ da mesma linha. Se a linha deixou de existir (por exemplo, o filtro de status a tirou da lista), o foco vai para o título da lista (`#titulo-lista`, com `tabIndex={-1}`), e a região viva anuncia o resultado.
