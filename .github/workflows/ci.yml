@@ -17,6 +17,8 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+      # Suíte inteira (leva ~10 s por fuso): pega suposições de fuso em qualquer arquivo.
+      - run: npm run test:tz
 
   e2e:
     runs-on: ubuntu-latest
