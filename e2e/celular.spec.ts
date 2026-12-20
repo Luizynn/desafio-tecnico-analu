@@ -72,7 +72,7 @@ test.describe('faixa de dias no celular (CA-147)', () => {
   }) => {
     await page.goto('/?semana=2026-12-14&dia=2026-12-20')
     const selected = dayStrip(page).locator('[aria-pressed="true"]')
-    await expect(selected).toHaveAttribute('aria-label', /^Domingo, 20/)
+    await expect(selected).toHaveAccessibleName(/^Dom\b.*\b20 de dezembro/)
     await expect
       .poll(async () => {
         const strip = await dayStrip(page).boundingBox()
@@ -83,7 +83,7 @@ test.describe('faixa de dias no celular (CA-147)', () => {
     await expectVisibleInStrip(page, selected)
 
     await page.getByRole('button', { name: 'Próxima semana' }).click()
-    await expect(selected).toHaveAttribute('aria-label', /^Segunda, 21/)
+    await expect(selected).toHaveAccessibleName(/^Seg\b.*\b21 de dezembro/)
     await expect
       .poll(async () => {
         const strip = await dayStrip(page).boundingBox()

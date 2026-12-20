@@ -284,7 +284,7 @@ describe('a ação muda a tela (D-19)', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     expect(menuButton('Paula Reis')).toHaveFocus()
     await avisoCom('Consulta de Paula Reis confirmada.')
-    expect(dayButton(/^Sexta.*1 consulta/)).toBeInTheDocument()
+    expect(dayButton(/^Sex,.*1 consulta/)).toBeInTheDocument()
 
     await user.click(menuButton('Paula Reis'))
     const confirm = screen.getByRole('menuitem', { name: /^Confirmar/ })
@@ -337,7 +337,7 @@ describe('a ação muda a tela (D-19)', () => {
     )
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     await avisoCom('Consulta de Paula Reis cancelada.')
-    expect(dayButton(/^Sexta.*nenhuma/i)).toBeInTheDocument()
+    expect(dayButton(/^Sex,.*nenhuma/i)).toBeInTheDocument()
     await user.click(menuButton('Paula Reis'))
     for (const i of screen.getAllByRole('menuitem')) {
       expect(i).toHaveAttribute('aria-disabled', 'true')
@@ -350,10 +350,7 @@ describe('a ação muda a tela (D-19)', () => {
     await rescheduleVia(user, 'Paula Reis')
     await avisoCom('Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00.')
     expect(within(card()).queryByText('Paula Reis')).not.toBeInTheDocument()
-    expect(dayButton(/^Sexta.*nenhuma/i)).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(dayButton(/^Sex,.*nenhuma/i)).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('a consulta remarcada aparece no sábado da semana seguinte (CA-111)', async () => {
@@ -361,27 +358,27 @@ describe('a ação muda a tela (D-19)', () => {
     await rescheduleVia(user, 'Paula Reis')
     await avisoCom('Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00.')
     await user.click(screen.getByRole('button', { name: 'Próxima semana' }))
-    await user.click(await screen.findByRole('button', { name: /^Sábado, 26/ }))
+    await user.click(await screen.findByRole('button', { name: /^Sáb, 26/ }))
     const row = await rowOf('Paula Reis')
     expect(row).toHaveTextContent('15:00')
     expect(within(row).getByText('Aguardando confirmação')).toBeInTheDocument()
-    expect(dayButton(/^Sábado, 26.*1 consulta/)).toBeInTheDocument()
+    expect(dayButton(/^Sáb, 26.*1 consulta/)).toBeInTheDocument()
   })
 
   it('remarcar o João: quarta vai de 4 para 3 consultas e ele reaparece em 23 dez (CA-112)', async () => {
     const { user } = renderScreen(WEDNESDAY, makeApi().base)
     await rowOf('João Marcelo')
-    expect(dayButton(/^Quarta.*4 consultas/)).toBeInTheDocument()
+    expect(dayButton(/^Qua,.*4 consultas/)).toBeInTheDocument()
     await rescheduleVia(user, 'João Marcelo')
     await avisoCom(
       'Consulta de João Marcelo remarcada para qua, 23 dez, 14:00.',
     )
-    expect(dayButton(/^Quarta.*3 consultas/)).toBeInTheDocument()
+    expect(dayButton(/^Qua,.*3 consultas/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Próxima semana' }))
-    await user.click(await screen.findByRole('button', { name: /^Quarta, 23/ }))
+    await user.click(await screen.findByRole('button', { name: /^Qua, 23/ }))
     const row = await rowOf('João Marcelo')
     expect(within(row).getByText('Aguardando confirmação')).toBeInTheDocument()
-    expect(dayButton(/^Quarta, 23.*1 consulta/)).toBeInTheDocument()
+    expect(dayButton(/^Qua, 23.*1 consulta/)).toBeInTheDocument()
   })
 })
 
@@ -428,7 +425,7 @@ describe('aviso (CA-109)', () => {
     const { user } = renderScreen(FRIDAY, makeApi().base)
     await choose(user, 'Paula Reis', 'Confirmar')
     await avisoCom('Consulta de Paula Reis confirmada.')
-    await user.click(dayButton(/^Quarta/))
+    await user.click(dayButton(/^Qua,/))
     await waitFor(() =>
       expect(
         screen.queryByText(/Consulta de Paula Reis confirmada/),

@@ -4,9 +4,9 @@
  * hover, nem tap; até o dia da semana é escolhido com Tab + Enter.
  * Relógio fixo em ./fixtures.
  */
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { MENU_BUTTON } from './helpers'
+import { MENU_BUTTON, dayNames } from './helpers'
 
 const MAX_TABS = 200
 
@@ -27,6 +27,15 @@ async function tabUntil(page: Page, accept: (label: string) => boolean) {
   throw new Error('O foco não chegou ao elemento esperado só com Tab')
 }
 
+/** Aperta Tab até o foco chegar em `target`. */
+async function tabUntilFocused(page: Page, target: Locator) {
+  for (let i = 0; i < MAX_TABS; i += 1) {
+    await page.keyboard.press('Tab')
+    if (await target.evaluate((el) => el === document.activeElement)) return
+  }
+  throw new Error('O foco não chegou ao elemento esperado só com Tab')
+}
+
 /** Carrega a página e escolhe, só com Tab + Enter, o dia com mais consultas. */
 async function loadAndPickBusiestDay(page: Page) {
   await page.setViewportSize({ width: 1280, height: 720 })
@@ -34,23 +43,19 @@ async function loadAndPickBusiestDay(page: Page) {
   const days = page.getByRole('group', { name: 'Dias da semana' })
   await expect(days.getByRole('button')).toHaveCount(7)
   await expect(days.getByRole('button', { name: /carregando/ })).toHaveCount(0)
-  const names = await days
-    .getByRole('button')
-    .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''))
-  let best = { name: '', count: 0 }
-  for (const name of names) {
+  const names = await dayNames(days)
+  let best = { index: -1, count: 0 }
+  names.forEach((name, index) => {
     const count = Number(/, (\d+) consultas?/.exec(name)?.[1] ?? 0)
-    if (count > best.count) best = { name, count }
-  }
+    if (count > best.count) best = { index, count }
+  })
   expect(best.count).toBeGreaterThan(0)
 
-  const reached = await tabUntil(page, (label) => names.includes(label))
-  // Vai até o dia desejado: a faixa tem um Tab por dia.
-  if (reached !== best.name) await tabUntil(page, (l) => l === best.name)
+  // Vai com Tab até o dia desejado: a faixa tem um Tab por dia.
+  const busiest = days.getByRole('button').nth(best.index)
+  await tabUntilFocused(page, busiest)
   await page.keyboard.press('Enter')
-  await expect(
-    days.getByRole('button', { name: best.name, exact: true }),
-  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(busiest).toHaveAttribute('aria-pressed', 'true')
   await expect(
     page.getByRole('button', { name: MENU_BUTTON }).first(),
   ).toBeVisible()

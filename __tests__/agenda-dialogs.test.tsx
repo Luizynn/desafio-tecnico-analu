@@ -83,7 +83,7 @@ describe('cancelar com confirmação (S)', () => {
     expect(
       within(await rowOf('Paula Reis')).getByText('Aguardando confirmação'),
     ).toBeInTheDocument()
-    expect(dayButton(/^Sexta.*1 consulta/)).toBeInTheDocument()
+    expect(dayButton(/^Sex,.*1 consulta/)).toBeInTheDocument()
     expect(gate.calls).not.toHaveBeenCalled()
     expect(screen.getByRole('status')).toBeEmptyDOMElement()
   })
@@ -125,7 +125,7 @@ describe('cancelar com confirmação (S)', () => {
     expect(within(row).getByText('Cancelada')).toBeInTheDocument()
     expect(within(row).getByText('Paula Reis')).toHaveClass('line-through')
     expect(within(row).getByText('15:00')).toHaveClass('line-through')
-    expect(dayButton(/^Sexta.*nenhuma/i)).toBeInTheDocument()
+    expect(dayButton(/^Sex,.*nenhuma/i)).toBeInTheDocument()
     expect(menuButton('Paula Reis')).toHaveFocus()
     expect(gate.calls).toHaveBeenCalledTimes(1)
     expect(gate.calls).toHaveBeenCalledWith('a6', 'cancel', expect.any(Date))
@@ -243,18 +243,15 @@ describe('modal de remarcar (T)', () => {
     )
     await avisoCom('Consulta de Paula Reis remarcada para ter, 22 dez, 11:00.')
     expect(screen.queryByText('Paula Reis')).not.toBeInTheDocument()
-    expect(dayButton(/^Sexta.*nenhuma/i)).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
+    expect(dayButton(/^Sex,.*nenhuma/i)).toHaveAttribute('aria-pressed', 'true')
     await waitFor(() => expect(menuButton('Rui Teixeira')).toHaveFocus())
 
     await user.click(screen.getByRole('button', { name: 'Próxima semana' }))
-    await user.click(await screen.findByRole('button', { name: /^Terça, 22/ }))
+    await user.click(await screen.findByRole('button', { name: /^Ter, 22/ }))
     const row = await rowOf('Paula Reis')
     expect(row).toHaveTextContent('11:00')
     expect(within(row).getByText('Aguardando confirmação')).toBeInTheDocument()
-    expect(dayButton(/^Terça, 22.*3 consultas/)).toBeInTheDocument()
+    expect(dayButton(/^Ter, 22.*3 consultas/)).toBeInTheDocument()
   })
 
   it('outro horário do mesmo dia: continua na lista, depois do Rui, com foco no ⋯ (CA-126)', async () => {
@@ -271,7 +268,7 @@ describe('modal de remarcar (T)', () => {
     expect(names[0]).toContain('Rui Teixeira')
     expect(names[1]).toContain('Paula Reis')
     expect(names[1]).toContain('17:00')
-    expect(dayButton(/^Sexta.*1 consulta/)).toBeInTheDocument()
+    expect(dayButton(/^Sex,.*1 consulta/)).toBeInTheDocument()
     await waitFor(() => expect(menuButton('Paula Reis')).toHaveFocus())
   })
 
@@ -279,7 +276,7 @@ describe('modal de remarcar (T)', () => {
     const gate = gatedApi()
     const { user } = renderScreen(WEDNESDAY, gate.api)
     await rowOf('João Marcelo')
-    expect(dayButton(/^Quarta.*4 consultas/)).toBeInTheDocument()
+    expect(dayButton(/^Qua,.*4 consultas/)).toBeInTheDocument()
     await openReschedule(user, 'João Marcelo')
     expect(date().value).toBe('2026-12-23')
     expect(time().value).toBe('14:00')
@@ -288,7 +285,7 @@ describe('modal de remarcar (T)', () => {
     await avisoCom(
       'Consulta de João Marcelo remarcada para qua, 23 dez, 14:00.',
     )
-    expect(dayButton(/^Quarta.*3 consultas/)).toBeInTheDocument()
+    expect(dayButton(/^Qua,.*3 consultas/)).toBeInTheDocument()
   })
 
   it('passado: mensagem no campo, sem chamar a API (CA-127)', async () => {

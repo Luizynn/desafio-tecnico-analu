@@ -9,6 +9,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { dayNames } from './helpers'
 
 const MENU_BUTTON = /^Ações da consulta de /
 
@@ -20,9 +21,7 @@ async function openBusiestDay(page: Page) {
   // no nome acessível).
   await expect(days.getByRole('button')).toHaveCount(7)
   await expect(days.getByRole('button', { name: /carregando/ })).toHaveCount(0)
-  const names = await days
-    .getByRole('button')
-    .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''))
+  const names = await dayNames(days)
   let best = { index: -1, count: 0 }
   names.forEach((name, index) => {
     const match = /, (\d+) consultas?/.exec(name)
