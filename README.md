@@ -1,5 +1,7 @@
 # Agenda com dropdown (Analu)
 
+![Gravação da agenda usada só com o teclado: Tab até o botão ⋯ de uma consulta, Enter abre o menu de ações, as setas passam pelas ações habilitadas e a escolha muda o status da consulta na lista.](docs/gifs/menu-teclado.gif)
+
 Agenda semanal de uma clínica fictícia, com filtros guardados na URL e um menu de ações (⋯) por consulta feito do zero, acessível por teclado e leitor de tela.
 
 ## Como rodar
@@ -22,7 +24,41 @@ npm run format:check
 npm run build
 ```
 
-A CI (`.github/workflows`) roda lint, formatação, testes e E2E em cada PR.
+A CI (`.github/workflows/ci.yml`) roda lint, formatação, testes (em 3 fusos) e E2E em cada PR e na `main`.
+
+## Checklist do enunciado
+
+Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do desafio) estão feitos. Testes em `__tests__/` (Vitest) e `e2e/` (Playwright).
+
+| Item do enunciado                                        | Onde está                                                                                          | Testes                                                                                      |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **Entregáveis**                                          |                                                                                                    |                                                                                             |
+| Semana com Anterior, Próxima e "Hoje"                    | `components/agenda/WeekNav.tsx`, `lib/week.ts`                                                     | `week.test.ts`, `agenda-screen.test.tsx`, `e2e/home.spec.ts`                                |
+| Faixa de 7 dias com contagem; clicar num dia lista o dia | `components/agenda/DayStrip.tsx`, `lib/agenda-view.ts`                                             | `week.test.ts`, `agenda-screen.test.tsx`                                                    |
+| Dropdown de profissional                                 | `components/agenda/Filters.tsx` (`<select>` nativo), `lib/filters.ts`                              | `filters.test.ts`, `agenda-screen.test.tsx`                                                 |
+| Dropdown de status (Todos e os 5 status)                 | `components/agenda/Filters.tsx`, `lib/filters.ts`                                                  | `filters.test.ts`, `agenda-screen.test.tsx`                                                 |
+| Busca de paciente no dia selecionado                     | `lib/filters.ts` (D-16), `hooks/useDebouncedValue.ts`                                              | `filters.test.ts`, `agenda-screen.test.tsx`                                                 |
+| Menu ⋯ em cada consulta, seguindo as regras              | `lib/appointment-rules.ts`, `components/menu/`                                                     | `appointment-rules.test.ts`, `action-menu.test.tsx`                                         |
+| Dados fictícios: 2+ profissionais e 30+ consultas        | `data/seed.ts`, API fake em `lib/api.ts`                                                           | `seed.test.ts`, `api.test.ts`                                                               |
+| Testes das regras do menu                                | Tabela D-07 com `it.each`, fronteiras de "já passou", `applyAction`                                | `appointment-rules.test.ts`                                                                 |
+| Ação desabilitada aparece mas não pode ser escolhida     | `components/menu/ActionMenu.tsx` (motivo escrito no item)                                          | `action-menu.test.tsx`                                                                      |
+| Escolher uma ação muda o status na tela                  | `hooks/useAppointmentAction.ts`                                                                    | `agenda-actions.test.tsx`, `e2e/menu-acoes.spec.ts`                                         |
+| **Regra principal**                                      |                                                                                                    |                                                                                             |
+| Menu feito do zero, sem biblioteca de dropdown           | `components/menu/useMenuButton.ts` (nenhuma lib de UI em `package.json`)                           | `action-menu.test.tsx`                                                                      |
+| Abre e fecha com clique, Enter, Espaço e Esc             | `components/menu/useMenuButton.ts`                                                                 | `action-menu.test.tsx`, `e2e/menu-acoes.spec.ts`                                            |
+| Setas navegam pulando os desabilitados                   | `components/menu/menu-navigation.ts` (função pura)                                                 | `action-menu.test.tsx`                                                                      |
+| Clique fora fecha e devolve o foco ao ⋯                  | `components/menu/useMenuButton.ts` (D-21)                                                          | `action-menu.test.tsx`                                                                      |
+| Padrão Menu Button do WAI-ARIA                           | Ver [Menu de ações](#menu-de-ações) e [Acessibilidade](#acessibilidade)                            | `action-menu.test.tsx`, `e2e/acessibilidade.spec.ts`                                        |
+| Não é cortado no fim da lista nem na borda da tela       | `components/menu/usePosition.ts` (portal e `computeMenuPosition`)                                  | `menu-position.test.ts`, `e2e/menu-acoes.spec.ts`, `e2e/bonus.spec.ts`                      |
+| **Bônus**                                                |                                                                                                    |                                                                                             |
+| Filtros e dia na URL                                     | `lib/url-state.ts`, `app/agenda-route.tsx` (D-14)                                                  | `url-state.test.ts`, `agenda-screen.test.tsx`, `e2e/home.spec.ts`                           |
+| Remarcar abre modal de data e horário                    | `components/agenda/RescheduleDialog.tsx`, `lib/reschedule.ts`, `lib/clinic-hours.ts` (D-23 a D-26) | `reschedule.test.ts`, `clinic-hours.test.ts`, `agenda-dialogs.test.tsx`                     |
+| Cancelar pede confirmação                                | `components/agenda/CancelDialog.tsx`, `components/agenda/ModalDialog.tsx` (D-22)                   | `dialogs.test.tsx`, `agenda-dialogs.test.tsx`, `e2e/bonus.spec.ts`                          |
+| Layout de celular                                        | Estilos da tela abaixo de 760 px (D-30), screenshots em `docs/screenshots/`                        | `e2e/celular.spec.ts`, `e2e/bonus.spec.ts`                                                  |
+| Atualização otimista com API fake que às vezes falha     | `hooks/useAppointmentAction.ts`, `lib/api.ts`, `?falhas=1` (D-27 a D-29)                           | `agenda-optimistic.test.tsx`, `failure-simulation.test.tsx`, `e2e/simulacao-falhas.spec.ts` |
+| **Hard core**                                            |                                                                                                    |                                                                                             |
+| Fuso `America/Sao_Paulo` com navegador em outro fuso     | `lib/clinic-time.ts`, `lib/clock.ts` (ver [Fuso horário](#fuso-horário))                           | `npm run test:tz`, CI em 3 fusos                                                            |
+| E2E (Playwright) usando só o teclado                     | Ver [Acessibilidade](#acessibilidade)                                                              | `e2e/teclado.spec.ts`                                                                       |
 
 ## O que foi feito
 
@@ -126,6 +162,15 @@ Por que do zero: o desafio proíbe bibliotecas de dropdown (Radix, shadcn, Headl
 
 Sem corte na borda: o painel é renderizado num portal em `<body>` com `position: fixed`, então não é cortado pelo card nem por áreas com rolagem. `computeMenuPosition` (função pura, testada) abre embaixo do botão e vira para cima se não couber; alinha à esquerda do botão e vira para a direita se passar da borda; mantém 8 px de margem da janela e, se nada couber, rola por dentro. Redimensionar a janela recalcula a posição; rolar a página fecha o menu.
 
+## Acessibilidade
+
+- **Padrão:** o menu segue o [Menu Button do WAI-ARIA](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/) (teclado e ARIA na seção anterior). Os diálogos de cancelar e remarcar usam `<dialog>` nativo com foco preso e foco inicial no botão que não destrói (D-22).
+- **axe nos E2E:** `e2e/acessibilidade.spec.ts` roda o axe (`@axe-core/playwright`, regras WCAG 2.0, 2.1 e 2.2 A e AA) na tela inicial, com o menu aberto, no diálogo de cancelar, no modal de remarcar (com e sem erro) e com o aviso de `?falhas=1`, no desktop e em 375 px. O teste exige zero violações sérias ou críticas.
+- **Só com teclado:** `e2e/teclado.spec.ts` faz o caminho inteiro sem mouse (nenhum click, hover ou tap): carrega a página, escolhe o dia com Tab e Enter, abre o ⋯ com Enter e confirma uma consulta; no segundo teste, cancela passando pelo diálogo. O GIF do topo mostra esse uso.
+- **Rótulo no nome (WCAG 2.5.3, Label in Name):** o nome acessível de cada item do menu é o próprio texto visível da ação, e o motivo de um item desabilitado entra como descrição (`aria-describedby`), não no nome. Cada dia da faixa tem nome que começa pelo texto visível, completado por trechos `sr-only` ("Sex, hoje, 18 de dezembro, 1 consulta, feriado: Natal"). Assim quem usa comando de voz pode dizer o que vê.
+- **Avisos:** sucesso em `role="status"`, erro e volta atrás em `role="alert"`, sem sumir por tempo (D-19, D-27).
+- **Celular:** alvos de toque de 44×44 px e nenhuma rolagem horizontal a partir de 320 px (D-30).
+
 ## Estado na URL
 
 A URL é a fonte da verdade da tela (D-14). Parâmetros:
@@ -142,6 +187,16 @@ A URL é a fonte da verdade da tela (D-14). Parâmetros:
 Exemplo: `/?semana=2026-12-14&dia=2026-12-16&prof=prof-1&status=confirmed&q=ana`
 
 Valor inválido cai no padrão sem erro. `prof`, `status` e `q` só aparecem quando diferentes do padrão. `falhas` é mantido como veio ao trocar semana, dia ou filtro, então recarregar mantém a simulação. Trocar semana, dia ou filtro cria entrada no histórico (Voltar desfaz um passo); digitar na busca substitui a entrada atual. Leitura e escrita são funções puras em `lib/url-state.ts` (`parseAgendaParams`, `toAgendaSearch`, `changeWeek`); `app/agenda-route.tsx` liga essas funções ao router do Next.
+
+## Fuso horário
+
+A clínica fica em `America/Sao_Paulo` e o navegador pode estar em qualquer fuso.
+
+- **Datas guardadas em UTC:** cada consulta tem o início como instante ISO 8601 em UTC (`2026-12-18T17:00:00.000Z` é 14:00 em São Paulo).
+- **Tudo que aparece na tela usa São Paulo:** horários, dia da consulta, semana (segunda a domingo, D-05), "Hoje", feriados e o modal de remarcar. A conversão fica em `lib/clinic-time.ts` (`toClinicWallClock`, `fromClinicWallClock`), com `Intl.DateTimeFormat` nativo e `timeZone: "America/Sao_Paulo"`, sem biblioteca de datas (D-01).
+- **"Já passou" compara instantes absolutos** (`start <= now`, D-01 e D-04), então o fuso do navegador não muda o resultado.
+- **Relógio injetado:** `lib/clock.ts` é o único lugar com `new Date()` sem argumento. Regras e telas recebem o `now`, e os testes passam um `now` fixo. Nos E2E, o relógio do navegador é fixado com `page.clock.install` em `e2e/fixtures.ts`.
+- **Testes em 3 fusos:** `npm run test:tz` roda a suíte inteira com `TZ=Asia/Tokyo` e depois com `TZ=America/New_York`. A CI roda `npm test` (fuso do runner, UTC) e `npm run test:tz`, então toda mudança é testada em 3 fusos.
 
 ## Arquitetura
 
@@ -167,22 +222,64 @@ __tests__/, e2e/  testes
 
 - **Unidade (Vitest):** tabela D-07 completa com `it.each`, fronteiras de "já passou", `applyAction`, sugestão de remarcar, semana e virada de ano, feriados, filtros e busca, contagem da faixa, leitura e escrita da URL, posição do menu, seed e API fake. Nenhum teste depende do fuso do processo: a suíte passa igual com `TZ=Asia/Tokyo` e `TZ=America/New_York`.
 - **Integração (Vitest + Testing Library):** a tela com API fake e `now` fixo (carregando, vazio, erro, filtros, URL), o menu (ARIA, teclado, foco, itens desabilitados), as ações aplicadas (lista, contagem, foco e avisos), os diálogos de cancelar e remarcar, a atualização otimista com volta atrás e o aviso de simulação de falha. O `<dialog>` do jsdom é um stub (`__tests__/helpers/dialog-stub.ts`); a API dos testes segura cada resposta até o teste liberar ou derrubar, sem depender de relógio nem de sorte.
-- **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, cancelar só com teclado (foco preso no diálogo), simulação de falha pela URL e o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
+- **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL e o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
 
-## Como foi feito
+No total são 526 testes de unidade e integração (Vitest) e 44 testes E2E em 7 arquivos (Playwright).
 
-O trabalho foi feito com um time de subagentes do Claude Code, definidos em `.claude/agents/` e explicados em [`docs/agentes.md`](docs/agentes.md): product-manager, planejador-tasks, designer, testes, engenheiro e qa-pr. Fluxo de cada funcionalidade:
+## Design
+
+O protótipo foi feito no Figma Make e serviu de referência para a tela, o menu, os diálogos e o celular.
+
+<!-- TODO Camila: colar o link do Figma -->
+
+Protótipo no Figma Make: `LINK_DO_FIGMA`
+
+![Protótipo de desktop: barra lateral à esquerda, título "Agenda da semana" com os botões de semana anterior, Hoje e próxima, faixa de 7 dias com a quantidade de consultas, filtros de profissional, status e busca, e a lista de consultas do dia com pílula de status e botão ⋯ em cada linha.](docs/design/prototipo/preview-desktop.png)
+
+- Imagens do protótipo em [`docs/design/prototipo/`](docs/design/prototipo/) (desktop e celular).
+- Specs escritas a partir dele, usadas na implementação: [`docs/design/`](docs/design/) (`identidade.md`, `agenda.md`, `menu-acoes.md`, `dialogos.md`, `celular.md`). Onde a tela final diverge do protótipo, a decisão está em `docs/decisoes.md` ou na lista "Decisões tomadas na implementação da fase 5".
+
+## Dados fictícios
+
+Todos os nomes de pacientes, profissionais e da clínica, e todos os demais dados do seed (`data/seed.ts`), são inventados. Não há dado de nenhuma pessoa ou clínica real. As consultas são geradas em volta de hoje (semana anterior, atual e seguinte), com pelo menos 2 profissionais e 30 consultas (`__tests__/seed.test.ts`).
+
+## O que ficou de fora e por quê
+
+O foco foi o que o desafio avalia: o menu, as regras e os testes. Ficaram de fora:
+
+- **Backend real:** a API é fake, em memória (`lib/api.ts`), e as mudanças se perdem ao recarregar. O enunciado aceita API fake, e a interface `AgendaApi` deixa a troca pronta: basta implementá-la sobre um servidor com persistência, mantendo a revalidação da regra no servidor.
+- **Login:** não há usuários nem permissões; qualquer um que abre a página age como a recepção.
+- **Cadastro de paciente:** pacientes vêm só do seed; não há tela para criar ou editar.
+- **Extras planejados, não feitos** (issues abertas no GitHub):
+  - "Nova consulta" (#31 a #34).
+  - "Desfazer" (#38 a #40).
+  - Atalhos de teclado (#41 a #43).
+
+  Ficaram para depois porque nenhum deles é pedido no enunciado e cada um traz mais estados e testes; a prioridade foi fechar os obrigatórios, os bônus e o hard core.
+
+## Uso de IA
+
+O projeto foi feito com apoio do Claude Code, organizado como um time de subagentes definidos em `.claude/agents/` e explicados em [`docs/agentes.md`](docs/agentes.md): product-manager, planejador-tasks, designer, testes, engenheiro e qa-pr. Fluxo de cada funcionalidade:
 
 ```
 PM (história e decisões) → planejador (tarefas) → designer (spec, se visual)
   → testes (teste falhando) → engenheiro (teste passa) → QA (revisão da branch)
 ```
 
-Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz commit ou push; a decisão final é humana.
+Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto foram revisadas pela autora: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, e as demais estão listadas em [`docs/decisoes.md`](docs/decisoes.md) como pendentes de aval, valendo como padrão até lá.
 
 ## Próximos passos
 
-- **Aval da Camila** nas decisões D-22 a D-30 (ver pendências da história 04), principalmente o texto da volta atrás sem o nome do paciente (D-28) e a simulação de falha desligada por padrão (D-29).
+- **Aval da Camila** nas decisões pendentes (D-04 a D-06, D-08 a D-11, D-13 a D-16, D-19 e D-21 a D-30), principalmente o texto da volta atrás sem o nome do paciente (D-28) e a simulação de falha desligada por padrão (D-29).
 - **Faixa de dias entre 760 e 1000 px:** decidir se vale mudar o CA-150 para manter a faixa rolável nessa largura.
-- **Extra:** botão "Nova consulta" (#31 a #34).
-- **Backend real:** implementar `AgendaApi` sobre um servidor com persistência, mantendo a revalidação da regra no servidor.
+- **Extras:** "Nova consulta" (#31 a #34), "Desfazer" (#38 a #40) e atalhos de teclado (#41 a #43).
+- **Backend real:** ver "O que ficou de fora".
+
+## Checklist de envio
+
+Para a autora conferir antes de mandar:
+
+- [ ] CI verde na `main` (lint, formatação, testes em 3 fusos e E2E).
+- [ ] Repositório público ou compartilhado com o avaliador.
+- [ ] Link do protótipo no Figma Make colado na seção [Design](#design).
+- [ ] Decisões pendentes em `docs/decisoes.md` revistas (aprovar, mudar ou deixar como padrão).
