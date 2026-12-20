@@ -129,7 +129,6 @@ function ActionMenuItem({
   availability: ActionAvailability
   itemProps: ReturnType<ReturnType<typeof useMenuButton>['getItemProps']>
 }) {
-  const labelId = useId()
   const reasonId = useId()
   const { action, enabled, reason } = availability
   const isCancel = action === 'cancel'
@@ -146,20 +145,24 @@ function ActionMenuItem({
       )}
       <button
         {...itemProps}
-        // O nome do item é só a ação; o motivo entra como descrição, para o
-        // leitor de tela dizer "Confirmar, indisponível, A consulta já está
-        // confirmada" sem repetir o motivo duas vezes.
-        aria-labelledby={labelId}
+        // O nome do item vem do conteúdo e é só a ação; o motivo entra como
+        // descrição, para o leitor de tela dizer "Confirmar, indisponível, A
+        // consulta já está confirmada" sem repetir o motivo. O motivo fica
+        // escrito no item (D-21) mas com aria-hidden, para não entrar também
+        // no nome; aria-describedby lê texto escondido mesmo assim. Sem
+        // aria-labelledby o nome é o próprio texto visível da ação (WCAG
+        // 2.5.3, rótulo no nome).
         aria-describedby={enabled ? undefined : reasonId}
         className={`${itemBaseClass} ${stateClass}`}
       >
-        <span id={labelId} className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5">
           {isCancel && <CrossIcon />}
           {ACTION_LABEL[action]}
         </span>
         {!enabled && reason && (
           <span
             id={reasonId}
+            aria-hidden="true"
             className="text-caption font-normal text-wrap text-muted"
           >
             {reason}

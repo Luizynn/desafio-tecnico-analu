@@ -82,7 +82,7 @@ A consulta já está confirmada  <- text-caption text-muted (motivo)
 
 - Rótulo e motivo em `text-muted` (`#6B6A6F`, 5,36:1 sobre `card`; passa 4,5:1 mesmo sendo texto desabilitado, que a WCAG isenta). Sem `opacity-50`: reduzir opacidade derruba o contraste do motivo.
 - Marcas além da cor: segunda linha de texto com o motivo, cursor `cursor-not-allowed`, sem fundo no hover. O texto do motivo é o que o usuário lê; a cor cinza só reforça.
-- ARIA: `aria-disabled="true"` (não o atributo `disabled`), e `aria-describedby` apontando para o `<span id>` do motivo. Assim, quando todos os itens estão desabilitados e as setas passam por eles (D-21), o leitor de tela lê "Confirmar, desabilitado, A consulta já está confirmada". Ativar um item desabilitado (clique, Enter, Espaço) não faz nada e não fecha o menu.
+- ARIA: `aria-disabled="true"` (não o atributo `disabled`), e `aria-describedby` apontando para o `<span id>` do motivo. O nome do item vem do conteúdo (sem `aria-labelledby`) e é só a ação: o `<span>` do motivo tem `aria-hidden="true"`, então fica fora do nome mas continua lido como descrição (WCAG 2.5.3: o nome é o texto visível da ação, e o motivo não é lido duas vezes). Assim, quando todos os itens estão desabilitados e as setas passam por eles (D-21), o leitor de tela lê "Confirmar, desabilitado, A consulta já está confirmada". Ativar um item desabilitado (clique, Enter, Espaço) não faz nada e não fecha o menu.
 - Classes sugeridas (item): `cursor-not-allowed text-muted` e, no motivo: `text-caption font-normal text-muted`.
 
 Motivos que a regra devolve hoje (lista de referência para revisão e testes; a fonte é o código):
