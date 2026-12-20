@@ -1,0 +1,223 @@
+/**
+ * Textos e decisões da tela da agenda (issue #14; spec `docs/design/agenda.md`).
+ *
+ * Funções puras, sem React: os componentes só mostram o que sai daqui. Datas
+ * chegam como `DayKey` (dia de São Paulo, D-05) e são lidas como calendário,
+ * nunca com os métodos locais de `Date`, que dependem do fuso do navegador.
+ */
+import { isPast } from './appointment-rules'
+import type { Instant } from './clinic-time'
+import { holidayName } from './holidays'
+import type { AgendaParams } from './url-state'
+import type { Appointment, Status } from './types'
+import { dayOfWeek, type DayKey } from './week'
+
+// Índice 0 = domingo, igual a `dayOfWeek`.
+const WEEKDAY_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'] as const
+const WEEKDAY_LONG = [
+  'Domingo',
+  'Segunda',
+  'Terça',
+  'Quarta',
+  'Quinta',
+  'Sexta',
+  'Sábado',
+] as const
+const MONTH_SHORT = [
+  'jan',
+  'fev',
+  'mar',
+  'abr',
+  'mai',
+  'jun',
+  'jul',
+  'ago',
+  'set',
+  'out',
+  'nov',
+  'dez',
+] as const
+const MONTH_LONG = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+] as const
+
+/** Dia do mês e índice do mês (0 a 11) de um `DayKey` já validado. */
+function dayParts(day: DayKey): { dayOfMonth: number; monthIndex: number } {
+  return {
+    dayOfMonth: Number(day.slice(8, 10)),
+    monthIndex: Number(day.slice(5, 7)) - 1,
+  }
+}
+
+/** "SEG", "SÁB"... (rótulo da faixa). */
+export function weekdayShort(day: DayKey): string {
+  return WEEKDAY_SHORT[dayOfWeek(day)]
+}
+
+/** Número do dia, sem zero à esquerda: "7", "16". */
+export function dayOfMonthLabel(day: DayKey): string {
+  return String(dayParts(day).dayOfMonth)
+}
+
+/** "16 dez". */
+function shortDate(day: DayKey): string {
+  const { dayOfMonth, monthIndex } = dayParts(day)
+  return `${dayOfMonth} ${MONTH_SHORT[monthIndex]}`
+}
+
+/** Intervalo da semana no cabeçalho: "14 dez – 20 dez", "29 dez – 4 jan". */
+export function formatWeekRange(weekDays: readonly DayKey[]): string {
+  return `${shortDate(weekDays[0])} – ${shortDate(weekDays[weekDays.length - 1])}`
+}
+
+/** Título do card: "Consultas · qua, 16 dez". */
+export function formatListTitle(day: DayKey): string {
+  return `Consultas · ${weekdayShort(day).toLowerCase()}, ${shortDate(day)}`
+}
+
+/** Dia por extenso para leitor de tela: "Quarta, 16 de dezembro". */
+export function formatDayLong(day: DayKey): string {
+  const { dayOfMonth, monthIndex } = dayParts(day)
+  return `${WEEKDAY_LONG[dayOfWeek(day)]}, ${dayOfMonth} de ${MONTH_LONG[monthIndex]}`
+}
+
+/** Contagem da faixa: "Nenhuma", "1 consulta", "8 consultas". */
+export function formatAppointmentCount(count: number): string {
+  if (count === 0) return 'Nenhuma'
+  return count === 1 ? '1 consulta' : `${count} consultas`
+}
+
+/** Estado da contagem de um dia: o número, ou ainda carregando, ou sem dados (erro). */
+export type DayCount = number | 'loading' | 'unavailable'
+
+/** Contagem visível no dia da faixa: "…" carregando, "—" sem dados. */
+export function formatDayCount(count: DayCount): string {
+  if (count === 'loading') return '…'
+  if (count === 'unavailable') return '—'
+  return formatAppointmentCount(count)
+}
+
+/**
+ * Nome acessível de um dia da faixa, em frase:
+ * "Sexta, 25 de dezembro, nenhuma consulta, feriado: Natal".
+ */
+export function dayAccessibleName(
+  day: DayKey,
+  count: DayCount,
+  isToday: boolean,
+): string {
+  const parts = [formatDayLong(day)]
+  if (count === 'loading') parts.push('carregando')
+  else if (count === 'unavailable') parts.push('contagem indisponível')
+  else
+    parts.push(count === 0 ? 'nenhuma consulta' : formatAppointmentCount(count))
+  if (isToday) parts.push('hoje')
+  const holiday = holidayName(day)
+  if (holiday) parts.push(`feriado: ${holiday}`)
+  return parts.join(', ')
+}
+
+/** Iniciais do avatar: "Márcia Conceição" vira "MC". */
+export function patientInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  if (words.length === 0) return ''
+  const first = words[0][0]
+  const last = words.length > 1 ? words[words.length - 1][0] : ''
+  return `${first}${last}`.toLocaleUpperCase('pt-BR')
+}
+
+/** Rótulos do filtro de status (no plural, como no enunciado). */
+export const STATUS_FILTER_LABEL: Readonly<Record<Status, string>> = {
+  awaiting_confirmation: 'Aguardando confirmação',
+  confirmed: 'Confirmadas',
+  completed: 'Realizadas',
+  cancelled: 'Canceladas',
+  no_show: 'Não compareceu',
+}
+
+/**
+ * Etiqueta "horário passou": a consulta já começou e ainda está aguardando ou
+ * confirmada, ou seja, ficou para trás sem desfecho (spec, linha da lista).
+ */
+export function showsPastTag(appointment: Appointment, now: Instant): boolean {
+  return (
+    (appointment.status === 'awaiting_confirmation' ||
+      appointment.status === 'confirmed') &&
+    Number.isFinite(Date.parse(appointment.start)) &&
+    isPast(appointment, now)
+  )
+}
+
+/** Quantas consultas confirmadas e aguardando há na lista (pílulas do card). */
+export function summarizeDay(appointments: readonly Appointment[]): {
+  confirmed: number
+  awaiting: number
+} {
+  let confirmed = 0
+  let awaiting = 0
+  for (const appointment of appointments) {
+    if (appointment.status === 'confirmed') confirmed += 1
+    if (appointment.status === 'awaiting_confirmation') awaiting += 1
+  }
+  return { confirmed, awaiting }
+}
+
+/** O que a lista vazia explica (tabela "Vazio" da spec). */
+export type EmptyState =
+  | { kind: 'search'; query: string }
+  | { kind: 'filters' }
+  | { kind: 'holiday'; name: string }
+  | { kind: 'sunday' }
+  | { kind: 'no-appointments' }
+
+/**
+ * Motivo da lista vazia. Busca e filtros vêm primeiro, porque só eles têm
+ * a ação "Limpar filtros"; sem nenhum ativo, o dia explica (feriado, domingo).
+ */
+export function emptyStateFor(params: AgendaParams): EmptyState {
+  const query = params.query.trim()
+  if (query !== '') return { kind: 'search', query }
+  if (params.professionalId !== 'all' || params.status !== 'all') {
+    return { kind: 'filters' }
+  }
+  const holiday = holidayName(params.day)
+  if (holiday) return { kind: 'holiday', name: holiday }
+  if (dayOfWeek(params.day) === 0) return { kind: 'sunday' }
+  return { kind: 'no-appointments' }
+}
+
+/** Params com profissional, status e busca no padrão ("Limpar filtros", D-14). */
+export function clearFilters(params: AgendaParams): AgendaParams {
+  return { ...params, professionalId: 'all', status: 'all', query: '' }
+}
+
+/**
+ * Frase da região viva depois de trocar dia, semana ou filtro:
+ * "8 consultas em segunda, 14 de dezembro" /
+ * "Nenhuma consulta para “ana” em segunda, 14 de dezembro".
+ */
+export function listAnnouncement(
+  params: AgendaParams,
+  visibleCount: number,
+): string {
+  const day = formatDayLong(params.day)
+  const where = `em ${day.charAt(0).toLowerCase()}${day.slice(1)}`
+  if (visibleCount > 0) {
+    return `${formatAppointmentCount(visibleCount)} ${where}`
+  }
+  const query = params.query.trim()
+  return query !== ''
+    ? `Nenhuma consulta para “${query}” ${where}`
+    : `Nenhuma consulta ${where}`
+}
