@@ -1,5 +1,7 @@
+import { ActionMenu } from '@/components/menu/ActionMenu'
 import { patientInitials } from '@/lib/agenda-view'
-import type { Appointment, Professional, Status } from '@/lib/types'
+import type { Clock } from '@/lib/clock'
+import type { Action, Appointment, Professional, Status } from '@/lib/types'
 import { STATUS_LABEL } from '@/lib/types'
 import { formatClinicTime } from '@/lib/week'
 
@@ -18,6 +20,11 @@ interface AppointmentRowProps {
   readonly professional: Professional | undefined
   /** Etiqueta "horário passou" (decidida por `showsPastTag`). */
   readonly showPastTag: boolean
+  /** Relógio lido quando o menu ⋯ abre (D-08). */
+  readonly getNow: Clock
+  /** Ação desta consulta salvando (D-20). */
+  readonly pending: boolean
+  readonly onAction: (appointment: Appointment, action: Action) => void
 }
 
 /**
@@ -28,6 +35,9 @@ export function AppointmentRow({
   appointment,
   professional,
   showPastTag,
+  getNow,
+  pending,
+  onAction,
 }: AppointmentRowProps) {
   const isCancelled = appointment.status === 'cancelled'
   const struck = isCancelled ? 'text-muted line-through' : 'text-ink'
@@ -70,12 +80,21 @@ export function AppointmentRow({
         >
           {STATUS_LABEL[appointment.status]}
         </span>
+        {/* D-20: a pílula só muda quando a API responde; até lá, este aviso. */}
+        {pending && (
+          <span className="text-caption whitespace-nowrap text-muted">
+            Salvando…
+          </span>
+        )}
       </div>
 
-      {/* Espaço do botão ⋯ da fase 4: mesmo tamanho, para o layout não mudar. */}
-      <span
-        aria-hidden="true"
-        className="col-start-3 row-start-1 size-touch shrink-0 desktop:size-8"
+      {/* Mesmo lugar e tamanho do espaço reservado na fase 3. */}
+      <ActionMenu
+        appointment={appointment}
+        getNow={getNow}
+        pending={pending}
+        onAction={(action) => onAction(appointment, action)}
+        className="col-start-3 row-start-1"
       />
     </li>
   )

@@ -76,6 +76,7 @@ export function AgendaRoute() {
     <AgendaScreen
       api={defaultApi}
       now={now}
+      clock={systemClock}
       params={params}
       onParamsChange={handleParamsChange}
     />
