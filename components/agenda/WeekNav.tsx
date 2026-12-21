@@ -52,7 +52,10 @@ export function WeekNav({
           <span aria-hidden="true">›</span>
         </button>
       </div>
-      <p className="basis-full font-mono text-caption text-ink-2 desktop:ml-2 desktop:basis-auto desktop:self-center">
+      {/* No celular o intervalo vai para a última linha, depois do botão
+          "Atalhos" que vem a seguir no cabeçalho (só a ordem visual muda; o
+          intervalo não recebe foco). */}
+      <p className="order-last basis-full font-mono text-caption text-ink-2 desktop:order-none desktop:ml-2 desktop:basis-auto desktop:self-center">
         {rangeLabel}
       </p>
     </>

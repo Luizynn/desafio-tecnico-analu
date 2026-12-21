@@ -13,6 +13,10 @@ import {
 } from '@/hooks/useAppointmentAction'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import {
+  useKeyboardShortcuts,
+  useShortcutsPreference,
+} from '@/hooks/useKeyboardShortcuts'
+import {
   agendaQueryKeys,
   useProfessionals,
   useWeekAppointments,
@@ -40,6 +44,7 @@ import {
 import type { AgendaApi } from '@/lib/api'
 import { countByDayForStrip, filterAppointments } from '@/lib/filters'
 import type { Clock } from '@/lib/clock'
+import type { Shortcut } from '@/lib/keyboard-shortcuts'
 import type { Action, Appointment, Professional } from '@/lib/types'
 import { changeWeek, toAgendaSearch, type AgendaParams } from '@/lib/url-state'
 import { todayKey, weekDays, type DayKey } from '@/lib/week'
@@ -54,7 +59,8 @@ import { CancelDialog } from './CancelDialog'
 import { RescheduleDialog } from './RescheduleDialog'
 import { DayStrip } from './DayStrip'
 import { Filters } from './Filters'
-import { eyebrowClass } from './styles'
+import { ShortcutsHelpDialog } from './ShortcutsHelpDialog'
+import { eyebrowClass, secondaryButtonClass } from './styles'
 import { WeekNav } from './WeekNav'
 
 /** Espera depois da última tecla antes de anunciar o resultado da busca. */
@@ -117,6 +123,28 @@ type OpenDialog =
        */
       readonly openedFrom: 'menu' | 'notice'
     }
+  | {
+      readonly kind: 'shortcuts'
+      /** Quem tinha o foco ao abrir a ajuda; recebe de volta ao fechar (D-41, item 5). */
+      readonly returnFocusTo: Element | null
+    }
+
+/** Uma troca de semana: a anterior, a próxima ou a de hoje (D-14, D-37). */
+type WeekStep = Parameters<typeof changeWeek>[1]
+
+/**
+ * Troca de semana pedida e ainda não aplicada. A página grava na URL e o
+ * router aplica numa transição, então os `params` novos só chegam numa
+ * renderização seguinte. Até lá, outra troca parte daqui, e não da semana que
+ * ainda está na tela.
+ */
+interface PendingWeekChange {
+  readonly target: AgendaParams
+  /** Telas (`viewKeyOf`) por onde a troca passa até chegar ao destino. */
+  readonly passingThrough: readonly string[]
+  /** Quem tinha o foco ao apertar a tecla (D-40, item 1), ou `null`. */
+  readonly focused: HTMLElement | null
+}
 
 /** Identifica o que está na tela: trocar dia, semana ou filtro some com o aviso. */
 function viewKeyOf(params: AgendaParams): string {
@@ -550,6 +578,24 @@ export function AgendaScreen({
     }, 0)
   }
 
+  // Troca de semana pedida e ainda não aplicada: ver `PendingWeekChange`.
+  const pendingWeekChange = useRef<PendingWeekChange | null>(null)
+  useEffect(() => {
+    const pending = pendingWeekChange.current
+    if (!pending) return
+    if (viewKey === viewKeyOf(pending.target)) {
+      pendingWeekChange.current = null
+      // D-40, item 1: o elemento que tinha o foco sumiu com a troca (o ⋯ de
+      // uma consulta, o botão do aviso): o foco vai para o título do card.
+      if (pending.focused && !pending.focused.isConnected) {
+        titleRef.current?.focus()
+      }
+    } else if (!pending.passingThrough.includes(viewKey)) {
+      // Outra mudança passou na frente (por exemplo, o Voltar do navegador).
+      pendingWeekChange.current = null
+    }
+  })
+
   // Região viva: a busca só é anunciada quando a pessoa para de digitar.
   const announcedQuery = useDebouncedValue(
     params.query,
@@ -571,7 +617,94 @@ export function AgendaScreen({
     // foco que o desfazer ainda ia levar.
     setFeedback(null)
     focusAfterUndo.current = null
+    pendingWeekChange.current = null
     onParamsChange(next, { replace: false })
+  }
+
+  /**
+   * O mesmo para os botões ‹ Hoje › e para os atalhos ←, → e T (D-37, item 1).
+   * Parte da semana já pedida, se a URL ainda não a trouxe: ← ← rápido anda
+   * duas semanas. `focused` é quem tinha o foco, conferido depois da troca.
+   */
+  function goToWeek(step: WeekStep, focused: HTMLElement | null = null) {
+    const pending = pendingWeekChange.current
+    const base = pending?.target ?? params
+    const next = changeWeek(base, step, now)
+    change(next)
+    // Nada muda na tela (T com hoje já selecionado e sem aviso): nada a esperar.
+    if (!pending && viewKeyOf(next) === viewKey && !visibleFeedback) return
+    pendingWeekChange.current = {
+      target: next,
+      passingThrough: [...(pending?.passingThrough ?? []), viewKeyOf(base)],
+      focused: pending ? pending.focused : focused,
+    }
+  }
+
+  // --- Atalhos de teclado (D-37 a D-41) -------------------------------------
+  const [shortcutsEnabled, setShortcutsEnabled] = useShortcutsPreference()
+  const dayStripRef = useRef<HTMLDivElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+  const shortcutsButtonRef = useRef<HTMLButtonElement>(null)
+
+  useKeyboardShortcuts({
+    enabled: shortcutsEnabled,
+    dayStripRef,
+    onShortcut: handleShortcut,
+  })
+
+  function handleShortcut(shortcut: Shortcut) {
+    switch (shortcut) {
+      case 'previousWeek':
+        return goToWeekByShortcut(-1)
+      case 'nextWeek':
+        return goToWeekByShortcut(1)
+      case 'today':
+        return goToWeekByShortcut('today')
+      case 'focusSearch':
+        return focusSearch()
+      case 'openHelp':
+        return openShortcutsHelp()
+    }
+  }
+
+  /**
+   * ←, → e T: a mesma troca dos botões, e o foco não se move (D-40, item 1).
+   * Foco no corpo da página continua no corpo.
+   */
+  function goToWeekByShortcut(step: WeekStep) {
+    const active = document.activeElement
+    const focused =
+      active instanceof HTMLElement && active !== document.body ? active : null
+    goToWeek(step, focused)
+  }
+
+  /** /: foco na busca, cursor no fim e nada selecionado (D-37, item 3). */
+  function focusSearch() {
+    const input = searchInputRef.current
+    if (!input) return
+    input.focus()
+    const end = input.value.length
+    input.setSelectionRange(end, end)
+  }
+
+  /** ? ou botão "Atalhos" (D-41). */
+  function openShortcutsHelp() {
+    setDialog({ kind: 'shortcuts', returnFocusTo: document.activeElement })
+  }
+
+  /** O foco volta para quem o tinha, se ainda existe e não era o corpo; senão, para o botão "Atalhos". */
+  function closeShortcutsHelp(returnFocusTo: Element | null) {
+    closeDialog(() => {
+      if (
+        returnFocusTo instanceof HTMLElement &&
+        returnFocusTo !== document.body &&
+        returnFocusTo.isConnected
+      ) {
+        returnFocusTo.focus()
+      } else {
+        shortcutsButtonRef.current?.focus()
+      }
+    })
   }
 
   return (
@@ -605,13 +738,26 @@ export function AgendaScreen({
         </div>
         <WeekNav
           rangeLabel={formatWeekRange(days)}
-          onPrevious={() => change(changeWeek(params, -1, now))}
-          onToday={() => change(changeWeek(params, 'today', now))}
-          onNext={() => change(changeWeek(params, 1, now))}
+          onPrevious={() => goToWeek(-1)}
+          onToday={() => goToWeek('today')}
+          onNext={() => goToWeek(1)}
         />
+        {/* Depois de ‹ Hoje › e antes da faixa na ordem do Tab (D-41, item 1).
+            Abre a ajuda mesmo com os atalhos desligados: é o caminho para religar. */}
+        <button
+          ref={shortcutsButtonRef}
+          type="button"
+          aria-label="Atalhos de teclado"
+          aria-haspopup="dialog"
+          className={secondaryButtonClass}
+          onClick={openShortcutsHelp}
+        >
+          Atalhos
+        </button>
       </header>
 
       <DayStrip
+        ref={dayStripRef}
         days={days}
         selectedDay={params.day}
         today={today}
@@ -628,6 +774,7 @@ export function AgendaScreen({
           change({ ...params, professionalId })
         }
         onStatusChange={(status) => change({ ...params, status })}
+        searchInputRef={searchInputRef}
         onQueryChange={(query) => {
           setFeedback(null)
           focusAfterUndo.current = null
@@ -685,6 +832,13 @@ export function AgendaScreen({
                 : focusMenuButton(dialog.appointment.id),
             )
           }
+        />
+      )}
+      {dialog?.kind === 'shortcuts' && (
+        <ShortcutsHelpDialog
+          shortcutsEnabled={shortcutsEnabled}
+          onShortcutsEnabledChange={setShortcutsEnabled}
+          onClose={() => closeShortcutsHelp(dialog.returnFocusTo)}
         />
       )}
       {dialog?.kind === 'cancel' && (
