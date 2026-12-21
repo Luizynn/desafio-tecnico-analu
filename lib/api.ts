@@ -212,7 +212,9 @@ export function createFakeApi(options: FakeApiOptions): FakeAgendaApi {
   /** Volta a consulta ao status anotado no cancelamento e apaga a anotação. */
   function undoCancel(id: Appointment['id']): Appointment {
     const current = appointments.find((appointment) => appointment.id === id)
-    if (!current) throw new Error(NOT_FOUND_MESSAGE)
+    // Id desconhecido é recusa, não falha: repetir daria o mesmo resultado
+    // (D-35, item 8).
+    if (!current) throw new ActionRefusedError(UNDO_REFUSED_MESSAGE)
     const previousStatus = statusBeforeCancel.get(id)
     if (!previousStatus || current.status !== 'cancelled') {
       throw new ActionRefusedError(UNDO_REFUSED_MESSAGE)
