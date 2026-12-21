@@ -75,8 +75,7 @@ export function ShortcutsHelpDialog({
             <dt className="w-10 shrink-0">
               {item.spokenKey ? (
                 // O símbolo fica escondido do leitor de tela, que lê o nome.
-                // O `title` dá o mesmo nome ao `<kbd>` na árvore de acessibilidade.
-                <kbd className={kbdClass} title={item.spokenKey}>
+                <kbd className={kbdClass}>
                   <span aria-hidden="true">{item.keyLabel}</span>
                   <span className="sr-only">{item.spokenKey}</span>
                 </kbd>

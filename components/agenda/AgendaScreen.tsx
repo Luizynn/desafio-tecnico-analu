@@ -133,16 +133,21 @@ type OpenDialog =
 type WeekStep = Parameters<typeof changeWeek>[1]
 
 /**
- * Troca de semana pedida e ainda não aplicada. A página grava na URL e o
- * router aplica numa transição, então os `params` novos só chegam numa
- * renderização seguinte. Até lá, outra troca parte daqui, e não da semana que
- * ainda está na tela.
+ * Mudança de tela (semana, dia, filtro ou busca) pedida e ainda não aplicada.
+ * A página grava na URL e o router aplica numa transição, então os `params`
+ * novos só chegam numa renderização seguinte. Até lá, a mudança seguinte
+ * parte daqui, e não do que ainda está na tela: ← ← rápido anda duas semanas,
+ * e um filtro trocado logo depois de → fica na semana nova.
  */
-interface PendingWeekChange {
+interface PendingParamsChange {
   readonly target: AgendaParams
-  /** Telas (`viewKeyOf`) por onde a troca passa até chegar ao destino. */
+  /** Telas (`viewKeyOf`) por onde a mudança passa até chegar ao destino. */
   readonly passingThrough: readonly string[]
-  /** Quem tinha o foco ao apertar a tecla (D-40, item 1), ou `null`. */
+  /**
+   * Só na troca de semana: quem tinha o foco ao pedir a troca (D-40, item 1),
+   * conferido quando ela chega. `null` nas outras mudanças, em que o foco
+   * está no próprio controle.
+   */
   readonly focused: HTMLElement | null
 }
 
@@ -578,13 +583,13 @@ export function AgendaScreen({
     }, 0)
   }
 
-  // Troca de semana pedida e ainda não aplicada: ver `PendingWeekChange`.
-  const pendingWeekChange = useRef<PendingWeekChange | null>(null)
+  // Mudança pedida e ainda não aplicada: ver `PendingParamsChange`.
+  const pendingChange = useRef<PendingParamsChange | null>(null)
   useEffect(() => {
-    const pending = pendingWeekChange.current
+    const pending = pendingChange.current
     if (!pending) return
     if (viewKey === viewKeyOf(pending.target)) {
-      pendingWeekChange.current = null
+      pendingChange.current = null
       // D-40, item 1: o elemento que tinha o foco sumiu com a troca (o ⋯ de
       // uma consulta, o botão do aviso): o foco vai para o título do card.
       if (pending.focused && !pending.focused.isConnected) {
@@ -592,7 +597,7 @@ export function AgendaScreen({
       }
     } else if (!pending.passingThrough.includes(viewKey)) {
       // Outra mudança passou na frente (por exemplo, o Voltar do navegador).
-      pendingWeekChange.current = null
+      pendingChange.current = null
     }
   })
 
@@ -612,32 +617,46 @@ export function AgendaScreen({
     )
   }, [appointments, appointmentsQuery.isError, params, announcedQuery])
 
-  const change = (next: AgendaParams) => {
+  /**
+   * Toda mudança de semana, dia, filtro ou busca passa por aqui. `update`
+   * recebe a tela mais nova pedida: a da mudança que a URL ainda não trouxe
+   * (ver `PendingParamsChange`), ou a que está na tela.
+   */
+  function change(
+    update: (base: AgendaParams) => AgendaParams,
+    {
+      replace = false,
+      focused = null,
+    }: { replace?: boolean; focused?: HTMLElement | null } = {},
+  ) {
     // Trocar de dia, semana ou filtro tira o aviso da ação (CA-109) e o
     // foco que o desfazer ainda ia levar.
     setFeedback(null)
     focusAfterUndo.current = null
-    pendingWeekChange.current = null
-    onParamsChange(next, { replace: false })
+    const pending = pendingChange.current
+    const base = pending?.target ?? params
+    const next = update(base)
+    onParamsChange(next, { replace })
+    // Nada muda na tela (T com hoje já selecionado e sem aviso): nada a esperar.
+    if (!pending && viewKeyOf(next) === viewKey && !visibleFeedback) return
+    pendingChange.current = {
+      target: next,
+      passingThrough: [...(pending?.passingThrough ?? []), viewKeyOf(base)],
+      focused,
+    }
   }
 
   /**
    * O mesmo para os botões ‹ Hoje › e para os atalhos ←, → e T (D-37, item 1).
-   * Parte da semana já pedida, se a URL ainda não a trouxe: ← ← rápido anda
-   * duas semanas. `focused` é quem tinha o foco, conferido depois da troca.
+   * `focused` é quem tinha o foco, conferido depois da troca.
    */
   function goToWeek(step: WeekStep, focused: HTMLElement | null = null) {
-    const pending = pendingWeekChange.current
-    const base = pending?.target ?? params
-    const next = changeWeek(base, step, now)
-    change(next)
-    // Nada muda na tela (T com hoje já selecionado e sem aviso): nada a esperar.
-    if (!pending && viewKeyOf(next) === viewKey && !visibleFeedback) return
-    pendingWeekChange.current = {
-      target: next,
-      passingThrough: [...(pending?.passingThrough ?? []), viewKeyOf(base)],
+    const pending = pendingChange.current
+    change((base) => changeWeek(base, step, now), {
+      // Em ← ← rápido vale o foco da primeira tecla: na segunda ele pode já
+      // ter se perdido numa tela de passagem.
       focused: pending ? pending.focused : focused,
-    }
+    })
   }
 
   // --- Atalhos de teclado (D-37 a D-41) -------------------------------------
@@ -762,7 +781,10 @@ export function AgendaScreen({
         selectedDay={params.day}
         today={today}
         countOf={countOf}
-        onSelectDay={(day) => change({ ...params, day })}
+        // O dia é da semana desenhada na faixa; os filtros, os mais novos.
+        onSelectDay={(day) =>
+          change((base) => ({ ...base, week: params.week, day }))
+        }
       />
 
       <Filters
@@ -771,15 +793,14 @@ export function AgendaScreen({
         status={params.status}
         query={params.query}
         onProfessionalChange={(professionalId) =>
-          change({ ...params, professionalId })
+          change((base) => ({ ...base, professionalId }))
         }
-        onStatusChange={(status) => change({ ...params, status })}
+        onStatusChange={(status) => change((base) => ({ ...base, status }))}
         searchInputRef={searchInputRef}
-        onQueryChange={(query) => {
-          setFeedback(null)
-          focusAfterUndo.current = null
-          onParamsChange({ ...params, query }, { replace: true })
-        }}
+        // Digitar substitui a entrada do histórico (D-14, item 6).
+        onQueryChange={(query) =>
+          change((base) => ({ ...base, query }), { replace: true })
+        }
       />
 
       {/* Sucesso em role="status" (D-19), com os botões fora da região
@@ -811,7 +832,7 @@ export function AgendaScreen({
         summary={summary}
         professionalsById={professionalsById}
         isPastTagShown={(appointment) => showsPastTag(appointment, now)}
-        onClearFilters={() => change(clearFilters(params))}
+        onClearFilters={() => change(clearFilters)}
         onRetry={() => void appointmentsQuery.refetch()}
         titleRef={titleRef}
         getNow={getNow}

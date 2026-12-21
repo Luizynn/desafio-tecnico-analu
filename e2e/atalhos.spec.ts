@@ -1,6 +1,6 @@
 /**
  * Atalhos de teclado no navegador (extras, issue #41; história 05, seção 3;
- * CA-178, CA-182, CA-193, CA-194, CA-195, CA-197; D-37 a D-41): fluxo só com
+ * CA-178, CA-179, CA-182, CA-193, CA-194, CA-195, CA-197; D-37 a D-41): fluxo só com
  * teclado, celular (320 e 375 px) e axe com o painel aberto. Relógio fixo em
  * ./fixtures (segunda 14/12/2026, 07:00 em São Paulo).
  */
@@ -167,6 +167,42 @@ test.describe('só com teclado (CA-178 a CA-195)', () => {
       .toBe('semana=2026-12-21&dia=2026-12-21&q=marc&falhas=1')
     await page.goBack()
     await expect.poll(() => search(page)).toBe(start)
+  })
+
+  test('← e ← de novo a partir da semana seguinte passam pela atual (hoje) e mantêm falhas; Voltar desfaz um passo por vez (CA-179)', async ({
+    page,
+  }) => {
+    // Relógio das fixtures: hoje é segunda, 14/12, então a semana atual é a de 14/12.
+    const start = 'semana=2026-12-21&dia=2026-12-21&falhas=1'
+    const current = 'semana=2026-12-14&dia=2026-12-14&falhas=1'
+    const previous = 'semana=2026-12-07&dia=2026-12-07&falhas=1'
+    await load(page, `/?${start}`)
+    await page.locator('body').click({ position: { x: 1, y: 1 } })
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByText('14 dez – 20 dez')).toBeVisible()
+    await expect.poll(() => search(page)).toBe(current)
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByText('7 dez – 13 dez')).toBeVisible()
+    await expect.poll(() => search(page)).toBe(previous)
+    await page.goBack()
+    await expect.poll(() => search(page)).toBe(current)
+    await expect(page.getByText('14 dez – 20 dez')).toBeVisible()
+    await page.goBack()
+    await expect.poll(() => search(page)).toBe(start)
+    await expect(page.getByText('21 dez – 27 dez')).toBeVisible()
+  })
+
+  test('← ← rápido a partir da semana seguinte anda duas semanas e mantém falhas (CA-179)', async ({
+    page,
+  }) => {
+    await load(page, '/?semana=2026-12-21&dia=2026-12-21&falhas=1')
+    await page.locator('body').click({ position: { x: 1, y: 1 } })
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowLeft')
+    await expect(page.getByText('7 dez – 13 dez')).toBeVisible()
+    await expect
+      .poll(() => search(page))
+      .toBe('semana=2026-12-07&dia=2026-12-07&falhas=1')
   })
 
   test('segurar → troca uma semana só (CA-187)', async ({ page }) => {

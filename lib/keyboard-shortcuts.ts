@@ -81,9 +81,9 @@ export function shortcutFor(
       // Maiúsculo com Shift ou Caps Lock também vale.
       return commandModifier ? null : 'today'
     case '/':
-      if (commandModifier) return null
-      // Alguns layouts (e o teclado numérico) informam Shift + / como "/".
-      return event.shiftKey ? 'openHelp' : 'focusSearch'
+      // Com ou sem Shift: no alemão, francês, espanhol e PT-PT a barra é
+      // Shift + 7 (ou Shift + :), e ela continua sendo a barra (D-37, item 3).
+      return commandModifier ? null : 'focusSearch'
     case '?':
       return commandModifier ? null : 'openHelp'
     default:

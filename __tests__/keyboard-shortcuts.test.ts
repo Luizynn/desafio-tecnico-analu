@@ -78,7 +78,7 @@ describe('teclas que valem (CA-187, D-37)', () => {
     ['/', {}, 'focusSearch'],
     ['?', { shiftKey: true }, 'openHelp'],
     ['?', {}, 'openHelp'],
-    ['/', { shiftKey: true }, 'openHelp'],
+    ['/', { shiftKey: true }, 'focusSearch'], // barra com Shift (alemão, francês, PT-PT)
     ['ArrowLeft', {}, 'previousWeek'],
     ['ArrowRight', {}, 'nextWeek'],
   ] as const)('%s com %j resulta em %s', (key, init, expected) => {
@@ -157,6 +157,9 @@ describe('modificadores (CA-187, D-38 item 4)', () => {
 
   it('Shift vale em T, / e ?', () => {
     expect(shortcutFor(keyEvent('T', { shiftKey: true }), FREE)).toBe('today')
+    expect(shortcutFor(keyEvent('/', { shiftKey: true }), FREE)).toBe(
+      'focusSearch',
+    )
     expect(shortcutFor(keyEvent('?', { shiftKey: true }), FREE)).toBe(
       'openHelp',
     )

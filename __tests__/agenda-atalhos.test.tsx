@@ -18,6 +18,7 @@
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -98,6 +99,60 @@ function setup(
   }
 }
 
+/**
+ * Como `setup`, mas a "URL" só chega quando o teste chama `deliverUrl`: imita
+ * o router, que aplica os params novos numa transição, depois do evento. Até
+ * lá a tela continua com os params antigos e a próxima mudança tem de partir
+ * da que ainda não chegou (`PendingParamsChange` em AgendaScreen).
+ */
+function setupWithDelayedUrl(initial: AgendaParams) {
+  const changes: Array<{ params: AgendaParams; replace: boolean }> = []
+  // Params gravados e ainda não aplicados, na ordem em que foram pedidos.
+  const queued: AgendaParams[] = []
+  let applyParams: (params: AgendaParams) => void = () => {}
+  function Harness() {
+    const [params, setParams] = useState(initial)
+    applyParams = setParams
+    return (
+      <AgendaScreen
+        api={makeBaseApi()}
+        now={NOW}
+        params={params}
+        onParamsChange={(next, { replace }) => {
+          changes.push({ params: next, replace })
+          queued.push(next)
+        }}
+      />
+    )
+  }
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={client}>
+      <Harness />
+    </QueryClientProvider>,
+  )
+  return {
+    user,
+    changes,
+    /** Aplica a próxima URL gravada (uma tela de passagem, se houver mais). */
+    deliverNextUrl: () =>
+      act(() => {
+        const next = queued.shift()
+        if (next) applyParams(next)
+      }),
+    /** Aplica todas as URLs gravadas de uma vez, como uma transição só. */
+    deliverUrl: () =>
+      act(() => {
+        const last = queued.at(-1)
+        queued.length = 0
+        if (last) applyParams(last)
+      }),
+  }
+}
+
 /** Espera a semana carregar. */
 async function ready() {
   await waitFor(() => expect(card()).not.toHaveAttribute('aria-busy', 'true'))
@@ -120,6 +175,14 @@ const searchBox = () =>
   screen.getByRole('searchbox', SEARCH) as HTMLInputElement
 const helpButton = () => screen.getByRole('button', { name: HELP })
 const helpDialog = () => screen.getByRole('dialog', { name: HELP })
+/** Texto que chega ao leitor de tela: o conteúdo sem o que é `aria-hidden`. */
+function spokenText(element: Element): string {
+  const copy = element.cloneNode(true) as Element
+  copy.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => {
+    hidden.remove()
+  })
+  return copy.textContent?.trim() ?? ''
+}
 const liveRegion = () =>
   document.querySelector<HTMLElement>('[aria-live="polite"]')!
 
@@ -176,6 +239,117 @@ describe('← e → trocam de semana como os botões (CA-178, CA-179)', () => {
     press('ArrowRight', { repeat: true })
     await screen.findByText('21 dez – 27 dez')
     expect(changes).toHaveLength(1)
+  })
+})
+
+describe('trocas antes de a URL chegar (D-37, item 1; D-14, item 6)', () => {
+  const range = (text: string) => screen.getByText(text)
+
+  it('← ← antes de a URL chegar anda duas semanas, um push por troca', async () => {
+    const { changes, deliverUrl } = setupWithDelayedUrl({
+      ...FRIDAY,
+      week: '2026-12-21',
+      day: '2026-12-21',
+    })
+    await ready()
+    expect(press('ArrowLeft')).toBe(false)
+    expect(press('ArrowLeft')).toBe(false)
+    // A tela ainda é a de antes: a segunda troca partiu da primeira.
+    expect(range('21 dez – 27 dez')).toBeInTheDocument()
+    expect(
+      changes.map((c) => [c.params.week, c.params.day, c.replace]),
+    ).toEqual([
+      ['2026-12-14', '2026-12-18', false],
+      ['2026-12-07', '2026-12-07', false],
+    ])
+    await deliverUrl()
+    expect(await screen.findByText('7 dez – 13 dez')).toBeInTheDocument()
+    expect(dayButton(/^Seg, 7 de dezembro/)).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('com a tela de passagem já aplicada, a troca seguinte parte da última pedida', async () => {
+    const { changes, deliverNextUrl, deliverUrl } = setupWithDelayedUrl({
+      ...FRIDAY,
+      week: '2026-12-21',
+      day: '2026-12-21',
+    })
+    await ready()
+    press('ArrowLeft')
+    press('ArrowLeft')
+    // Chega só a primeira (14 dez): a segunda (7 dez) ainda está a caminho.
+    await deliverNextUrl()
+    expect(await screen.findByText('14 dez – 20 dez')).toBeInTheDocument()
+    press('ArrowLeft')
+    expect(changes.map((c) => c.params.week)).toEqual([
+      '2026-12-14',
+      '2026-12-07',
+      '2026-11-30',
+    ])
+    await deliverUrl()
+    expect(await screen.findByText('30 nov – 6 dez')).toBeInTheDocument()
+  })
+
+  it('duplo clique em "Próxima semana" anda duas semanas', async () => {
+    const { user, changes, deliverUrl } = setupWithDelayedUrl(FRIDAY)
+    await ready()
+    await user.dblClick(screen.getByRole('button', { name: 'Próxima semana' }))
+    expect(range('14 dez – 20 dez')).toBeInTheDocument()
+    expect(
+      changes.map((c) => [c.params.week, c.params.day, c.replace]),
+    ).toEqual([
+      ['2026-12-21', '2026-12-21', false],
+      ['2026-12-28', '2026-12-28', false],
+    ])
+    await deliverUrl()
+    expect(await screen.findByText('28 dez – 3 jan')).toBeInTheDocument()
+  })
+
+  it('→ e logo depois o filtro de status: o filtro fica na semana nova', async () => {
+    const { user, changes, deliverUrl } = setupWithDelayedUrl(FRIDAY)
+    await ready()
+    press('ArrowRight')
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Status' }),
+      'confirmed',
+    )
+    expect(changes).toHaveLength(2)
+    expect(changes[1]).toEqual({
+      params: {
+        ...FRIDAY,
+        week: '2026-12-21',
+        day: '2026-12-21',
+        status: 'confirmed',
+      },
+      replace: false,
+    })
+    await deliverUrl()
+    expect(await screen.findByText('21 dez – 27 dez')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Status' })).toHaveValue(
+      'confirmed',
+    )
+    // E a troca seguinte (fora do seletor) parte da tela que chegou.
+    screen.getByRole('combobox', { name: 'Status' }).blur()
+    expect(press('ArrowRight')).toBe(false)
+    expect(changes.at(-1)?.params).toEqual({
+      ...FRIDAY,
+      week: '2026-12-28',
+      day: '2026-12-28',
+      status: 'confirmed',
+    })
+  })
+
+  it('→ e logo depois a busca: a busca substitui a entrada da semana nova', async () => {
+    const { user, changes } = setupWithDelayedUrl(FRIDAY)
+    await ready()
+    press('ArrowRight')
+    await user.type(searchBox(), 'p')
+    expect(changes.at(-1)).toEqual({
+      params: { ...FRIDAY, week: '2026-12-21', day: '2026-12-21', query: 'p' },
+      replace: true,
+    })
   })
 })
 
@@ -273,11 +447,17 @@ describe('/ leva à busca (CA-182)', () => {
     )
   })
 
-  it('também vale como Shift + / informado com key "/" abre a ajuda (CA-183)', async () => {
-    setup(FRIDAY)
+  it('a barra que precisa de Shift (key "/" com shiftKey) também foca a busca e não abre a ajuda', async () => {
+    const { changes } = setup({ ...FRIDAY, query: 'marc' })
     await ready()
     expect(press('/', { shiftKey: true })).toBe(false)
-    expect(helpDialog()).toBeInTheDocument()
+    const input = searchBox()
+    expect(input).toHaveFocus()
+    expect(input).toHaveValue('marc')
+    expect(input.selectionStart).toBe(4)
+    expect(input.selectionEnd).toBe(4)
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(changes).toHaveLength(0)
   })
 })
 
@@ -413,8 +593,8 @@ describe('onde os atalhos não valem (CA-184 a CA-188)', () => {
     await rowOf(MARCIA)
     await user.click(menuButton(MARCIA))
     const items = screen.getAllByRole('menuitem')
-    const focused = document.activeElement as HTMLElement
-    expect(items).toContain(focused)
+    // "Confirmar" está desabilitado: o foco abre no primeiro habilitado.
+    expect(screen.getByRole('menuitem', { name: 'Remarcar' })).toHaveFocus()
     const results = [
       press('ArrowLeft'),
       press('ArrowRight'),
@@ -424,13 +604,13 @@ describe('onde os atalhos não valem (CA-184 a CA-188)', () => {
     ]
     expect(results).toEqual([true, true, true, true, true])
     expect(screen.getByRole('menu')).toBeInTheDocument()
-    expect(document.activeElement).toBe(focused)
+    expect(screen.getByRole('menuitem', { name: 'Remarcar' })).toHaveFocus()
     expect(changes).toHaveLength(0)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(searchBox()).not.toHaveFocus()
-    // As teclas do menu seguem iguais.
+    // As teclas do menu seguem iguais: o próximo habilitado depois de "Remarcar".
     await user.keyboard('{ArrowDown}')
-    expect(document.activeElement).not.toBe(focused)
+    expect(screen.getByRole('menuitem', { name: 'Cancelar' })).toHaveFocus()
     expect(items).toContain(document.activeElement)
     // Fechado o menu, os atalhos voltam.
     await user.keyboard('{Escape}')
@@ -732,8 +912,14 @@ describe('painel de ajuda (CA-192)', () => {
     terms.forEach((term) => expect(term.querySelector('kbd')).not.toBeNull())
     const kbds = [...help.querySelectorAll('kbd')]
     expect(kbds).toHaveLength(5)
-    expect(kbds[0]).toHaveAccessibleName('Seta para a esquerda')
-    expect(kbds[1]).toHaveAccessibleName('Seta para a direita')
+    // O leitor de tela lê o termo sem o símbolo (escondido): só o nome.
+    const arrows = within(help).getAllByRole('term').slice(0, 2)
+    expect(arrows[0]).toHaveTextContent('←Seta para a esquerda')
+    expect(arrows[1]).toHaveTextContent('→Seta para a direita')
+    expect(arrows.map(spokenText)).toEqual([
+      'Seta para a esquerda',
+      'Seta para a direita',
+    ])
     expect(kbds.slice(2).map((k) => k.textContent)).toEqual(['T', '/', '?'])
     expect(
       help.querySelector('kbd [aria-hidden="true"], kbd[aria-hidden="true"]'),
