@@ -66,7 +66,7 @@ describe('a mudança aparece na hora (CA-136)', () => {
     const { user } = renderScreen(FRIDAY, gate.api)
     await choose(user, 'Paula Reis', 'Cancelar')
     await user.click(screen.getByRole('button', { name: 'Cancelar consulta' }))
-    expect(dayButton(/^Sexta.*nenhuma/i)).toBeInTheDocument()
+    expect(dayButton(/^Sex,.*nenhuma/i)).toBeInTheDocument()
     expect(
       (await pill('Paula Reis')).getByText('Cancelada'),
     ).toBeInTheDocument()
@@ -186,8 +186,8 @@ describe('texto da volta atrás em cada ação (CA-139, D-28)', () => {
       const gate = gatedApi(undefined, 'fail')
       const { user } = renderScreen(params, gate.api)
       await rowOf(patient)
-      const dayName = params === FRIDAY ? /^Sexta/ : /^Quarta/
-      const before = dayButton(dayName).getAttribute('aria-label')
+      const dayName = params === FRIDAY ? /^Sex,/ : /^Qua,/
+      const before = dayButton(dayName).textContent
       await choose(user, patient, action)
       if (action === 'Cancelar') {
         await user.click(
@@ -198,9 +198,7 @@ describe('texto da volta atrás em cada ação (CA-139, D-28)', () => {
       }
       expect(await alertText()).toBe(message)
       expect((await pill(patient)).getByText(previousPill)).toBeInTheDocument()
-      await waitFor(() =>
-        expect(dayButton(dayName).getAttribute('aria-label')).toBe(before),
-      )
+      await waitFor(() => expect(dayButton(dayName).textContent).toBe(before))
     },
   )
 
@@ -208,17 +206,17 @@ describe('texto da volta atrás em cada ação (CA-139, D-28)', () => {
     const gate = gatedApi()
     const { user } = renderScreen(FRIDAY, gate.api)
     expect(
-      await screen.findByRole('button', { name: /^Sexta.*1 consulta/ }),
+      await screen.findByRole('button', { name: /^Sex,.*1 consulta/ }),
     ).toBeInTheDocument()
     await choose(user, 'Paula Reis', 'Cancelar')
     await user.click(screen.getByRole('button', { name: 'Cancelar consulta' }))
-    expect(dayButton(/^Sexta.*nenhuma/i)).toBeInTheDocument()
+    expect(dayButton(/^Sex,.*nenhuma/i)).toBeInTheDocument()
     const row = await pill('Paula Reis')
     expect(row.getByText('Paula Reis')).toHaveClass('line-through')
 
     await gate.fail(0)
     await alertText()
-    expect(dayButton(/^Sexta.*1 consulta/)).toBeInTheDocument()
+    expect(dayButton(/^Sex,.*1 consulta/)).toBeInTheDocument()
     expect(row.getByText('Paula Reis')).not.toHaveClass('line-through')
     expect(row.getByText('15:00')).not.toHaveClass('line-through')
   })

@@ -2,10 +2,25 @@
  * Passos comuns dos E2E da fase 5. Os dados vêm do seed em volta de "hoje"
  * (relógio fixo em ./fixtures), então nunca se usam nomes ou datas fixas.
  */
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect } from './fixtures'
 
 export const MENU_BUTTON = /^Ações da consulta de /
+
+/**
+ * Nome acessível de cada botão da faixa de dias, na ordem. O nome vem do
+ * conteúdo (texto visível + `sr-only`), sem `aria-label`, então é lido da
+ * árvore de acessibilidade: `- button "Qua, 16 de dezembro, 4 consultas"`.
+ */
+export async function dayNames(days: Locator): Promise<string[]> {
+  const buttons = await days.getByRole('button').all()
+  return Promise.all(
+    buttons.map(async (button) => {
+      const snapshot = await button.ariaSnapshot()
+      return /button "((?:[^"\\]|\\.)*)"/.exec(snapshot)?.[1] ?? ''
+    }),
+  )
+}
 
 /** Seleciona o dia da semana com mais consultas e espera a lista aparecer. */
 export async function openBusiestDay(page: Page) {
@@ -13,9 +28,7 @@ export async function openBusiestDay(page: Page) {
   const days = page.getByRole('group', { name: 'Dias da semana' })
   await expect(days.getByRole('button')).toHaveCount(7)
   await expect(days.getByRole('button', { name: /carregando/ })).toHaveCount(0)
-  const names = await days
-    .getByRole('button')
-    .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''))
+  const names = await dayNames(days)
   let best = { index: -1, count: 0 }
   names.forEach((name, index) => {
     const match = /, (\d+) consultas?/.exec(name)

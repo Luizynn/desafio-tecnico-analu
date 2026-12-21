@@ -12,8 +12,9 @@ import type { AgendaParams } from './url-state'
 import type { Appointment, Status } from './types'
 import { dayOfWeek, type DayKey } from './week'
 
-// Índice 0 = domingo, igual a `dayOfWeek`.
-const WEEKDAY_SHORT = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'] as const
+// Índice 0 = domingo, igual a `dayOfWeek`. Em minúsculas no DOM: a faixa mostra
+// em maiúsculas pelo CSS, e o leitor de tela lê "Seg" como palavra, sem soletrar.
+const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'] as const
 const WEEKDAY_LONG = [
   'Domingo',
   'Segunda',
@@ -60,7 +61,7 @@ function dayParts(day: DayKey): { dayOfMonth: number; monthIndex: number } {
   }
 }
 
-/** "SEG", "SÁB"... (rótulo da faixa). */
+/** "Seg", "Sáb"... (rótulo da faixa, que aparece em maiúsculas pelo CSS). */
 export function weekdayShort(day: DayKey): string {
   return WEEKDAY_SHORT[dayOfWeek(day)]
 }
@@ -68,6 +69,11 @@ export function weekdayShort(day: DayKey): string {
 /** Número do dia, sem zero à esquerda: "7", "16". */
 export function dayOfMonthLabel(day: DayKey): string {
   return String(dayParts(day).dayOfMonth)
+}
+
+/** Mês por extenso: "dezembro". */
+export function monthLong(day: DayKey): string {
+  return MONTH_LONG[dayParts(day).monthIndex]
 }
 
 /** "16 dez". */
@@ -114,23 +120,14 @@ export function formatDayCount(count: DayCount): string {
 }
 
 /**
- * Nome acessível de um dia da faixa, em frase:
- * "Sexta, 25 de dezembro, nenhuma consulta, feriado: Natal".
+ * Contagem do dia como o leitor de tela ouve, no meio da frase do dia:
+ * "nenhuma consulta", "1 consulta", "carregando", "contagem indisponível".
+ * Sempre contém as palavras da contagem visível ("…" e "—" são só símbolos).
  */
-export function dayAccessibleName(
-  day: DayKey,
-  count: DayCount,
-  isToday: boolean,
-): string {
-  const parts = [formatDayLong(day)]
-  if (count === 'loading') parts.push('carregando')
-  else if (count === 'unavailable') parts.push('contagem indisponível')
-  else
-    parts.push(count === 0 ? 'nenhuma consulta' : formatAppointmentCount(count))
-  if (isToday) parts.push('hoje')
-  const holiday = holidayName(day)
-  if (holiday) parts.push(`feriado: ${holiday}`)
-  return parts.join(', ')
+export function formatDayCountSpoken(count: DayCount): string {
+  if (count === 'loading') return 'carregando'
+  if (count === 'unavailable') return 'contagem indisponível'
+  return count === 0 ? 'nenhuma consulta' : formatAppointmentCount(count)
 }
 
 /** Iniciais do avatar: "Márcia Conceição" vira "MC". */

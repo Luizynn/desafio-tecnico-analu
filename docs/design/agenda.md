@@ -163,9 +163,9 @@ O CSS é escrito para o celular primeiro e o desktop entra com o variant `deskto
 - Por que não tablist:
   1. O padrão de abas do WAI-ARIA pede que a aba controle um `tabpanel` logo em seguida. Aqui, entre a faixa e a lista ficam os filtros, e a lista depende também deles; a relação aba → painel ficaria falsa.
   2. Abas exigem tabindex móvel e setas para trocar de aba. É mais código e mais um padrão de teclado para testar, numa fase em que o centro do desafio (o menu) ainda vem pela frente.
-  3. Escolher um dia é um filtro que vai para a URL, mais parecido com um botão de alternância do que com troca de abas. `aria-pressed` é lido por todos os leitores de tela ("Segunda, 14 de dezembro, 8 consultas, botão, pressionado").
+  3. Escolher um dia é um filtro que vai para a URL, mais parecido com um botão de alternância do que com troca de abas. `aria-pressed` é lido por todos os leitores de tela ("Seg, 14 de dezembro, 8 consultas, botão, pressionado").
 - Custo aceito: são 7 paradas de Tab. É pouco e previsível.
-- Nome acessível de cada dia (via `aria-label` ou texto visível + texto só para leitor de tela), em frase completa: "Segunda, 14 de dezembro, 8 consultas", acrescentando ", hoje" e ", feriado: Natal" quando for o caso. Abreviações visuais (SEG, dez) não são lidas soltas.
+- Nome acessível de cada dia vem do conteúdo, **sem `aria-label`**: o texto visível, na ordem, mais pedaços `sr-only` que completam a frase: "Seg, 14 de dezembro, 8 consultas"; "Sex, hoje, 18 de dezembro, nenhuma consulta"; "Sex, 25 de dezembro, 3 consultas, feriado: Natal". O nome começa pelo que está escrito no botão e contém todas as palavras visíveis (WCAG 2.5.3, rótulo no nome; o axe cobra com `label-content-name-mismatch`), para quem usa comando de voz poder dizer o que vê. A abreviação do dia fica no nome, mas nunca solta: vem seguida da data por extenso. No DOM ela é "Seg" (o CSS põe em maiúsculas), para o leitor ler como palavra e não soletrar. Só o que é símbolo ("·", "…", "—") ou fica incompleto na frase ("Nenhuma") sai da leitura com `aria-hidden` e é trocado pela versão falada ("carregando", "contagem indisponível", "nenhuma consulta"). O botão é `relative` para os `sr-only` não escaparem da faixa rolável.
 - Hoje: `aria-current="date"` além da palavra "HOJE".
 
 ### Rótulos

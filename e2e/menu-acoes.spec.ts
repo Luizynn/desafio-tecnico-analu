@@ -9,6 +9,7 @@
  */
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { dayNames } from './helpers'
 
 const MENU_BUTTON = /^Ações da consulta de /
 
@@ -20,9 +21,7 @@ async function openBusiestDay(page: Page) {
   // no nome acessível).
   await expect(days.getByRole('button')).toHaveCount(7)
   await expect(days.getByRole('button', { name: /carregando/ })).toHaveCount(0)
-  const names = await days
-    .getByRole('button')
-    .evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''))
+  const names = await dayNames(days)
   let best = { index: -1, count: 0 }
   names.forEach((name, index) => {
     const match = /, (\d+) consultas?/.exec(name)
@@ -77,7 +76,9 @@ test('em tela de celular o menu fica dentro da janela', async ({ page }) => {
   expect(box!.y + box!.height).toBeLessThanOrEqual(667)
 })
 
-test('só com teclado: do Tab até confirmar uma consulta', async ({ page }) => {
+test('Tab até um ⋯ e Enter confirmam uma consulta (fluxo só com teclado completo em teclado.spec.ts)', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 720 })
   await openBusiestDay(page)
 

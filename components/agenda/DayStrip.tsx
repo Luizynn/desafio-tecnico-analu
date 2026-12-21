@@ -2,9 +2,10 @@
 
 import { useEffect, useRef } from 'react'
 import {
-  dayAccessibleName,
   dayOfMonthLabel,
   formatDayCount,
+  formatDayCountSpoken,
+  monthLong,
   weekdayShort,
   type DayCount,
 } from '@/lib/agenda-view'
@@ -23,6 +24,13 @@ interface DayStripProps {
 /**
  * Faixa dos 7 dias (segunda a domingo). Grupo de botões com `aria-pressed`,
  * e não tablist: ver "Acessibilidade" em docs/design/agenda.md.
+ *
+ * O nome acessível de cada dia vem do próprio conteúdo, sem `aria-label`: o
+ * texto visível, na ordem, mais pedaços `sr-only` que completam a frase
+ * ("Sex, hoje, 18 de dezembro, 1 consulta, feriado: Natal"). Assim o nome
+ * contém o que está escrito no botão (WCAG 2.5.3, rótulo no nome) e quem usa
+ * comando de voz pode dizer o que vê. O botão é `relative` para os `sr-only`
+ * (absolutos) ficarem presos nele e não alargarem a página quando a faixa rola.
  */
 export function DayStrip({
   days,
@@ -64,10 +72,9 @@ export function DayStrip({
             type="button"
             aria-pressed={isSelected}
             aria-current={isToday ? 'date' : undefined}
-            aria-label={dayAccessibleName(day, count, isToday)}
             onClick={() => onSelectDay(day)}
             className={[
-              'flex min-h-touch w-26 shrink-0 snap-start flex-col gap-0.5 rounded-card border px-3 py-2.5 text-left desktop:w-auto desktop:min-w-0',
+              'relative flex min-h-touch w-26 shrink-0 snap-start flex-col gap-0.5 rounded-card border px-3 py-2.5 text-left desktop:w-auto desktop:min-w-0',
               isSelected
                 ? 'border-ink bg-ink text-white'
                 : holiday
@@ -87,29 +94,55 @@ export function DayStrip({
                     isSelected ? 'text-accent-on-ink' : 'text-accent-ink'
                   }
                 >
-                  {' '}
-                  · Hoje
+                  {/* Vê-se "SEX · HOJE"; ouve-se "Sex, hoje". */}
+                  <span className="sr-only">,</span>{' '}
+                  <span aria-hidden="true">·</span> hoje
                 </span>
               )}
+              <span className="sr-only">,</span>
             </span>
+            {/* Os espaços entre as linhas não aparecem (filhos de flex só com
+                espaço são ignorados), mas separam as palavras no nome. */}{' '}
             <span className="text-day font-semibold">
-              {dayOfMonthLabel(day)}
-            </span>
+              {dayOfMonthLabel(day)}{' '}
+              <span className="sr-only">de {monthLong(day)},</span>
+            </span>{' '}
             <span
               className={`text-caption ${isSelected ? 'text-faint' : 'text-muted'}`}
             >
-              {formatDayCount(count)}
+              <DayCountText count={count} />
+              {holiday && <span className="sr-only">,</span>}
             </span>
             {holiday && (
-              <span
-                className={`truncate text-caption ${isSelected ? 'text-faint' : 'text-muted'}`}
-              >
-                {holiday}
-              </span>
+              <>
+                {' '}
+                <span
+                  className={`truncate text-caption ${isSelected ? 'text-faint' : 'text-muted'}`}
+                >
+                  <span className="sr-only">feriado:</span> {holiday}
+                </span>
+              </>
             )}
           </button>
         )
       })}
     </div>
+  )
+}
+
+/**
+ * Contagem do dia. Quando a frase falada difere do que se vê ("Nenhuma" vira
+ * "nenhuma consulta"; "…" vira "carregando"), o visível sai da leitura e entra
+ * a versão falada, para o leitor não repetir nem ler o símbolo.
+ */
+function DayCountText({ count }: { readonly count: DayCount }) {
+  const visible = formatDayCount(count)
+  const spoken = formatDayCountSpoken(count)
+  if (visible === spoken) return visible
+  return (
+    <>
+      <span aria-hidden="true">{visible}</span>
+      <span className="sr-only">{spoken}</span>
+    </>
   )
 }

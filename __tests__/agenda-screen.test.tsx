@@ -25,8 +25,9 @@
  *   - <h1> "Agenda da semana"; intervalo "14 dez – 20 dez" (traço "–").
  *   - Botões "Semana anterior", "Hoje", "Próxima semana".
  *   - Faixa: role="group" "Dias da semana" com 7 <button aria-pressed>. Nome de
- *     cada dia em frase: "Quarta, 16 de dezembro, 4 consultas", com
- *     ", hoje" e ", feriado: Natal" quando couber. Zero = "Nenhuma". Contagem
+ *     cada dia em frase, começando pelo texto visível (WCAG 2.5.3): "Qua, 16
+ *     de dezembro, 4 consultas", com "hoje, " depois do dia da semana e
+ *     ", feriado: Natal" quando couber. Zero = "Nenhuma". Contagem
  *     pela D-13 (profissional sim; status, busca e canceladas não). Hoje tem
  *     aria-current="date". Carregando: contagem "…".
  *   - Filtros: <select> "Profissional" (Todos + profissionais), <select>
@@ -288,19 +289,19 @@ describe('faixa de dias', () => {
       screen.getByRole('group', { name: 'Dias da semana' }),
     ).getAllByRole('button')
     expect(days).toHaveLength(7)
-    expect(days[0]).toHaveAccessibleName(/^Segunda, 14 de dezembro/)
-    expect(days[6]).toHaveAccessibleName(/^Domingo, 20 de dezembro/)
+    expect(days[0]).toHaveAccessibleName(/^Seg, 14 de dezembro/)
+    expect(days[6]).toHaveAccessibleName(/^Dom, 20 de dezembro/)
   })
 
   it('mostra a contagem sem as canceladas (D-13)', async () => {
     renderScreen()
     expect(
-      await findDayButton(/^Quarta, 16 de dezembro, 4 consultas/),
+      await findDayButton(/^Qua, 16 de dezembro, 4 consultas/),
     ).toBeInTheDocument()
     expect(
-      dayButton(/^Sexta, 18 de dezembro, 1 consulta\b/),
+      dayButton(/^Sex, hoje, 18 de dezembro, 1 consulta\b/),
     ).toBeInTheDocument()
-    expect(dayButton(/^Terça, 15 de dezembro, nenhuma/i)).toBeInTheDocument()
+    expect(dayButton(/^Ter, 15 de dezembro, nenhuma/i)).toBeInTheDocument()
   })
 
   it('o dia selecionado tem aria-pressed=true e os outros false', async () => {
@@ -312,7 +313,7 @@ describe('faixa de dias', () => {
       (day) => day.getAttribute('aria-pressed') === 'true',
     )
     expect(pressed).toHaveLength(1)
-    expect(pressed[0]).toHaveAccessibleName(/^Sexta, 18 de dezembro/)
+    expect(pressed[0]).toHaveAccessibleName(/^Sex, hoje, 18 de dezembro/)
     for (const day of days) {
       expect(day).toHaveAttribute('aria-pressed')
     }
@@ -320,10 +321,10 @@ describe('faixa de dias', () => {
 
   it('hoje aparece no nome e com aria-current="date"', () => {
     renderScreen()
-    const sexta = dayButton(/^Sexta, 18 de dezembro/)
+    const sexta = dayButton(/^Sex, hoje, 18 de dezembro/)
     expect(sexta).toHaveAccessibleName(/, hoje/)
     expect(sexta).toHaveAttribute('aria-current', 'date')
-    expect(dayButton(/^Quarta, 16 de dezembro/)).not.toHaveAttribute(
+    expect(dayButton(/^Qua, 16 de dezembro/)).not.toHaveAttribute(
       'aria-current',
     )
   })
@@ -331,33 +332,35 @@ describe('faixa de dias', () => {
   it('o filtro de profissional muda a contagem', async () => {
     renderScreen({ professionalId: 'prof-2' })
     expect(
-      await findDayButton(/^Quarta, 16 de dezembro, 2 consultas/),
+      await findDayButton(/^Qua, 16 de dezembro, 2 consultas/),
     ).toBeInTheDocument()
-    expect(dayButton(/^Sexta, 18 de dezembro, nenhuma/i)).toBeInTheDocument()
+    expect(
+      dayButton(/^Sex, hoje, 18 de dezembro, nenhuma/i),
+    ).toBeInTheDocument()
   })
 
   it('o filtro de status e a busca não mudam a contagem', async () => {
     renderScreen({ status: 'cancelled', query: 'jose' })
     expect(
-      await findDayButton(/^Quarta, 16 de dezembro, 4 consultas/),
+      await findDayButton(/^Qua, 16 de dezembro, 4 consultas/),
     ).toBeInTheDocument()
     expect(
-      dayButton(/^Sexta, 18 de dezembro, 1 consulta\b/),
+      dayButton(/^Sex, hoje, 18 de dezembro, 1 consulta\b/),
     ).toBeInTheDocument()
   })
 
   it('clicar num dia muda o dia selecionado (replace false)', async () => {
     const { user, onChange, params } = renderScreen({ query: 'marc' })
-    await user.click(await findDayButton(/^Quarta, 16 de dezembro/))
+    await user.click(await findDayButton(/^Qua, 16 de dezembro/))
     expect(onChange).toHaveBeenLastCalledWith(
       { ...params, day: '2026-12-16' },
       { replace: false },
     )
-    expect(dayButton(/^Quarta, 16 de dezembro/)).toHaveAttribute(
+    expect(dayButton(/^Qua, 16 de dezembro/)).toHaveAttribute(
       'aria-pressed',
       'true',
     )
-    expect(dayButton(/^Sexta, 18 de dezembro/)).toHaveAttribute(
+    expect(dayButton(/^Sex, hoje, 18 de dezembro/)).toHaveAttribute(
       'aria-pressed',
       'false',
     )
@@ -372,7 +375,7 @@ describe('faixa de dias', () => {
   it('feriado aparece no nome do dia (Natal)', () => {
     renderScreen({ week: '2026-12-21', day: '2026-12-21' })
     expect(
-      dayButton(/^Sexta, 25 de dezembro.*feriado: Natal/),
+      dayButton(/^Sex, 25 de dezembro.*feriado: Natal/),
     ).toBeInTheDocument()
   })
 })
@@ -607,7 +610,7 @@ describe('carregando e erro', () => {
         name: 'Consultas · sex, 18 dez',
       }),
     ).toBeInTheDocument()
-    expect(dayButton(/^Quarta, 16 de dezembro/)).toHaveTextContent('…')
+    expect(dayButton(/^Qua, 16 de dezembro/)).toHaveTextContent('…')
 
     // Os botões de semana continuam usáveis.
     await user.click(screen.getByRole('button', { name: 'Próxima semana' }))
