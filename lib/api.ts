@@ -7,7 +7,11 @@
  * `lib/week.ts` usadas na tela. Consultas com `start` inválido nunca entram (D-11).
  */
 import { generateSeed } from '@/data/seed'
-import { applyAction, getAvailableActions } from './appointment-rules'
+import {
+  applyAction,
+  getAvailableActions,
+  undoCancellation,
+} from './appointment-rules'
 import { systemClock } from './clock'
 import {
   RESCHEDULE_MESSAGES,
@@ -15,7 +19,7 @@ import {
   validateReschedule,
   type RescheduleField,
 } from './reschedule'
-import type { Action, Appointment, Professional } from './types'
+import type { Action, Appointment, Professional, Status } from './types'
 import { formatClinicTime, toDayKey, weekDays, type DayKey } from './week'
 
 export interface AgendaApi {
@@ -34,6 +38,17 @@ export interface AgendaApi {
     now: Date,
     options?: ApplyActionOptions,
   ): Promise<Appointment>
+  /**
+   * Desfaz o último cancelamento que esta API aplicou na consulta, devolvendo
+   * o status de antes dele (D-35). A tela manda só o id: quem sabe o status
+   * anterior é a API, para o desfazer não virar um jeito de pôr qualquer
+   * status. Sem cancelamento anotado, rejeita com `ActionRefusedError`.
+   * `now` é o do clique; a regra não o confere (D-35, item 4).
+   *
+   * Opcional para APIs que não sabem desfazer (montadas à mão nos testes): sem
+   * ele, a tela não oferece o botão "Desfazer".
+   */
+  undoCancellation?(id: Appointment['id'], now: Date): Promise<Appointment>
 }
 
 export interface ApplyActionOptions {
@@ -66,7 +81,8 @@ export interface FakeApiOptions {
   /** Padrão `Math.random`; os testes injetam um valor fixo. */
   readonly random?: () => number
   /**
-   * Com `true`, a falha sorteada vale só para `applyAppointmentAction`:
+   * Com `true`, a falha sorteada vale só para as alterações
+   * (`applyAppointmentAction` e `undoCancellation`):
    * carregar profissionais e consultas nunca falha de propósito (D-29).
    */
   readonly failOnlyOnChanges?: boolean
@@ -75,6 +91,8 @@ export interface FakeApiOptions {
 export const LOAD_ERROR_MESSAGE = 'Não foi possível carregar a agenda.'
 export const SAVE_ERROR_MESSAGE = 'Não foi possível salvar a alteração.'
 export const NOT_FOUND_MESSAGE = 'Consulta não encontrada.'
+export const UNDO_REFUSED_MESSAGE =
+  'Este cancelamento não pode mais ser desfeito.'
 
 /** Dia da consulta em São Paulo, ou `null` se o `start` não for data (D-11). */
 function appointmentDay(appointment: Appointment): DayKey | null {
@@ -82,7 +100,11 @@ function appointmentDay(appointment: Appointment): DayKey | null {
   return Number.isNaN(ms) ? null : toDayKey(ms)
 }
 
-export function createFakeApi(options: FakeApiOptions): AgendaApi {
+/** A API fake sempre sabe desfazer um cancelamento. */
+export type FakeAgendaApi = AgendaApi &
+  Required<Pick<AgendaApi, 'undoCancellation'>>
+
+export function createFakeApi(options: FakeApiOptions): FakeAgendaApi {
   const {
     professionals,
     latencyMs = 0,
@@ -96,6 +118,9 @@ export function createFakeApi(options: FakeApiOptions): AgendaApi {
   let appointments: readonly Appointment[] = options.appointments.map(
     (appointment) => ({ ...appointment }),
   )
+  // Status de antes de cada cancelamento aplicado por esta API, por id
+  // (D-35, item 2). Consultas que já vieram canceladas nunca entram aqui.
+  const statusBeforeCancel = new Map<Appointment['id'], Status>()
 
   /**
    * Espera a latência e então devolve o valor ou rejeita com a falha simulada.
@@ -179,10 +204,30 @@ export function createFakeApi(options: FakeApiOptions): AgendaApi {
     }
     const result = applyAction(current, action, now, start)
     if (!result.ok) throw new ActionRefusedError(result.reason)
-    appointments = appointments.map((appointment) =>
-      appointment.id === id ? result.appointment : appointment,
-    )
+    if (action === 'cancel') statusBeforeCancel.set(id, current.status)
+    save(result.appointment)
     return { ...result.appointment }
+  }
+
+  /** Volta a consulta ao status anotado no cancelamento e apaga a anotação. */
+  function undoCancel(id: Appointment['id']): Appointment {
+    const current = appointments.find((appointment) => appointment.id === id)
+    if (!current) throw new Error(NOT_FOUND_MESSAGE)
+    const previousStatus = statusBeforeCancel.get(id)
+    if (!previousStatus || current.status !== 'cancelled') {
+      throw new ActionRefusedError(UNDO_REFUSED_MESSAGE)
+    }
+    const result = undoCancellation(current, previousStatus)
+    if (!result.ok) throw new ActionRefusedError(result.reason)
+    statusBeforeCancel.delete(id)
+    save(result.appointment)
+    return { ...result.appointment }
+  }
+
+  function save(updated: Appointment) {
+    appointments = appointments.map((appointment) =>
+      appointment.id === updated.id ? updated : appointment,
+    )
   }
 
   return {
@@ -206,6 +251,9 @@ export function createFakeApi(options: FakeApiOptions): AgendaApi {
       return respond(() => changeAppointment(id, action, now, options?.start), {
         isChange: true,
       })
+    },
+    undoCancellation(id) {
+      return respond(() => undoCancel(id), { isChange: true })
     },
   }
 }

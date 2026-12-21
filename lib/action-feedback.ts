@@ -1,6 +1,6 @@
 /**
  * Textos, ações do aviso e foco depois de uma ação do menu (histórias 03 a 05;
- * D-17, D-19, D-22, D-23, D-28, D-31, D-32).
+ * D-17, D-19, D-22, D-23, D-28, D-31, D-32, D-34 a D-36).
  *
  * Funções puras, sem React: a tela só mostra o que sai daqui.
  */
@@ -92,30 +92,44 @@ export function actionSuccessMessage(
 }
 
 /**
- * Atalho oferecido no aviso de sucesso (D-31). Só descreve o que o botão faz;
- * a tela liga `kind` ao que acontece no clique e decide se ele está
- * indisponível (consulta salvando outra ação ou fora do cache, D-31 e D-33).
+ * Botão oferecido no aviso (D-31, D-34). Só descreve o que o botão faz; a
+ * tela liga `kind` ao que acontece no clique e decide se ele está
+ * indisponível (consulta salvando ou fora do cache, D-31 e D-33).
+ * - `reschedule`: abre o modal de remarcar (aviso de "Não compareceu").
+ * - `undo`: desfaz o cancelamento (aviso de Cancelar e, na falha simulada do
+ *   próprio desfazer, o alerta; D-35, item 7).
  */
-export interface SuccessNoticeAction {
-  readonly kind: 'reschedule'
+export interface NoticeShortcut {
+  readonly kind: 'reschedule' | 'undo'
   readonly appointmentId: Appointment['id']
   /** Texto visível no botão. */
   readonly label: string
-  /** Nome acessível; começa pelo texto visível (WCAG 2.5.3, D-32, item 3). */
+  /** Nome acessível; começa pelo texto visível (WCAG 2.5.3, D-32 e D-36). */
   readonly accessibleName: string
 }
 
-const NO_NOTICE_ACTIONS: readonly SuccessNoticeAction[] = []
+const NO_NOTICE_ACTIONS: readonly NoticeShortcut[] = []
+
+function undoShortcut(appointment: Appointment): NoticeShortcut {
+  return {
+    kind: 'undo',
+    appointmentId: appointment.id,
+    label: 'Desfazer',
+    accessibleName: `Desfazer cancelamento de ${appointment.patientName}`,
+  }
+}
 
 /**
- * Ações do aviso de sucesso, com a consulta já atualizada pela API. Só
- * "Não compareceu" ganha o "Remarcar" (D-31, item 1): depois de uma falta,
- * remarcar é o passo mais comum (D-03).
+ * Ações do aviso de sucesso, com a consulta já atualizada pela API:
+ * - "Não compareceu" ganha o "Remarcar" (D-31, item 1): depois de uma falta,
+ *   remarcar é o passo mais comum (D-03);
+ * - Cancelar ganha o "Desfazer" (D-34, item 1): é a única ação destrutiva.
  */
 export function successNoticeActions(
   updated: Appointment,
   action: Action,
-): readonly SuccessNoticeAction[] {
+): readonly NoticeShortcut[] {
+  if (action === 'cancel') return [undoShortcut(updated)]
   if (action !== 'mark_no_show') return NO_NOTICE_ACTIONS
   return [
     {
@@ -125,6 +139,57 @@ export function successNoticeActions(
       accessibleName: `Remarcar consulta de ${updated.patientName}`,
     },
   ]
+}
+
+/**
+ * Texto do "Desfazer" enquanto a API não responde (D-35, item 5; D-36,
+ * item 3). Texto visível e nome mudam juntos.
+ */
+export function undoingLabels(patientName: string): {
+  readonly label: string
+  readonly accessibleName: string
+} {
+  return {
+    label: 'Desfazendo…',
+    accessibleName: `Desfazendo cancelamento de ${patientName}`,
+  }
+}
+
+/** "Cancelamento desfeito. A consulta de Paula Reis voltou para Aguardando." (D-35, item 6) */
+export function undoSuccessMessage(restored: Appointment): string {
+  return `Cancelamento desfeito. A consulta de ${restored.patientName} voltou para ${STATUS_SHORT_LABEL[restored.status]}.`
+}
+
+/** A API recusou pela regra (D-20, item 3), em vez de falhar. */
+function isRefusal(error: unknown): error is Error {
+  return error instanceof Error && error.name === ACTION_REFUSED_ERROR_NAME
+}
+
+/** O motivo da recusa, com ponto final ("A consulta já começou."). */
+function refusalMessage(error: Error): string {
+  const reason = error.message.trim()
+  return reason.endsWith('.') ? reason : `${reason}.`
+}
+
+/**
+ * Alerta quando o desfazer não deu certo (D-35, itens 7 e 8). A consulta
+ * nunca saiu de Cancelada, porque o desfazer não é otimista.
+ * - Recusa da API: o motivo, sem botão (tentar de novo daria a mesma recusa).
+ * - Falha: o texto da D-35 e o mesmo "Desfazer", para tentar de novo. É o
+ *   único alerta com botão.
+ */
+export function undoFailureNotice(
+  cancelled: Appointment,
+  error: unknown,
+): { readonly message: string; readonly actions: readonly NoticeShortcut[] } {
+  if (isRefusal(error)) {
+    return { message: refusalMessage(error), actions: NO_NOTICE_ACTIONS }
+  }
+  return {
+    message:
+      'Não foi possível desfazer o cancelamento. A consulta continua Cancelada.',
+    actions: [undoShortcut(cancelled)],
+  }
 }
 
 /**
@@ -139,10 +204,7 @@ export function actionFailureMessage(
   action: Action,
   error: unknown,
 ): string {
-  if (error instanceof Error && error.name === ACTION_REFUSED_ERROR_NAME) {
-    const reason = error.message.trim()
-    return reason.endsWith('.') ? reason : `${reason}.`
-  }
+  if (isRefusal(error)) return refusalMessage(error)
   if (action === 'reschedule') return rescheduleFailureMessage(previous)
   return `Não foi possível ${ACTION_VERB[action]}. A consulta voltou para ${STATUS_SHORT_LABEL[previous.status]}.`
 }
