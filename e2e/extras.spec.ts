@@ -1,13 +1,19 @@
 /**
  * Extras (história 05): atalho "Remarcar" no aviso de "Não compareceu"
- * (CA-151 a CA-162; D-31 a D-33). Relógio fixo em ./fixtures; a semana de
+ * (CA-151 a CA-162; D-31 a D-33) e "Desfazer" depois de Cancelar (CA-163 a
+ * CA-175; D-34 a D-36). Relógio fixo em ./fixtures; a semana de
  * 07/12/2026 já passou, então "Não compareceu" está habilitado nela.
  */
 import { expect, test } from './fixtures'
 import {
+  MENU_BUTTON,
+  cancelInBusiestDay,
   expectNoHorizontalScroll,
   markNoShowInPastWeek,
+  openBusiestDay,
+  openMenuWithEnabled,
   openNoShowMenuInPastWeek,
+  patientOf,
 } from './helpers'
 
 test('só com teclado: ⋯ → Não compareceu → Tab até "Remarcar" → modal → salvar', async ({
@@ -103,3 +109,180 @@ for (const width of [320, 375]) {
     expect(box!.x + box!.width).toBeLessThanOrEqual(width)
   })
 }
+
+test.describe('Desfazer depois de cancelar (seção 2)', () => {
+  test('só com teclado: ⋯ → Cancelar → diálogo → Tab até "Desfazer" → Enter → volta ao status', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openBusiestDay(page)
+    const button = await openMenuWithEnabled(page, /^Cancelar/)
+    const patient = await patientOf(button)
+    const before = await button
+      .locator('xpath=ancestor::li[1]')
+      .getByText(/^(Aguardando confirmação|Confirmada|Não compareceu)$/)
+      .innerText()
+    // A partir daqui, nenhum passo usa o mouse.
+    await page.keyboard.press('Escape')
+    await expect(button).toBeFocused()
+    await page.keyboard.press('Enter')
+    const cancel = page.getByRole('menu').getByRole('menuitem', {
+      name: /^Cancelar/,
+    })
+    for (let i = 0; i < 5; i += 1) {
+      if (await cancel.evaluate((el) => el === document.activeElement)) break
+      await page.keyboard.press('ArrowDown')
+    }
+    await expect(cancel).toBeFocused()
+    await page.keyboard.press('Enter')
+
+    const dialog = page.getByRole('dialog', { name: 'Cancelar a consulta?' })
+    await expect(dialog).toBeVisible()
+    await page.keyboard.press('Tab')
+    await expect(
+      dialog.getByRole('button', { name: 'Cancelar consulta' }),
+    ).toBeFocused()
+    await page.keyboard.press('Enter')
+
+    const status = page.getByRole('status')
+    await expect(status).toContainText(`Consulta de ${patient} cancelada.`)
+    await expect(button).toBeFocused()
+    const undo = page.getByRole('button', {
+      name: `Desfazer cancelamento de ${patient}`,
+    })
+    await expect(undo).toBeVisible()
+    await expect(undo).not.toBeFocused()
+
+    await page.getByRole('searchbox').focus()
+    await page.keyboard.press('Tab')
+    await expect(undo).toBeFocused()
+    await page.keyboard.press('Enter')
+
+    await expect(status).toContainText(
+      `Cancelamento desfeito. A consulta de ${patient} voltou para `,
+    )
+    await expect(undo).toHaveCount(0)
+    await expect(button).toBeFocused()
+    await expect(
+      button
+        .locator('xpath=ancestor::li[1]')
+        .getByText(before, { exact: true }),
+    ).toBeVisible()
+  })
+
+  test('com um diálogo aberto o botão "Desfazer" fica inerte (CA-169)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const { undo } = await cancelInBusiestDay(page)
+    const other = await openMenuWithEnabled(page, /^Cancelar/)
+    expect(await patientOf(other)).not.toBe('')
+    await page.getByRole('menuitem', { name: /^Cancelar/ }).click()
+    const dialog = page.getByRole('dialog', { name: 'Cancelar a consulta?' })
+    await expect(dialog).toBeVisible()
+    for (let i = 0; i < 4; i += 1) {
+      await page.keyboard.press('Tab')
+      await expect(undo).not.toBeFocused()
+      expect(
+        await dialog.evaluate((el) => el.contains(document.activeElement)),
+      ).toBe(true)
+    }
+    await dialog.getByRole('button', { name: 'Manter consulta' }).click()
+    await expect(undo).toBeVisible()
+  })
+
+  test('o botão tem anel de foco visível (CA-164)', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    const { undo } = await cancelInBusiestDay(page)
+    await page.getByRole('searchbox').focus()
+    await page.keyboard.press('Tab')
+    await expect(undo).toBeFocused()
+    const outline = await undo.evaluate((el) => {
+      const style = getComputedStyle(el)
+      return {
+        width: parseFloat(style.outlineWidth),
+        style: style.outlineStyle,
+      }
+    })
+    expect(outline.style).not.toBe('none')
+    expect(outline.width).toBeGreaterThan(0)
+  })
+
+  test('o último item da lista continua alcançável depois do aviso com botão', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await cancelInBusiestDay(page)
+    const last = page.getByRole('button', { name: MENU_BUTTON }).last()
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeVisible()
+  })
+
+  for (const width of [320, 375]) {
+    test(`celular ${width} px: sem rolagem horizontal e botão com 44×44 px, no aviso, no "Desfazendo…" e no alerta (CA-175)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 667 })
+      await page.addInitScript(() => {
+        const original = Math.random
+        Object.assign(window, { __rand: undefined as number | undefined })
+        Math.random = () =>
+          (window as unknown as { __rand?: number }).__rand ?? original()
+      })
+      const setRand = (value: number | undefined) =>
+        page.evaluate((v) => {
+          ;(window as unknown as { __rand?: number }).__rand = v
+        }, value)
+
+      async function expectFits(name: RegExp) {
+        await expectNoHorizontalScroll(page)
+        const target = page.getByRole('button', { name })
+        await expect(target).toBeInViewport({ ratio: 1 })
+        const box = await target.boundingBox()
+        expect(box!.width).toBeGreaterThanOrEqual(44)
+        expect(box!.height).toBeGreaterThanOrEqual(44)
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+        const status = page.getByRole('status')
+        const overflow = await status.evaluate(
+          (el) => el.scrollWidth - el.clientWidth,
+        )
+        expect(overflow).toBeLessThanOrEqual(0)
+      }
+
+      await openBusiestDay(page, '/?falhas=1')
+      await setRand(0.9) // cancelar passa
+      const button = await openMenuWithEnabled(page, /^Cancelar/)
+      const patient = await patientOf(button)
+      await page.getByRole('menuitem', { name: /^Cancelar/ }).click()
+      await page
+        .getByRole('dialog', { name: 'Cancelar a consulta?' })
+        .getByRole('button', { name: 'Cancelar consulta' })
+        .click()
+      await expect(page.getByRole('status')).toContainText(
+        `Consulta de ${patient} cancelada.`,
+      )
+      await expectFits(new RegExp(`^Desfazer cancelamento de ${patient}$`))
+
+      // Falha simulada: o alerta mantém o botão.
+      await setRand(0)
+      await page
+        .getByRole('button', { name: `Desfazer cancelamento de ${patient}` })
+        .click()
+      // Dentro do <main>: o anunciador de rota do Next também é role="alert".
+      await expect(page.getByRole('main').getByRole('alert')).toContainText(
+        'Não foi possível desfazer o cancelamento.',
+      )
+      await expectFits(new RegExp(`^Desfazer cancelamento de ${patient}$`))
+
+      // Tentar de novo com sucesso, olhando o "Desfazendo…" (latência da API).
+      await setRand(0.9)
+      await page
+        .getByRole('button', { name: `Desfazer cancelamento de ${patient}` })
+        .click()
+      await expectFits(new RegExp(`^Desfazendo cancelamento de ${patient}$`))
+      await expect(page.getByRole('status')).toContainText(
+        'Cancelamento desfeito.',
+      )
+    })
+  }
+})

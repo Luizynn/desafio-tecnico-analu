@@ -8,6 +8,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import {
   MENU_BUTTON,
+  cancelInBusiestDay,
   markNoShowInPastWeek,
   openBusiestDay,
   openMenuWithEnabled,
@@ -101,6 +102,13 @@ for (const [nome, width, height] of [
       page,
     }) => {
       await markNoShowInPastWeek(page)
+      await expectNoSeriousViolations(page)
+    })
+
+    test('aviso de cancelada com o botão Desfazer sem violações sérias', async ({
+      page,
+    }) => {
+      await cancelInBusiestDay(page)
       await expectNoSeriousViolations(page)
     })
 

@@ -23,8 +23,8 @@ export async function dayNames(days: Locator): Promise<string[]> {
 }
 
 /** Seleciona o dia da semana com mais consultas e espera a lista aparecer. */
-export async function openBusiestDay(page: Page) {
-  await page.goto('/')
+export async function openBusiestDay(page: Page, path = '/') {
+  await page.goto(path)
   const days = page.getByRole('group', { name: 'Dias da semana' })
   await expect(days.getByRole('button')).toHaveCount(7)
   await expect(days.getByRole('button', { name: /carregando/ })).toHaveCount(0)
@@ -112,4 +112,34 @@ export async function markNoShowInPastWeek(page: Page) {
   })
   await expect(shortcut).toBeVisible()
   return { button, patient, shortcut }
+}
+
+/** Nome do paciente a partir do aria-label do ⋯ ("Ações da consulta de X às ..."). */
+export async function patientOf(menuButton: Locator): Promise<string> {
+  const label = (await menuButton.getAttribute('aria-label')) ?? ''
+  return /^Ações da consulta de (.+) às /.exec(label)?.[1] ?? ''
+}
+
+/**
+ * Cancela (com o mouse) a primeira consulta do dia mais cheio em que Cancelar
+ * está habilitado e espera o aviso com o botão "Desfazer" (extras, seção 2).
+ * `path` permite abrir com `?falhas=1`.
+ */
+export async function cancelInBusiestDay(page: Page, path = '/') {
+  await openBusiestDay(page, path)
+  const button = await openMenuWithEnabled(page, /^Cancelar/)
+  const patient = await patientOf(button)
+  await page.getByRole('menuitem', { name: /^Cancelar/ }).click()
+  await page
+    .getByRole('dialog', { name: 'Cancelar a consulta?' })
+    .getByRole('button', { name: 'Cancelar consulta' })
+    .click()
+  await expect(page.getByRole('status')).toContainText(
+    `Consulta de ${patient} cancelada.`,
+  )
+  const undo = page.getByRole('button', {
+    name: `Desfazer cancelamento de ${patient}`,
+  })
+  await expect(undo).toBeVisible()
+  return { button, patient, undo }
 }
