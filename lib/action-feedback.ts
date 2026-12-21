@@ -1,6 +1,6 @@
 /**
- * Textos e foco depois de uma ação do menu (histórias 03 e 04; D-17, D-19,
- * D-22, D-23, D-28).
+ * Textos, ações do aviso e foco depois de uma ação do menu (histórias 03 a 05;
+ * D-17, D-19, D-22, D-23, D-28, D-31, D-32).
  *
  * Funções puras, sem React: a tela só mostra o que sai daqui.
  */
@@ -92,6 +92,42 @@ export function actionSuccessMessage(
 }
 
 /**
+ * Atalho oferecido no aviso de sucesso (D-31). Só descreve o que o botão faz;
+ * a tela liga `kind` ao que acontece no clique e decide se ele está
+ * indisponível (consulta salvando outra ação ou fora do cache, D-31 e D-33).
+ */
+export interface SuccessNoticeAction {
+  readonly kind: 'reschedule'
+  readonly appointmentId: Appointment['id']
+  /** Texto visível no botão. */
+  readonly label: string
+  /** Nome acessível; começa pelo texto visível (WCAG 2.5.3, D-32, item 3). */
+  readonly accessibleName: string
+}
+
+const NO_NOTICE_ACTIONS: readonly SuccessNoticeAction[] = []
+
+/**
+ * Ações do aviso de sucesso, com a consulta já atualizada pela API. Só
+ * "Não compareceu" ganha o "Remarcar" (D-31, item 1): depois de uma falta,
+ * remarcar é o passo mais comum (D-03).
+ */
+export function successNoticeActions(
+  updated: Appointment,
+  action: Action,
+): readonly SuccessNoticeAction[] {
+  if (action !== 'mark_no_show') return NO_NOTICE_ACTIONS
+  return [
+    {
+      kind: 'reschedule',
+      appointmentId: updated.id,
+      label: 'Remarcar',
+      accessibleName: `Remarcar consulta de ${updated.patientName}`,
+    },
+  ]
+}
+
+/**
  * Aviso de falha, com a consulta como era antes da ação:
  * - a regra recusou: o motivo dela com ponto final ("A consulta já começou.");
  * - remarcar falhou: onde a consulta continua (D-28, item 2);
@@ -121,23 +157,26 @@ export type FocusTarget =
  * - continua na lista: o ⋯ dela;
  * - saiu da lista: o ⋯ da seguinte que ainda está na lista; se não houver, o
  *   da anterior;
- * - a lista ficou vazia: o título do card do dia.
+ * - a lista ficou vazia: o título do card do dia;
+ * - a consulta já não estava na lista antes (ação pelo atalho do aviso com a
+ *   consulta fora do filtro, D-33): o título do card do dia (D-32, item 8).
  */
 export function focusTargetAfterAction(
   previousIds: readonly string[],
   nextIds: readonly string[],
   id: string,
 ): FocusTarget {
+  const index = previousIds.indexOf(id)
+  if (index === -1) return { kind: 'title' }
+
   const stillVisible = new Set(nextIds)
   if (stillVisible.has(id)) return { kind: 'row', id }
-
-  const index = previousIds.indexOf(id)
   const after = previousIds
     .slice(index + 1)
     .find((other) => stillVisible.has(other))
   if (after) return { kind: 'row', id: after }
   const before = previousIds
-    .slice(0, Math.max(index, 0))
+    .slice(0, index)
     .findLast((other) => stillVisible.has(other))
   if (before) return { kind: 'row', id: before }
   // Lista com outras consultas que não estavam antes (raro): a primeira delas.
