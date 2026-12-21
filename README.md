@@ -192,7 +192,7 @@ Valem em qualquer lugar da tela da agenda, fora das exceções abaixo (D-37):
 | /     | Leva o foco ao campo "Buscar paciente" sem escrever a barra, com o cursor no fim do texto               |
 | ?     | Abre o painel "Atalhos de teclado" com a lista e a caixa de desligar (também abre pelo botão "Atalhos") |
 
-As teclas são reconhecidas pelo caractere (`event.key`), então funcionam igual em ABNT2 e US (inclusive / com AltGr). Quando um atalho vale, a página chama `preventDefault` (a seta não rola, a barra não é escrita, a Busca rápida do Firefox não abre). O foco não se move, como no clique dos botões; se o elemento com foco sumiu com a troca (o ⋯ de uma consulta, o botão do aviso), ele vai para o título do card. O resultado é anunciado pela mesma região `aria-live` dos botões (D-40).
+As teclas são reconhecidas pelo caractere (`event.key`), então funcionam igual em ABNT2 e US (inclusive / com AltGr) e nos layouts em que a barra pede Shift (alemão, francês, espanhol, PT-PT): / foca a busca com ou sem Shift, e só ? abre a ajuda. Quando um atalho vale, a página chama `preventDefault` (a seta não rola, a barra não é escrita, a Busca rápida do Firefox não abre). O foco não se move, como no clique dos botões; se o elemento com foco sumiu com a troca (o ⋯ de uma consulta, o botão do aviso), ele vai para o título do card. O resultado é anunciado pela mesma região `aria-live` dos botões (D-40).
 
 **Onde não valem** (a tecla faz o que faria sem eles, D-38):
 
@@ -271,7 +271,7 @@ __tests__/, e2e/  testes
 - **Integração (Vitest + Testing Library):** a tela com API fake e `now` fixo (carregando, vazio, erro, filtros, URL), o menu (ARIA, teclado, foco, itens desabilitados), as ações aplicadas (lista, contagem, foco e avisos), os diálogos de cancelar e remarcar, a atualização otimista com volta atrás e o aviso de simulação de falha. O `<dialog>` do jsdom é um stub (`__tests__/helpers/dialog-stub.ts`); a API dos testes segura cada resposta até o teste liberar ou derrubar, sem depender de relógio nem de sorte.
 - **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL e o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
 
-No total são 720 testes de unidade e integração (Vitest) e 66 testes E2E em 9 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `e2e/extras.spec.ts` e `e2e/atalhos.spec.ts`.
+No total são 725 testes de unidade e integração (Vitest) e 68 testes E2E em 9 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `e2e/extras.spec.ts` e `e2e/atalhos.spec.ts`.
 
 ## Design
 

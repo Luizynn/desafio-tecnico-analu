@@ -373,9 +373,10 @@ E o evento teve `preventDefault` (assim a Busca rápida do Firefox não abre, D-
 
 **CA-183. ? abre a ajuda (D-37, D-41)**
 Dado a tela carregada,
-Quando aperto ? (`key` igual a `?`, com Shift) e, em outro teste, Shift + / informado como `key` igual a `/` com `shiftKey`,
+Quando aperto ? (`key` igual a `?`, com Shift),
 Então abre um diálogo com nome "Atalhos de teclado" e o foco no botão "Fechar".
 E o campo de busca continua vazio e o evento teve `preventDefault`.
+E quando, em outro teste, a tecla chega como `key` igual a `/` com `shiftKey` (a barra dos layouts alemão, francês, espanhol e PT-PT), o foco vai para a busca como no CA-182 e a ajuda não abre.
 
 **CA-184. Dentro de campos as teclas são do campo (D-38)**
 Dado o foco no campo "Buscar paciente" vazio,
@@ -403,7 +404,7 @@ E o mesmo vale com o modal "Remarcar consulta" aberto (foco em "Nova data" e, em
 Dado a função pura que traduz a tecla, os modificadores e o contexto em atalho (`shortcutFromKey`, nome sugerido, em `lib/keyboard-shortcuts.ts`),
 Quando recebe ← ou → com Ctrl, Alt, Meta ou Shift; T com Ctrl, Alt ou Meta; / ou ? com Ctrl ou Meta; qualquer tecla com `repeat` verdadeiro, com `isComposing` verdadeiro, com `key` igual a `Dead` ou `Process`, ou com o evento já tratado (`defaultPrevented`),
 Então devolve "nenhum atalho".
-E quando recebe `t`, `T`, `/` sem Shift, `?`, `/` com Shift, ← e → sem modificadores, devolve, na ordem, hoje, hoje, busca, ajuda, ajuda, semana anterior e próxima semana.
+E quando recebe `t`, `T`, `/` sem Shift, `/` com Shift, `?`, ← e → sem modificadores, devolve, na ordem, hoje, hoje, busca, busca, ajuda, semana anterior e próxima semana.
 E quando recebe `/` com Ctrl e Alt e o estado `AltGraph` ligado (AltGr+Q no ABNT2 do Windows), devolve busca.
 E quando o contexto é campo de texto ou de escolha, menu aberto, diálogo aberto ou atalhos desligados, devolve "nenhum atalho" para qualquer tecla; e quando o contexto é faixa de dias, devolve "nenhum atalho" só para ← e →.
 E na tela, segurar → (um `keydown` normal seguido de três com `repeat`) troca uma semana só.
@@ -487,8 +488,8 @@ Quando abro a tela, os atalhos estão ligados, desligar funciona até recarregar
 Dado as larguras 320 e 375 px,
 Quando meço a página com o botão "Atalhos" e, depois, com a ajuda aberta,
 Então a página não rola na horizontal, o botão "Atalhos", a linha da caixa de seleção e o botão "Fechar" têm pelo menos 44×44 px, e a ajuda cabe na janela com a margem do D-30 (rola por dentro se for preciso).
-E o axe (`e2e/acessibilidade.spec.ts`) com a ajuda aberta, no desktop e a 375 px, não encontra violações sérias nem críticas.
-E num teste só com teclado (`e2e/teclado.spec.ts` ou `e2e/extras.spec.ts`), →, T, / com digitação de "paula", ? e o desligar pela caixa funcionam sem mouse.
+E o axe (`e2e/atalhos.spec.ts`, bloco "axe com a ajuda aberta") com a ajuda aberta, no desktop e a 375 px, não encontra violações sérias nem críticas.
+E num teste só com teclado (`e2e/atalhos.spec.ts`, bloco "só com teclado"), →, T, / com digitação de "paula", ? e o desligar pela caixa funcionam sem mouse.
 
 **CA-198. README documenta os atalhos (revisão)**
 Dado o README depois desta seção,
