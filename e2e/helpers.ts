@@ -70,3 +70,46 @@ export async function openMenuWithEnabled(page: Page, label: RegExp) {
   }
   throw new Error(`Nenhuma consulta com "${label}" habilitado`)
 }
+
+/**
+ * Vai para a semana anterior ao relógio fixo (07/12/2026, já passou) e procura,
+ * dia a dia, uma consulta em que "Não compareceu" esteja habilitado. Deixa o
+ * menu dela aberto e devolve o ⋯ e o nome do paciente.
+ */
+export async function openNoShowMenuInPastWeek(page: Page) {
+  await page.goto('/?semana=2026-12-07&dia=2026-12-07')
+  const days = page.getByRole('group', { name: 'Dias da semana' })
+  await expect(days.getByRole('button')).toHaveCount(7)
+  await expect(days.getByRole('button', { name: /carregando/ })).toHaveCount(0)
+  for (let i = 0; i < 5; i += 1) {
+    await days.getByRole('button').nth(i).click()
+    const buttons = page.getByRole('button', { name: MENU_BUTTON })
+    if ((await buttons.count()) === 0) continue
+    try {
+      const button = await openMenuWithEnabled(page, /^Não compareceu/)
+      const label = (await button.getAttribute('aria-label')) ?? ''
+      const patient = /^Ações da consulta de (.+) às /.exec(label)?.[1] ?? ''
+      return { button, patient }
+    } catch {
+      // Nenhuma consulta desse dia serve; tenta o próximo.
+    }
+  }
+  throw new Error('Nenhuma consulta passada com "Não compareceu" habilitado')
+}
+
+/** Marca "Não compareceu" (com o mouse) e espera o aviso com o atalho. */
+export async function markNoShowInPastWeek(page: Page) {
+  const { button, patient } = await openNoShowMenuInPastWeek(page)
+  await page
+    .getByRole('menu')
+    .getByRole('menuitem', { name: /^Não compareceu/ })
+    .click()
+  await expect(page.getByRole('status')).toContainText(
+    `Consulta de ${patient} marcada como não compareceu.`,
+  )
+  const shortcut = page.getByRole('button', {
+    name: `Remarcar consulta de ${patient}`,
+  })
+  await expect(shortcut).toBeVisible()
+  return { button, patient, shortcut }
+}
