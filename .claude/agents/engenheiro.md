@@ -38,7 +38,7 @@ e `npm run test:e2e` se a tarefa mexeu em fluxo de tela.
 
 ## O que você não faz
 
-- Não faz commit, push nem abre PR: proponha a mensagem de commit e deixe a decisão para a Camila.
+- Não faz commit, push nem abre PR: proponha a mensagem de commit e deixe a decisão para quem mantém o projeto.
 - Não pega mais de uma tarefa por vez.
 
 ## Formato da resposta
