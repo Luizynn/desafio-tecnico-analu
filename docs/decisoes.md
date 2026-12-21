@@ -469,7 +469,9 @@ Termos usados aqui:
   - Cancelar é a única ação que o produto trata como destrutiva (D-22) e, sem desfazer, um engano não tem volta pela tela. É o escopo da issue #38. Realizada também é final pela D-07, mas não passa por diálogo e o erro é raro; fica para depois, e o modelo da D-35 serve para ela se for pedida.
   - A issue fala em "alguns segundos". Um prazo de 10 s, para seguir a WCAG 2.2.1, precisaria de pausar, estender ou desligar. Pausar com foco ou hover não basta: no toque não existe hover, e quem usa leitor de tela costuma ler o aviso sem pôr o foco no botão. Uma contagem visível com "estender" seria mais um controle e mais testes de relógio. Deixar o botão viver o tempo do aviso atende a 2.2.1 sem controle nenhum, reaproveita a regra que já existe (D-19, D-31) e é o mais simples.
   - O risco de "desfazer muito tempo depois" é limitado: qualquer navegação, filtro ou nova ação tira o botão. Não há efeito externo do cancelamento no escopo (aviso ao paciente, por exemplo), que exigiria um prazo de verdade.
-- **Consequência que aceitamos:** se a recepção troca de dia logo depois de cancelar, perde o desfazer. Contraria o texto da issue ("por alguns segundos"); precisa de aval.
+- **Consequências que aceitamos:**
+  - Se a recepção troca de dia logo depois de cancelar, perde o desfazer. Contraria o texto da issue ("por alguns segundos"); precisa de aval.
+  - Corrida conhecida: com o desfazer de A ainda pendente, a recepção pode cancelar B. Quando a resposta do desfazer de A chega, ela substitui o aviso de B e o "Desfazer" de B some. Segue a regra do item 3 (o resultado mais recente substitui o anterior), e a latência da API fake é curta.
 - **Impacto no código:** a ação do aviso só é criada no caminho de sucesso de `cancel`, guardando o id da consulta. Nenhum temporizador.
 - **Impacto nos testes:** CA-163, CA-168, CA-169, CA-173 e CA-174 (história 05).
 
