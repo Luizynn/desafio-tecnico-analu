@@ -230,9 +230,9 @@ No total são 526 testes de unidade e integração (Vitest) e 44 testes E2E em 7
 
 O protótipo foi feito no Figma Make e serviu de referência para a tela, o menu, os diálogos e o celular.
 
-<!-- TODO Camila: colar o link do Figma -->
 
-Protótipo no Figma Make: `LINK_DO_FIGMA`
+
+Protótipo no Figma Make: `https://www.figma.com/make/hNctbujaYZG6prNgVtYLQ6/Analu-%C2%B7-Agenda-com-dropdown--Desafio-T%C3%A9cnico-?t=19q4TINbtjyA5fOR-1&preview-route=%2F%3Fdia%3D2026-12-21`
 
 ![Protótipo de desktop: barra lateral à esquerda, título "Agenda da semana" com os botões de semana anterior, Hoje e próxima, faixa de 7 dias com a quantidade de consultas, filtros de profissional, status e busca, e a lista de consultas do dia com pílula de status e botão ⋯ em cada linha.](docs/design/prototipo/preview-desktop.png)
 
@@ -270,7 +270,6 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 
 ## Próximos passos
 
-- **Aval da Camila** nas decisões pendentes (D-04 a D-06, D-08 a D-11, D-13 a D-16, D-19 e D-21 a D-30), principalmente o texto da volta atrás sem o nome do paciente (D-28) e a simulação de falha desligada por padrão (D-29).
 - **Faixa de dias entre 760 e 1000 px:** decidir se vale mudar o CA-150 para manter a faixa rolável nessa largura.
 - **Extras:** "Nova consulta" (#31 a #34), "Desfazer" (#38 a #40) e atalhos de teclado (#41 a #43).
 - **Backend real:** ver "O que ficou de fora".
