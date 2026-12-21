@@ -21,6 +21,7 @@ npx playwright install chromium   # uma vez, antes do primeiro E2E
 npm run test:e2e                  # E2E (Playwright; sobe o `npm run dev` sozinho)
 npm run lint
 npm run format:check
+npm run typecheck                 # gera os tipos de rota do Next e roda o tsc
 npm run build
 ```
 

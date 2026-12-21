@@ -16,7 +16,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
-      - run: npx tsc --noEmit
+      # Gera os tipos de rota do Next (LayoutProps, PageProps) antes do tsc.
+      - run: npm run typecheck
       - run: npm test
       # Suíte inteira (leva ~10 s por fuso): pega suposições de fuso em qualquer arquivo.
       - run: npm run test:tz
