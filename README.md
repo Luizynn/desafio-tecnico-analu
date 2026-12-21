@@ -21,10 +21,13 @@ npx playwright install chromium   # uma vez, antes do primeiro E2E
 npm run test:e2e                  # E2E (Playwright; sobe o `npm run dev` sozinho)
 npm run lint
 npm run format:check
+npm run typecheck                 # gera os tipos de rota do Next e roda o tsc
 npm run build
 ```
 
-A CI (`.github/workflows/ci.yml`) roda lint, formatação, testes (em 3 fusos) e E2E em cada PR e na `main`.
+A CI (`.github/workflows/ci.yml`) roda lint, formatação, tipos, testes (em 3 fusos), build e E2E em cada PR e na `main`.
+
+Ao editar qualquer arquivo, rode `npm run format` antes do commit. Edições feitas pelo site do GitHub não passam pelo Prettier, e a CI reprova a formatação (por exemplo, duas linhas em branco seguidas no Markdown).
 
 ## Checklist do enunciado
 
@@ -94,7 +97,7 @@ Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do d
 
 ## Decisões de borda
 
-Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. "Pendente" = pendente de aval da Camila (vale como padrão até lá).
+Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. "Pendente" = pendente de aval (vale como padrão até lá).
 
 | #    | Decisão                                                                                            | Situação                      |
 | ---- | -------------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -230,7 +233,7 @@ No total são 526 testes de unidade e integração (Vitest) e 44 testes E2E em 7
 
 O protótipo foi feito no Figma Make e serviu de referência para a tela, o menu, os diálogos e o celular.
 
-Protótipo no Figma Make: `https://www.figma.com/make/hNctbujaYZG6prNgVtYLQ6/Analu-%C2%B7-Agenda-com-dropdown--Desafio-T%C3%A9cnico-?t=19q4TINbtjyA5fOR-1&preview-route=%2F%3Fdia%3D2026-12-21`
+Protótipo no Figma Make: [Analu · Agenda com dropdown](https://www.figma.com/make/hNctbujaYZG6prNgVtYLQ6/Analu-%C2%B7-Agenda-com-dropdown--Desafio-T%C3%A9cnico-)
 
 ![Protótipo de desktop: barra lateral à esquerda, título "Agenda da semana" com os botões de semana anterior, Hoje e próxima, faixa de 7 dias com a quantidade de consultas, filtros de profissional, status e busca, e a lista de consultas do dia com pílula de status e botão ⋯ em cada linha.](docs/design/prototipo/preview-desktop.png)
 
@@ -264,7 +267,7 @@ PM (história e decisões) → planejador (tarefas) → designer (spec, se visua
   → testes (teste falhando) → engenheiro (teste passa) → QA (revisão da branch)
 ```
 
-Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto foram revisadas pela autora: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, e as demais estão listadas em [`docs/decisoes.md`](docs/decisoes.md) como pendentes de aval, valendo como padrão até lá.
+Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto passam por revisão humana: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, e as demais estão listadas em [`docs/decisoes.md`](docs/decisoes.md) como pendentes de aval, valendo como padrão até lá.
 
 ## Próximos passos
 
@@ -274,9 +277,9 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 
 ## Checklist de envio
 
-Para a autora conferir antes de mandar:
+Para conferir antes de enviar:
 
-- [ ] CI verde na `main` (lint, formatação, testes em 3 fusos e E2E).
+- [ ] CI verde na `main` (lint, formatação, tipos, testes em 3 fusos, build e E2E).
 - [ ] Repositório público ou compartilhado com o avaliador.
-- [ ] Link do protótipo no Figma Make colado na seção [Design](#design).
+- [x] Link do protótipo no Figma Make na seção [Design](#design), aberto para qualquer pessoa com o link.
 - [ ] Decisões pendentes em `docs/decisoes.md` revistas (aprovar, mudar ou deixar como padrão).

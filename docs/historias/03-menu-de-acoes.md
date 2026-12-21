@@ -264,8 +264,8 @@ Então a Márcia vira "Realizada", a mensagem de erro do José é substituída p
 
 ## Pendências
 
-- As decisões **D-17, D-18, D-19, D-20 e D-21 estão pendentes de aval da Camila**. Dependem delas: CA-86 a CA-97 e CA-100 (D-21), CA-104 a CA-109 (D-19), CA-110 (D-18), CA-111 e CA-112 (D-17), CA-113 a CA-116 (D-20).
-- A D-18 aceita, até a #22, que um clique errado cancele uma consulta sem volta. Se a Camila não aceitar esse risco, a #22 sobe para dentro da fase 4.
+- As decisões **D-17, D-18, D-19, D-20 e D-21 estão pendentes de aval**. Dependem delas: CA-86 a CA-97 e CA-100 (D-21), CA-104 a CA-109 (D-19), CA-110 (D-18), CA-111 e CA-112 (D-17), CA-113 a CA-116 (D-20).
+- A D-18 aceita, até a #22, que um clique errado cancele uma consulta sem volta. Se esse risco não for aceito, a #22 sobe para dentro da fase 4.
 
 ### Resolvidas
 

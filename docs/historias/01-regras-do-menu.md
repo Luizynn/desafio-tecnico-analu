@@ -248,5 +248,5 @@ Então recebo um erro com motivo, nenhuma exceção é lançada e a consulta con
 
 ## Pendências
 
-- As decisões D-04, D-05, D-06, D-08, D-09, D-10 e D-11 estão **pendentes de aval da Camila**. Os critérios CA-09 a CA-13 e CA-19 a CA-38 dependem delas. A D-10 não muda nenhum critério desta história: ela só define o que o mock gera.
+- As decisões D-04, D-05, D-06, D-08, D-09, D-10 e D-11 estão **pendentes de aval**. Os critérios CA-09 a CA-13 e CA-19 a CA-38 dependem delas. A D-10 não muda nenhum critério desta história: ela só define o que o mock gera.
 - A pergunta sobre a contagem da faixa (filtros e canceladas) foi respondida na D-13, usada na história 02. O CA-35 continua valendo: ele usa só consultas "Confirmada" e os filtros em "Todos".

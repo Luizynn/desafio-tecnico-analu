@@ -310,5 +310,5 @@ Então o campo de busca mostra "José" e a lista mostra José Antônio.
 
 ## Pendências
 
-- As decisões D-13, D-14, D-15 e D-16 estão **pendentes de aval da Camila**. Os critérios CA-40, CA-42, CA-45 a CA-49, CA-51 a CA-53 e CA-58 a CA-62 e CA-73 a CA-83 dependem delas.
+- As decisões D-13, D-14, D-15 e D-16 estão **pendentes de aval**. Os critérios CA-40, CA-42, CA-45 a CA-49, CA-51 a CA-53 e CA-58 a CA-62 e CA-73 a CA-83 dependem delas.
 - A spec de design (`docs/design/agenda.md`, seção da faixa) dizia que a contagem seguia profissional **e status**. A D-13 decide que só o profissional entra; a spec foi ajustada para apontar para a D-13.
