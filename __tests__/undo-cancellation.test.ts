@@ -180,8 +180,10 @@ describe('API fake: undoCancellation (CA-177)', () => {
     expect(await statusOf(api, 'marcia')).toBe('confirmed')
   })
 
-  it('id que não existe rejeita sem desfazer nada', async () => {
-    await expect(makeApi().undoCancellation('nada', NOW)).rejects.toThrow()
+  it('id que não existe é recusado, sem desfazer nada', async () => {
+    const result = makeApi().undoCancellation('nada', NOW)
+    await expect(result).rejects.toBeInstanceOf(ActionRefusedError)
+    await expect(result).rejects.toThrow(REFUSAL)
   })
 
   it('falha simulada: a consulta continua cancelada e ainda pode ser desfeita depois', async () => {

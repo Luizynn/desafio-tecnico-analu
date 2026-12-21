@@ -242,11 +242,17 @@ test.describe('Desfazer depois de cancelar (seção 2)', () => {
         expect(box!.width).toBeGreaterThanOrEqual(44)
         expect(box!.height).toBeGreaterThanOrEqual(44)
         expect(box!.x + box!.width).toBeLessThanOrEqual(width)
-        const status = page.getByRole('status')
-        const overflow = await status.evaluate(
-          (el) => el.scrollWidth - el.clientWidth,
-        )
-        expect(overflow).toBeLessThanOrEqual(0)
+        // O alerta fica dentro do <main>: o anunciador de rota do Next também
+        // é role="alert". Na fase do alerta, o status está vazio.
+        const alertRegion = page.getByRole('main').getByRole('alert')
+        const regions = [page.getByRole('status')]
+        if ((await alertRegion.count()) > 0) regions.push(alertRegion)
+        for (const region of regions) {
+          const overflow = await region.evaluate(
+            (el) => el.scrollWidth - el.clientWidth,
+          )
+          expect(overflow).toBeLessThanOrEqual(0)
+        }
       }
 
       await openBusiestDay(page, '/?falhas=1')
@@ -272,6 +278,11 @@ test.describe('Desfazer depois de cancelar (seção 2)', () => {
       await expect(page.getByRole('main').getByRole('alert')).toContainText(
         'Não foi possível desfazer o cancelamento.',
       )
+      const alertBox = page.getByRole('main').getByRole('alert')
+      await expect(alertBox).toHaveText(
+        'Não foi possível desfazer o cancelamento. A consulta continua Cancelada.',
+      )
+      await expect(alertBox).toBeInViewport({ ratio: 1 })
       await expectFits(new RegExp(`^Desfazer cancelamento de ${patient}$`))
 
       // Tentar de novo com sucesso, olhando o "Desfazendo…" (latência da API).

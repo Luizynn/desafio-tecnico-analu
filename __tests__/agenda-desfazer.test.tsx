@@ -357,6 +357,18 @@ describe('quando o botão some (CA-168)', () => {
     await avisoCom('Consulta de José Antônio marcada como realizada.')
     expect(anyUndo()).toHaveLength(0)
   })
+
+  it('outra ação que falha substitui o aviso, sem Desfazer', async () => {
+    const { gate, user } = await withUndoNotice()
+    await user.click(dayButton(/^Qua,/))
+    await choose(user, 'José Antônio', 'Realizada')
+    await gate.apply.fail(1)
+    expect(await alertText()).toBe(
+      'Não foi possível marcar como realizada. A consulta voltou para Aguardando.',
+    )
+    expect(anyUndo()).toHaveLength(0)
+    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull()
+  })
 })
 
 describe('um Desfazer por vez (CA-169)', () => {
@@ -440,7 +452,62 @@ describe('falha ao desfazer (CA-171)', () => {
   })
 })
 
+describe('foco que já saiu do botão antes da resposta (D-36, item 4)', () => {
+  it('sucesso: o foco continua onde o usuário o deixou', async () => {
+    const { gate, user } = await withUndoNotice()
+    await user.click(undoButton())
+    const search = screen.getByRole('searchbox')
+    await user.click(search)
+    await gate.succeed(0)
+    await avisoCom(/^Cancelamento desfeito/)
+    expect(search).toHaveFocus()
+    expect(menuButton(PAULA)).not.toHaveFocus()
+  })
+
+  it('falha: o foco continua onde o usuário o deixou, não volta ao botão', async () => {
+    const { gate, user } = await withUndoNotice()
+    await user.click(undoButton())
+    const search = screen.getByRole('searchbox')
+    await user.click(search)
+    await gate.fail(0)
+    expect(await alertText()).toBe(FAILURE)
+    expect(search).toHaveFocus()
+    expect(undoButton()).not.toHaveFocus()
+  })
+
+  it('recusa: o foco continua onde o usuário o deixou, não vai ao ⋯', async () => {
+    const { gate, user } = await withUndoNotice()
+    await user.click(undoButton())
+    const search = screen.getByRole('searchbox')
+    await user.click(search)
+    await gate.refuse(0)
+    expect(await alertText()).toBe(REFUSAL)
+    expect(search).toHaveFocus()
+    expect(menuButton(PAULA)).not.toHaveFocus()
+  })
+})
+
 describe('recusa da API ao desfazer (CA-172)', () => {
+  it('com a consulta fora da lista pelo filtro, o foco vai para o título do card', async () => {
+    const gate = undoGate()
+    const { user } = renderScreen(
+      { ...WEDNESDAY, status: 'confirmed' },
+      gate.api,
+    )
+    await confirmCancel(user, MARCIA)
+    await gate.apply.succeed(0)
+    await avisoCom('Consulta de Márcia Conceição cancelada.')
+    await user.click(undoButton(MARCIA))
+    await gate.refuse(0)
+    expect(await alertText()).toBe(REFUSAL)
+    expect(anyUndo()).toHaveLength(0)
+    await waitFor(() =>
+      expect(
+        screen.getByRole('heading', { name: /^Consultas · / }),
+      ).toHaveFocus(),
+    )
+  })
+
   it('mostra o motivo, sem botão, pílula intacta e foco no ⋯', async () => {
     const { gate, user } = await withUndoNotice()
     await user.click(undoButton())
@@ -449,6 +516,24 @@ describe('recusa da API ao desfazer (CA-172)', () => {
     expect(anyUndo()).toHaveLength(0)
     expect((await pillOf(PAULA)).getByText('Cancelada')).toBeInTheDocument()
     await waitFor(() => expect(menuButton(PAULA)).toHaveFocus())
+  })
+})
+
+describe('desfazer com ID inexistente na API', () => {
+  it('cai no caminho de recusa: motivo, sem botão de tentar de novo', async () => {
+    const base = makeBaseApi()
+    const api = {
+      ...base,
+      undoCancellation: (_id: string, now: Date) =>
+        (base as UndoApi).undoCancellation('id-que-nao-existe', now),
+    } as UndoApi
+    const { user } = renderScreen(FRIDAY, api)
+    await confirmCancel(user, PAULA)
+    await avisoCom(CANCELLED)
+    await user.click(undoButton())
+    expect(await alertText()).toBe(REFUSAL)
+    expect(anyUndo()).toHaveLength(0)
+    expect((await pillOf(PAULA)).getByText('Cancelada')).toBeInTheDocument()
   })
 })
 
