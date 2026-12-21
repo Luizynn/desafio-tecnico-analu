@@ -6,8 +6,9 @@ Cada decisão tem data, o que foi decidido, o motivo e o que muda no código e n
 Situação de cada decisão:
 
 - **Aprovada**: já estava no plano de entrega.
-- **Pendente de aval da Camila**: decidida pela PM nesta fase. Vale como padrão até a Camila aprovar ou mudar.
+- **Pendente de aval**: decidida pela PM nesta fase. Vale como padrão até aprovar ou mudar.
 - **Substituída**: deixou de valer porque uma decisão mais nova tomou o lugar dela (indicada na própria decisão). O texto fica para histórico.
+- **Pendente de aval**: decidida pela PM nesta fase. Vale como padrão até aprovar ou mudar.
 
 Termos usados aqui:
 
