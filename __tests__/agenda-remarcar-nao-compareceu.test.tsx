@@ -14,8 +14,8 @@
  * - Consulta salvando outra ação: `aria-disabled="true"`, focável, não abre.
  * - Chamadas à API (gatedApi): 0 = não compareceu, 1 = cancelar/remarcar.
  */
-import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { ActionRefusedError } from '@/lib/api'
 import {
   WEDNESDAY,
@@ -34,7 +34,10 @@ import {
   type User,
 } from './helpers/agenda-harness'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
 
 const MARCIA = 'Márcia Conceição'
 const NO_SHOW_MESSAGE =
@@ -138,6 +141,18 @@ describe('quando o botão aparece (CA-151, CA-157, CA-160)', () => {
     )
     await gate.succeed(0)
     await avisoCom('Consulta de Paula Reis cancelada.')
+    expect(anyShortcut()).toHaveLength(0)
+  })
+})
+
+describe('remarcar pelo menu (CA-160)', () => {
+  it('remarcar o João Marcelo pelo menu: aviso de sucesso sem botão', async () => {
+    const gate = gatedApi()
+    const { user } = renderScreen(WEDNESDAY, gate.api)
+    await choose(user, 'João Marcelo', 'Remarcar')
+    await user.click(screen.getByRole('button', { name: 'Salvar nova data' }))
+    await gate.succeed(0)
+    await avisoCom(/^Consulta de João Marcelo remarcada para /)
     expect(anyShortcut()).toHaveLength(0)
   })
 })
@@ -335,6 +350,27 @@ describe('quando o botão some (CA-159)', () => {
     await choose(user, 'José Antônio', 'Realizada')
     await gate.succeed(1)
     await avisoCom(/^Consulta de José Antônio .* realizada/)
+    expect(anyShortcut()).toHaveLength(0)
+  })
+
+  it('depois de 30 minutos (relógio falso) o aviso e o botão continuam', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { button } = await withNoShowNotice()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30 * 60 * 1000)
+    })
+    expect(button).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: NAME })).toBeVisible()
+    expect(screen.getByRole('status')).toHaveTextContent(NO_SHOW_MESSAGE)
+  })
+
+  it('outra ação que falha substitui o aviso e o botão some', async () => {
+    const { gate, user } = await withNoShowNotice()
+    await choose(user, 'José Antônio', 'Realizada')
+    await gate.fail(1)
+    expect(await alertText()).toContain(
+      'Não foi possível marcar como realizada',
+    )
     expect(anyShortcut()).toHaveLength(0)
   })
 

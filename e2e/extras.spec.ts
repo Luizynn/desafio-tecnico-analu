@@ -81,6 +81,21 @@ for (const width of [320, 375]) {
     expect(statusBox!.x).toBeGreaterThanOrEqual(0)
     expect(statusBox!.x + statusBox!.width).toBeLessThanOrEqual(width)
 
+    // Texto do aviso inteiro (sem corte): cada linha de texto cabe na janela.
+    const text = await status.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return range.getClientRects().length
+        ? Array.from(range.getClientRects()).map((r) => [r.left, r.right])
+        : []
+    })
+    expect(text.length).toBeGreaterThan(0)
+    for (const [left, right] of text) {
+      expect(left).toBeGreaterThanOrEqual(0)
+      expect(right).toBeLessThanOrEqual(width)
+    }
+    await expect(shortcut).toBeInViewport({ ratio: 1 })
+
     const box = await shortcut.boundingBox()
     expect(box).not.toBeNull()
     expect(box!.width).toBeGreaterThanOrEqual(44)
