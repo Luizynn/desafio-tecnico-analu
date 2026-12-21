@@ -7,6 +7,8 @@ Situação de cada decisão:
 
 - **Aprovada**: já estava no plano de entrega.
 - **Pendente de aval**: decidida pela PM nesta fase. Vale como padrão até aprovar ou mudar.
+- **Substituída**: deixou de valer porque uma decisão mais nova tomou o lugar dela (indicada na própria decisão). O texto fica para histórico.
+- **Pendente de aval**: decidida pela PM nesta fase. Vale como padrão até aprovar ou mudar.
 
 Termos usados aqui:
 
@@ -215,7 +217,7 @@ Termos usados aqui:
 ## D-17. Remarcar na fase 4 aplica a data sugerida direto, sem modal
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval da Camila
+- **Situação:** Substituída pela D-23 (fase 5, 2026-12-19). O passo 1 virou o modal, que abre com a sugestão como valor inicial; a mensagem do passo 2 e o passo 3 continuam valendo dentro da D-23. Antes: Pendente de aval da Camila.
 - **Decisão:**
   1. Nesta fase, escolher "Remarcar" no menu aplica direto `suggestRescheduleDate(appointment, now)` (D-09 e D-12), com o `now` do clique, e não pede confirmação. O status vira "Aguardando confirmação" (D-02).
   2. A tela mostra uma mensagem com a nova data, no formato "Consulta de {paciente} remarcada para {dia da semana}, {dia} {mês}, {hora}." (por exemplo "Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00."), no horário de São Paulo.
@@ -228,7 +230,7 @@ Termos usados aqui:
 ## D-18. Cancelar não pede confirmação na fase 4
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval da Camila
+- **Situação:** Substituída pela D-22 (fase 5, 2026-12-19): Cancelar passa a abrir um diálogo de confirmação. Antes: Pendente de aval da Camila.
 - **Decisão:** nesta fase, escolher "Cancelar" cancela na hora, sem diálogo de confirmação. A confirmação de cancelamento é a issue #22 (fase 5, segundo bônus da lista) e entra logo depois do menu.
 - **Motivo:** a ordem de prioridade põe o menu obrigatório antes de qualquer bônus, e a confirmação é um diálogo com foco e teclado próprios (mais um padrão para testar). O risco é real: cancelar é definitivo, porque uma consulta cancelada não aceita mais nenhuma ação (D-07). Aceitamos esse risco só até a #22, e a mensagem de sucesso deixa claro o que aconteceu.
 - **Impacto no código:** nenhum além da chamada da ação. A #22 deve entrar entre a escolha do item e a chamada da API, sem mudar o resto do fluxo.
@@ -249,7 +251,7 @@ Termos usados aqui:
 ## D-20. Falha ao salvar uma ação, sem atualização otimista
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval da Camila
+- **Situação:** Substituída pelas D-27 (atualização otimista, troca os itens 1 e 2), D-28 (textos de falha, troca o texto do item 2) e D-29 (simulação de falha na página, troca o item 4), na fase 5, 2026-12-19. O item 3 (a API confere a regra de novo e a tela mostra o `reason`) continua valendo e foi incorporado na D-27. Antes: Pendente de aval da Camila.
 - **Decisão:**
   1. Nesta fase a tela espera a resposta da API antes de mudar o status (não é otimista). Enquanto espera, o ⋯ daquela consulta fica indisponível (`aria-disabled="true"`) e a linha mostra "Salvando…"; as outras linhas continuam usáveis. Uma mesma consulta nunca tem duas ações em andamento.
   2. Se a API falhar, o status não muda, a lista e a contagem ficam como estavam, e aparece uma mensagem com `role="alert"`: "Não foi possível {ação no infinitivo} a consulta de {paciente}. Tente de novo." (por exemplo "Não foi possível confirmar a consulta de Paula Reis. Tente de novo."). O ⋯ volta a ficar disponível e recebe o foco.
@@ -273,3 +275,140 @@ Termos usados aqui:
 - **Motivo:** pular desabilitados é o pedido da issue e deixa o teclado rápido, mas no caso de tudo desabilitado o menu ficaria sem nenhum lugar para o foco e o motivo seria invisível para leitor de tela. Motivo escrito no item funciona com mouse, toque e teclado, enquanto tooltip não funciona bem no toque. Devolver o foco ao ⋯ só quando o clique não cai noutro controle evita "roubar" o foco de onde a recepção clicou.
 - **Impacto no código:** a lógica de qual item recebe foco pode ser uma função pura (próximo, anterior, primeiro e último habilitado, com volta) testada à parte do componente.
 - **Impacto nos testes:** CA-88 a CA-97 e CA-100 (história 03).
+
+## D-22. Cancelar pede confirmação num diálogo
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila. Substitui a D-18.
+- **Decisão:**
+  1. Escolher "Cancelar" no menu fecha o menu e abre um diálogo (`role="dialog"`, `aria-modal="true"`) com título "Cancelar a consulta?" e o texto "Consulta de {paciente} com {profissional}, {dia da semana}, {dia} {mês}, {hora}. Depois de cancelada, a consulta não pode mais ser alterada." Nada muda e nenhuma chamada à API é feita enquanto o diálogo está aberto.
+  2. Botões: "Manter consulta" e "Cancelar consulta" (destrutivo). O foco inicial vai para "Manter consulta". Nenhum botão de fechar se chama só "Cancelar", para não confundir com a ação.
+  3. O foco fica preso no diálogo (Tab e Shift+Tab dão a volta) e o resto da página não recebe foco nem clique. Esc, "Manter consulta" e clique no fundo fecham sem mudar nada, e o foco volta para o ⋯ da consulta.
+  4. "Cancelar consulta" fecha o diálogo e segue o fluxo otimista da D-27, com o `now` desse clique (D-08). O foco depois segue a D-19.
+- **Motivo:** cancelar é a única ação sem volta (D-07: cancelada não aceita mais nada). Pôr o foco inicial no botão que não destrói segue o padrão de diálogo de alerta do WAI-ARIA: um Enter por reflexo não cancela. O texto diz de quem é a consulta e a consequência, porque o diálogo cobre a linha.
+- **Impacto no código:** um componente de diálogo com foco preso, reaproveitado pelo modal de remarcar (D-23). Ele entra entre a escolha do item e a chamada da ação, sem mudar o resto do fluxo (como a D-18 previa).
+- **Impacto nos testes:** CA-117 a CA-121 (história 04), que substituem o CA-110.
+
+## D-23. Modal de remarcar com data e horário
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila. Substitui a D-17.
+- **Decisão:**
+  1. Escolher "Remarcar" abre um modal (`role="dialog"`, `aria-modal="true"`, mesmo foco preso da D-22) com título "Remarcar consulta" e o texto "Consulta de {paciente} com {profissional}, marcada para {dia da semana}, {dia} {mês}, {hora}.".
+  2. Campos: "Nova data" (data, mínimo hoje em São Paulo) e "Horário" (lista com os horários da D-24). Os dois vêm preenchidos com `suggestRescheduleDate(appointment, now)` (D-09, D-12), em São Paulo. O foco inicial vai para "Nova data". Data e horário são sempre de São Paulo, seja qual for o fuso do navegador (D-01).
+  3. Botões: "Salvar nova data" e "Voltar". Esc, "Voltar" e clique no fundo fecham sem mudar nada, o foco volta para o ⋯, e a próxima abertura recomeça da sugestão.
+  4. Validação ao salvar, nesta ordem, mostrando só o primeiro erro, escrito abaixo do campo, com `aria-invalid="true"` e `aria-describedby` no campo e o foco indo para ele. A mensagem some quando o campo muda.
+     - Data vazia: "Escolha a nova data." (Nova data)
+     - Horário vazio: "Escolha o horário." (Horário)
+     - Dia antes de hoje: "Escolha uma data e um horário no futuro." (Nova data). Hoje com horário menor ou igual a agora (D-04, D-09): a mesma mensagem, em Horário.
+     - Domingo ou feriado: textos da D-25 (Nova data).
+     - Mesma data e mesmo horário de agora: "Escolha uma data ou um horário diferente do atual." (Horário). Remarcar para o mesmo instante só voltaria o status para Aguardando sem mudar nada.
+     - Conflito com o mesmo profissional: texto da D-26 (Horário). Só a API confere isso.
+  5. Remarcar **não é otimista**: ao salvar, o modal continua aberto, o botão mostra "Salvando…" com `aria-disabled="true"` e os campos ficam só leitura até a API responder. Sucesso: o modal fecha, aparece "Consulta de {paciente} remarcada para {dia da semana}, {dia} {mês}, {hora}." (texto da D-17), a tela não navega sozinha para a nova data, e o foco segue a D-19. Falha simulada: o modal continua aberto com os valores escolhidos e mostra o texto da D-28 no topo, com `role="alert"`; o foco vai para "Salvar nova data". Recusa da regra (D-24 a D-26): mensagem no campo, como no item 4.
+  6. Remarcar para outro horário do mesmo dia: a consulta continua na lista, na nova posição pela ordem da D-15, e o foco vai para o ⋯ dela.
+- **Motivo:** o enunciado pede a data e o horário no modal; começar pela sugestão poupa digitação no caso comum (mesma hora, semana seguinte). Não ser otimista aqui é de propósito: só a API conhece todas as semanas para conferir conflito (D-26), e tirar a consulta do dia para depois devolvê-la confunde muito mais do que voltar uma pílula. O modal aberto guarda o que a recepção escolheu para tentar de novo. "Voltar" no lugar de "Cancelar" evita confundir com a ação Cancelar.
+- **Impacto no código:** `AgendaApi.applyAppointmentAction` passa a receber a nova data em `reschedule` e deixa de calcular a sugestão. A validação da nova data é uma função pura em `lib/` (nome a cargo do planejamento), usada pelo modal e pela API fake; o conflito recebe as consultas do profissional. A recusa da API diz em qual campo o erro aparece.
+- **Impacto nos testes:** CA-122 a CA-135 (história 04), que substituem o CA-111 e o CA-112.
+
+## D-24. Horários válidos ao remarcar
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:**
+  1. A clínica atende das 08:00 às 18:00, de segunda a sábado, com a mesma faixa no sábado. São os valores que o seed já usa (`OPENING_HOUR = 8`, `CLOSING_HOUR = 18` em `data/seed.ts`, início em :00 ou :30, nada passando das 18:00).
+  2. A lista de horários vai de 08:00 até o último início em que a consulta termina até 18:00, de 30 em 30 minutos. A duração não muda ao remarcar. Exemplos: 30 min vai de 08:00 a 17:30 (20 opções); 45 min e 60 min, de 08:00 a 17:00 (19 opções).
+  3. A lista não muda com a data escolhida. Horários de hoje que já passaram aparecem e são recusados ao salvar (D-23, item 4).
+  4. Se o horário da sugestão não estiver na lista (consulta vinda da API às 08:15, por exemplo), "Horário" vem sem escolha.
+  5. A API recusa horário fora da lista com "Horário fora do atendimento da clínica." (só alcançável sem passar pelo modal).
+- **Motivo:** usar a faixa que o seed já gera mantém os dados e o modal coerentes, sem inventar horário por profissional. Passo de 30 minutos é o mesmo dos dados e deixa a lista curta. Mudar as opções conforme a data faria o horário escolhido sumir quando a recepção troca o dia, e daria mais casos de teste.
+- **Impacto no código:** abertura, fechamento e passo saem de `data/seed.ts` para uma fonte única em `lib/`, usada pelo seed, pela validação e pelo modal.
+- **Impacto nos testes:** CA-123 e CA-135 (história 04), mais testes de unidade da lista para 30, 45 e 60 minutos.
+
+## D-25. Remarcar para domingo ou feriado é bloqueado
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:** a nova data não pode cair num dia em que a clínica não atende (`isClinicClosed`, D-12). Textos, abaixo de "Nova data":
+  - Domingo: "A clínica não atende aos domingos. Escolha outro dia."
+  - Feriado: "{dd/mm} é feriado ({nome}). Escolha outro dia." (por exemplo "25/12 é feriado (Natal). Escolha outro dia."). O nome vem de `holidayName`.
+  - Feriado que cai num domingo usa o texto do feriado.
+    A regra vale só para a nova data: uma consulta já marcada num feriado continua valendo (D-12, item 4).
+- **Motivo:** a sugestão já pula esses dias (D-12); deixar a recepção escolher um deles à mão seria incoerente. A mensagem diz o motivo e o que fazer, e o nome do feriado evita a dúvida "por que não posso nesse dia?".
+- **Impacto no código:** a validação da D-23 usa `isClinicClosed` e `holidayName`. O campo de data nativo não consegue desabilitar dias soltos, por isso a checagem é ao salvar.
+- **Impacto nos testes:** CA-128 (história 04).
+
+## D-26. Conflito com o mesmo profissional bloqueia a remarcação
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:**
+  1. Há conflito quando o intervalo da nova data, `[início, início + duração)`, se sobrepõe ao de outra consulta do **mesmo profissional**. Intervalos que só encostam (uma termina 10:00, a outra começa 10:00) não conflitam.
+  2. Não contam: a própria consulta, as consultas Canceladas (não ocupam a agenda, como na D-13) e consultas de outro profissional. Os outros status contam.
+  3. Com conflito, a remarcação é **recusada** (sem opção de salvar mesmo assim), com o texto "{profissional} já tem uma consulta das {início} às {fim} neste dia. Escolha outro horário." abaixo de "Horário". O texto não diz o nome do outro paciente.
+  4. Quem confere é a API, que tem todas as semanas. A tela não precisa ter a semana de destino carregada.
+  5. A sugestão inicial (D-09) não desvia de conflitos; se cair num, o erro aparece ao salvar.
+- **Motivo:** sobrepor duas consultas do mesmo profissional quase sempre é engano. Encaixe de propósito existe nas clínicas, mas pediria um "salvar mesmo assim" com mais um diálogo e mais estados, e fica fora do escopo. Conferir na API evita dar resposta errada por falta de dados de semanas que a tela ainda não abriu.
+- **Impacto no código:** a validação recebe as consultas do profissional; a API fake chama com a lista dela e recusa com `ActionRefusedError` indicando o campo Horário.
+- **Impacto nos testes:** CA-131 e CA-132 (história 04), mais testes de unidade de sobreposição (encostado, dentro, cobrindo, cancelada, outro profissional).
+
+## D-27. Atualização otimista nas ações sem data
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila. Substitui os itens 1 e 2 da D-20; o item 3 dela continua aqui (item 6).
+- **Decisão:**
+  1. Vale para Confirmar, Cancelar (depois do "Cancelar consulta" da D-22), Realizada e Não compareceu. Remarcar não é otimista (D-23, item 5).
+  2. Antes de mudar a tela, a ação é conferida com `applyAction` e o `now` do clique (D-08). Se for recusada, nada muda, nenhuma chamada à API é feita e aparece o `reason` com `role="alert"` (a pílula nunca pisca).
+  3. Se passar, o novo status aparece na hora: pílula, filtros e contagem da faixa (regras da D-13, D-15 e D-19), e a linha mostra "Salvando…". O foco segue a D-19 na hora, com a lista já mudada.
+  4. O aviso de sucesso (D-19) só aparece quando a API confirma. Aí "Salvando…" some.
+  5. Se a API falhar, **só aquela consulta** volta para a versão de antes da ação (não a semana inteira, para não desfazer ações de outras linhas que deram certo nesse meio tempo). A contagem e a lista voltam junto, e aparece o texto da D-28 com `role="alert"`.
+  6. Se a API recusar pela regra (`ActionRefusedError`, item 3 da D-20), acontece o mesmo que no item 5, mas a mensagem é o `reason`.
+  7. **Foco na volta atrás:** não se move. A recepção pode já estar em outra linha ou na busca, e mover o foco sem ela pedir atrapalha (WCAG 3.2.2). Exceção: se o elemento com foco deixou de existir, o foco vai para o ⋯ da consulta que voltou.
+  8. **Aviso:** fica na mesma região da D-19, não some por tempo e é substituído pela próxima mensagem. Consequência aceita: se duas linhas falharem quase juntas, fica só o último texto; as linhas mostram o status restaurado.
+  9. **Duas ações na mesma consulta:** enquanto ela salva, o ⋯ dela fica com `aria-disabled="true"` (continua focável, para o foco não se perder), não abre com clique nem com teclado, e diálogo e modal dela não abrem. Uma consulta nunca tem duas ações em andamento; as outras linhas continuam livres e podem salvar ao mesmo tempo.
+- **Motivo:** o enunciado pede a mudança na hora e a volta atrás com aviso. Anunciar sucesso só depois da resposta evita dizer "confirmada" e logo em seguida "não foi possível". Desfazer só a consulta que falhou é o que mantém certas as ações paralelas. Bloquear só a linha que salva impede o clique duplo sem travar a agenda.
+- **Impacto no código:** a mutação guarda a versão anterior da consulta e devolve ela ao cache das semanas afetadas na falha. Antes de gravar a versão otimista, cancelar a busca em andamento da semana, para uma resposta antiga não apagar a mudança.
+- **Impacto nos testes:** CA-136 a CA-142 (história 04), que substituem o CA-113 e o CA-114.
+
+## D-28. Textos de falha e de volta atrás
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila. Substitui o texto do item 2 da D-20.
+- **Decisão:**
+  1. Volta atrás (D-27): "Não foi possível {verbo}. A consulta voltou para {status anterior}.", seguindo ao pé da letra o modelo do enunciado.
+     - {verbo}: confirmar, cancelar, marcar como realizada, marcar como não compareceu.
+     - {status anterior}, em forma curta como no enunciado: Aguardando (`awaiting_confirmation`), Confirmada (`confirmed`), Não compareceu (`no_show`). Pela D-07, só esses três podem ser o status de origem dessas ações.
+     - Exemplos: "Não foi possível confirmar. A consulta voltou para Aguardando." "Não foi possível cancelar. A consulta voltou para Não compareceu." "Não foi possível marcar como realizada. A consulta voltou para Confirmada."
+  2. Falha ao remarcar (D-23), no topo do modal: "Não foi possível remarcar. A consulta continua em {dia da semana}, {dia} {mês}, {hora}." (data atual da consulta, em São Paulo).
+  3. Recusa pela regra: o `reason` com ponto final (por exemplo "A consulta já começou."), como já era na D-20.
+  4. Os textos não dizem o nome do paciente, para manter o texto do enunciado igual.
+- **Motivo:** o enunciado dá o texto de confirmar; usar a mesma forma nas outras ações deixa tudo previsível. "Voltou para" com o status de antes diz o que a recepção está vendo na linha. No remarcar nada voltou (a consulta nunca saiu do lugar), então o texto diz onde ela continua.
+- **Consequência que aceitamos:** com falhas quase juntas em duas linhas, o texto sozinho não diz qual consulta falhou. Se a Camila preferir, troca para "A consulta de {paciente} voltou para {status}.".
+- **Impacto no código:** um mapa de verbo por ação e um de status curto, ao lado de `ACTION_LABEL` e `STATUS_LABEL`.
+- **Impacto nos testes:** CA-134, CA-137 a CA-139 e CA-141 (história 04). O CA-116 da história 03 passa a usar o texto do item 1.
+
+## D-29. A simulação de falha liga com `?falhas=1`
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila. Substitui o item 4 da D-20.
+- **Decisão:**
+  1. Por padrão a página não falha de propósito (`failureRate: 0`).
+  2. Com `?falhas=1` na URL, as **alterações** (`applyAppointmentAction`) falham quando `random() < 0.2` (cerca de 1 em 5). Carregar profissionais e consultas nunca falha de propósito na página.
+  3. Com a simulação ligada, aparece no topo da agenda "Simulação de falhas ligada: cerca de 1 em cada 5 alterações falha de propósito." com o link "Desligar simulação", que leva para a mesma tela sem `falhas`. O README explica o parâmetro e traz um link pronto.
+  4. O valor é lido quando a página carrega. Trocar semana, dia ou filtro mantém `falhas=1` na URL (assim recarregar mantém a simulação). Qualquer outro valor (`0`, `abc`) deixa desligado, sem aviso e sem reescrever a URL.
+  5. Os testes nunca dependem de sorte: forçam a falha com `failureRate: 1` ou com `random` injetado.
+- **Motivo:** quem avalia começa pelo menu obrigatório. Uma ação que falha 1 em cada 5 sem aviso parece bug e atrapalha conferir as regras, e uma falha ao carregar a agenda no primeiro acesso seria pior ainda. Com o parâmetro, o bônus fica a um clique (link no README) e, quando ligado, o aviso deixa claro que a falha é de propósito.
+- **Impacto no código:** a API da página é criada com `failureRate` vindo do parâmetro, aplicado só no método de alteração. A escrita da URL (D-14) preserva `falhas`.
+- **Impacto nos testes:** CA-143 a CA-145 (história 04).
+
+## D-30. Layout de celular abaixo de 760 px
+
+- **Data:** 2026-12-19
+- **Situação:** Pendente de aval da Camila
+- **Decisão:**
+  1. A issue #24 fala em "abaixo de 640px". Mantemos o corte que a tela já usa, 760 px (`--breakpoint-desktop`, `docs/design/agenda.md`): tudo abaixo de 760 px é celular, o que inclui tudo abaixo de 640 px.
+  2. Largura mínima suportada: 320 px. Em nenhuma largura a página rola na horizontal; só a faixa de dias rola, e o dia selecionado é rolado para a vista ao carregar e ao trocar de semana.
+  3. Abaixo de 760 px, todo controle tem pelo menos 44×44 px: ‹ Hoje ›, dias, filtros, busca, "Limpar filtros", ⋯, itens do menu, botões do diálogo e campos e botões do modal.
+  4. Menu, diálogo e modal ficam inteiros na janela, com 8 px de margem; se forem mais altos que a janela, rolam por dentro. Os botões do diálogo e do modal passam para uma coluna quando não cabem lado a lado.
+- **Motivo:** entre 640 e 759 px a faixa de 7 dias e os filtros em linha ficam apertados; trocar o corte agora mexeria em toda a tela da fase 3 sem ganho. 320 px é a largura da WCAG 1.4.10 (reflow) e 44 px é o alvo de toque já usado no projeto (`--spacing-touch`).
+- **Impacto no código:** nenhum token novo. Diálogo e modal nascem com as mesmas regras de largura do menu.
+- **Impacto nos testes:** CA-146 a CA-150 (história 04), no Playwright.

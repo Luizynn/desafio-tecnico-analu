@@ -50,7 +50,7 @@ export function DayStrip({
     <div
       role="group"
       aria-label="Dias da semana"
-      className="-mx-3.5 mt-5 mb-4 flex snap-x snap-mandatory scroll-px-3.5 gap-2 overflow-x-auto px-3.5 pb-1 desktop:mx-0 desktop:grid desktop:grid-cols-7 desktop:overflow-visible desktop:px-0 desktop:pb-0"
+      className="-mx-3.5 mt-5 mb-4 flex snap-x snap-mandatory scroll-px-3.5 gap-2 overflow-x-auto overscroll-x-contain px-3.5 pb-1 desktop:mx-0 desktop:grid desktop:grid-cols-7 desktop:overflow-visible desktop:px-0 desktop:pb-0"
     >
       {days.map((day) => {
         const isSelected = day === selectedDay
@@ -67,7 +67,7 @@ export function DayStrip({
             aria-label={dayAccessibleName(day, count, isToday)}
             onClick={() => onSelectDay(day)}
             className={[
-              'flex min-h-touch w-19 shrink-0 snap-start flex-col gap-0.5 rounded-card border px-3 py-2.5 text-left desktop:w-auto desktop:min-w-0',
+              'flex min-h-touch w-26 shrink-0 snap-start flex-col gap-0.5 rounded-card border px-3 py-2.5 text-left desktop:w-auto desktop:min-w-0',
               isSelected
                 ? 'border-ink bg-ink text-white'
                 : holiday
@@ -76,7 +76,7 @@ export function DayStrip({
             ].join(' ')}
           >
             <span
-              className={`font-mono text-eyebrow uppercase ${
+              className={`font-mono text-eyebrow whitespace-nowrap uppercase desktop:whitespace-normal ${
                 isSelected ? 'text-faint' : 'text-muted'
               }`}
             >

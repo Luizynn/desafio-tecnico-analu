@@ -1,10 +1,16 @@
 /**
- * Textos e foco depois de uma ação do menu (história 03; D-17, D-19, D-20).
+ * Textos e foco depois de uma ação do menu (histórias 03 e 04; D-17, D-19,
+ * D-22, D-23, D-28).
  *
  * Funções puras, sem React: a tela só mostra o que sai daqui.
  */
 import { formatDayShort } from './agenda-view'
-import type { Action, Appointment } from './types'
+import {
+  STATUS_LABEL,
+  type Action,
+  type Appointment,
+  type Status,
+} from './types'
 import { formatClinicTime, toDayKey } from './week'
 
 /** Nome do erro que a API usa quando a regra recusa a ação (D-20, item 3). */
@@ -19,8 +25,8 @@ const SUCCESS_SUFFIX: Readonly<Record<Exclude<Action, 'reschedule'>, string>> =
     mark_no_show: 'marcada como não compareceu',
   }
 
-/** A ação no infinitivo, para "Não foi possível {…} a consulta de …". */
-const ACTION_INFINITIVE: Readonly<Record<Action, string>> = {
+/** O verbo de cada ação, para "Não foi possível {verbo}." (D-28). */
+const ACTION_VERB: Readonly<Record<Action, string>> = {
   confirm: 'confirmar',
   reschedule: 'remarcar',
   cancel: 'cancelar',
@@ -28,10 +34,45 @@ const ACTION_INFINITIVE: Readonly<Record<Action, string>> = {
   mark_no_show: 'marcar como não compareceu',
 }
 
+/**
+ * Status em forma curta, como no enunciado ("voltou para Aguardando"). Pela
+ * D-07 só Aguardando, Confirmada e Não compareceu podem ser a origem de uma
+ * ação sem data; os outros ficam com o rótulo normal.
+ */
+const STATUS_SHORT_LABEL: Readonly<Record<Status, string>> = {
+  ...STATUS_LABEL,
+  awaiting_confirmation: 'Aguardando',
+}
+
 /** "sáb, 26 dez, 15:00", no horário de São Paulo (D-17). */
 export function formatRescheduledDate(start: string): string {
   const ms = Date.parse(start)
   return `${formatDayShort(toDayKey(ms))}, ${formatClinicTime(ms)}`
+}
+
+/** "Consulta de Paula Reis com Dra. Ana Exemplo, sex, 18 dez, 15:00." (D-22) */
+export function cancelDialogSummary(
+  appointment: Appointment,
+  professionalName: string,
+): string {
+  return `Consulta de ${appointment.patientName} com ${professionalName}, ${formatRescheduledDate(appointment.start)}.`
+}
+
+/** Consequência do cancelamento, logo abaixo do resumo (D-22, D-07). */
+export const CANCEL_DIALOG_WARNING =
+  'Depois de cancelada, a consulta não pode mais ser alterada.'
+
+/** "Consulta de Paula Reis com Dra. Ana Exemplo, marcada para sex, 18 dez, 15:00." (D-23) */
+export function rescheduleDialogSummary(
+  appointment: Appointment,
+  professionalName: string,
+): string {
+  return `Consulta de ${appointment.patientName} com ${professionalName}, marcada para ${formatRescheduledDate(appointment.start)}.`
+}
+
+/** Falha ao salvar a remarcação, no topo do modal (D-28, item 2). */
+export function rescheduleFailureMessage(appointment: Appointment): string {
+  return `Não foi possível remarcar. A consulta continua em ${formatRescheduledDate(appointment.start)}.`
 }
 
 /**
@@ -51,12 +92,14 @@ export function actionSuccessMessage(
 }
 
 /**
- * Aviso de falha (D-20). Se a regra recusou, mostra o motivo dela com ponto
- * final ("A consulta já começou."); qualquer outra falha vira a mensagem
- * genérica "Não foi possível confirmar a consulta de Paula Reis. Tente de novo.".
+ * Aviso de falha, com a consulta como era antes da ação:
+ * - a regra recusou: o motivo dela com ponto final ("A consulta já começou.");
+ * - remarcar falhou: onde a consulta continua (D-28, item 2);
+ * - as outras voltaram atrás (D-27): "Não foi possível confirmar. A consulta
+ *   voltou para Aguardando." (D-28, item 1).
  */
 export function actionFailureMessage(
-  appointment: Appointment,
+  previous: Appointment,
   action: Action,
   error: unknown,
 ): string {
@@ -64,7 +107,8 @@ export function actionFailureMessage(
     const reason = error.message.trim()
     return reason.endsWith('.') ? reason : `${reason}.`
   }
-  return `Não foi possível ${ACTION_INFINITIVE[action]} a consulta de ${appointment.patientName}. Tente de novo.`
+  if (action === 'reschedule') return rescheduleFailureMessage(previous)
+  return `Não foi possível ${ACTION_VERB[action]}. A consulta voltou para ${STATUS_SHORT_LABEL[previous.status]}.`
 }
 
 export type FocusTarget =

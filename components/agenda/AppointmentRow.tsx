@@ -22,7 +22,7 @@ interface AppointmentRowProps {
   readonly showPastTag: boolean
   /** Relógio lido quando o menu ⋯ abre (D-08). */
   readonly getNow: Clock
-  /** Ação desta consulta salvando (D-20). */
+  /** Ação desta consulta salvando (D-27). */
   readonly pending: boolean
   readonly onAction: (appointment: Appointment, action: Action) => void
 }
@@ -80,7 +80,8 @@ export function AppointmentRow({
         >
           {STATUS_LABEL[appointment.status]}
         </span>
-        {/* D-20: a pílula só muda quando a API responde; até lá, este aviso. */}
+        {/* D-27: a pílula já mostra o status novo; este aviso diz que ainda
+            não foi salvo. */}
         {pending && (
           <span className="text-caption whitespace-nowrap text-muted">
             Salvando…

@@ -9,6 +9,7 @@
  *
  * Nomes e telefones são inventados. Os telefones seguem o padrão (11) 90000-00xx.
  */
+import { CLINIC_CLOSE_HOUR, CLINIC_OPEN_HOUR } from '@/lib/clinic-hours'
 import { fromClinicWallClock } from '@/lib/clinic-time'
 import type { Appointment, Professional, Status } from '@/lib/types'
 import {
@@ -28,9 +29,6 @@ const SEED = 20261218
 
 const SATURDAY_INDEX = 5
 const SUNDAY_INDEX = 6
-
-const OPENING_HOUR = 8
-const CLOSING_HOUR = 18
 
 const PROFESSIONALS: readonly Professional[] = [
   { id: 'prof-1', name: 'Dra. Ana Exemplo', specialty: 'Clínica geral' },
@@ -167,7 +165,7 @@ export function generateSeed(referenceDate: Date): Seed {
     // 60 minutos, então nunca há sobreposição e ninguém passa das 18h.
     const hours: number[] = []
     while (hours.length < count) {
-      const hour = random.int(OPENING_HOUR, CLOSING_HOUR - 1)
+      const hour = random.int(CLINIC_OPEN_HOUR, CLINIC_CLOSE_HOUR - 1)
       if (!hours.includes(hour)) hours.push(hour)
     }
 

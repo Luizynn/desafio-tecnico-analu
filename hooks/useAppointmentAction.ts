@@ -1,16 +1,22 @@
 'use client'
 
 /**
- * Aplicar uma ação do menu numa consulta (issue #19; D-17, D-19, D-20).
+ * Aplicar uma ação do menu numa consulta (issue #19; fase 5: D-23, D-27).
  *
- * Sem atualização otimista (D-20): a tela espera a API. Depois do sucesso, a
- * consulta devolvida pela API entra no cache da semana de origem e, quando a
- * consulta foi remarcada para outra semana, no da semana de destino. Assim a
- * lista e a contagem da faixa mudam na hora, sem buscar a semana de novo.
+ * - Confirmar, Cancelar, Realizada e Não compareceu são otimistas (D-27): a
+ *   regra é conferida com o `now` do clique (D-08) e, se passar, a versão nova
+ *   entra no cache da semana antes da resposta. Se a API falhar, só aquela
+ *   consulta volta para a versão de antes.
+ * - Remarcar não é otimista (D-23): a tela espera a API e só então põe a
+ *   consulta no cache da semana de origem e no da de destino.
+ *
+ * Mexer no cache (e não numa cópia) faz a lista, os filtros e a contagem da
+ * faixa mudarem juntos, sem buscar a semana de novo.
  */
-import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { AgendaApi } from '@/lib/api'
+import { useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { ActionRefusedError, type AgendaApi } from '@/lib/api'
+import { applyAction } from '@/lib/appointment-rules'
 import type { Action, Appointment } from '@/lib/types'
 import { startOfWeek, toDayKey, weekDays, type DayKey } from '@/lib/week'
 import { agendaQueryKeys } from './useAppointments'
@@ -21,6 +27,24 @@ export interface AppointmentActionVariables {
   readonly action: Action
   /** O "agora" do clique (D-08). */
   readonly now: Date
+  /** Nova data escolhida no modal, só em `reschedule` (D-23). */
+  readonly start?: Date
+}
+
+export interface AppointmentActionCallbacks {
+  /**
+   * Chamado logo depois de a versão otimista entrar no cache, antes da
+   * resposta: é a hora de mover o foco (D-27, item 3).
+   */
+  readonly onOptimisticUpdate?: () => void
+}
+
+/** A consulta já tem uma ação salvando (D-27, item 9). */
+export class ActionInProgressError extends Error {
+  constructor() {
+    super('A consulta já tem uma alteração sendo salva')
+    this.name = 'ActionInProgressError'
+  }
 }
 
 /** Segunda-feira da semana da consulta, ou `null` com data inválida (D-11). */
@@ -47,54 +71,134 @@ export function replaceInWeek(
 
 export function useAppointmentAction(api: AgendaApi) {
   const queryClient = useQueryClient()
-  // Consultas com ação salvando. Estado do React (e não do cache do TanStack)
-  // para mudar na mesma renderização do aviso de sucesso ou de erro.
+  // Consultas com ação salvando. O estado desenha "Salvando…" e o ⋯
+  // desabilitado; a ref responde na hora, mesmo antes de renderizar de novo
+  // (clique duplo no item do menu, CA-140).
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   )
-
-  const mutation = useMutation({
-    mutationKey: [...agendaQueryKeys.all, 'action'],
-    mutationFn: ({ appointment, action, now }: AppointmentActionVariables) =>
-      api.applyAppointmentAction(appointment.id, action, now),
-    onSuccess: (updated, { appointment }) => {
-      const weeks = new Set([weekOf(appointment.start), weekOf(updated.start)])
-      for (const weekStart of weeks) {
-        if (weekStart === null) continue
-        // Semana que não está no cache fica como está: será buscada da API
-        // quando for aberta, já com a mudança.
-        queryClient.setQueryData<Appointment[]>(
-          agendaQueryKeys.week(weekStart),
-          (list) => list && replaceInWeek(list, updated, weekStart),
-        )
-      }
-    },
-  })
+  const pendingRef = useRef(new Set<string>())
 
   function setPending(id: string, pending: boolean) {
-    setPendingIds((current) => {
-      const next = new Set(current)
-      if (pending) next.add(id)
-      else next.delete(id)
-      return next
-    })
+    if (pending) pendingRef.current.add(id)
+    else pendingRef.current.delete(id)
+    setPendingIds(new Set(pendingRef.current))
   }
 
   /**
-   * Aplica a ação. A promessa resolve com a consulta atualizada (o cache já
-   * mudou) ou rejeita com o erro da API (o cache não mudou).
+   * Grava a consulta no cache das semanas em que ela estava e em que está
+   * agora. Semana fora do cache fica como está: será buscada da API quando
+   * for aberta, já com a mudança.
    */
-  async function applyAppointmentAction(
-    variables: AppointmentActionVariables,
-  ): Promise<Appointment> {
-    const { id } = variables.appointment
-    setPending(id, true)
-    try {
-      return await mutation.mutateAsync(variables)
-    } finally {
-      setPending(id, false)
+  function writeToCache(previous: Appointment, next: Appointment) {
+    const weeks = new Set([weekOf(previous.start), weekOf(next.start)])
+    for (const weekStart of weeks) {
+      if (weekStart === null) continue
+      queryClient.setQueryData<Appointment[]>(
+        agendaQueryKeys.week(weekStart),
+        (list) => list && replaceInWeek(list, next, weekStart),
+      )
     }
   }
 
-  return { applyAppointmentAction, pendingIds }
+  /** A versão da consulta que está no cache agora (pode ser mais nova que a da tela). */
+  function currentVersion(appointment: Appointment): Appointment {
+    const weekStart = weekOf(appointment.start)
+    if (weekStart === null) return appointment
+    return (
+      queryClient
+        .getQueryData<Appointment[]>(agendaQueryKeys.week(weekStart))
+        ?.find((item) => item.id === appointment.id) ?? appointment
+    )
+  }
+
+  function callApi({
+    appointment,
+    action,
+    now,
+    start,
+  }: AppointmentActionVariables) {
+    // Sem nova data, sem 4º argumento (só remarcar leva `{ start }`).
+    return start
+      ? api.applyAppointmentAction(appointment.id, action, now, { start })
+      : api.applyAppointmentAction(appointment.id, action, now)
+  }
+
+  /** Remarcar (D-23): espera a resposta e só então muda o cache. */
+  async function applyAndWait(
+    variables: AppointmentActionVariables,
+  ): Promise<Appointment> {
+    const { appointment } = variables
+    setPending(appointment.id, true)
+    try {
+      const updated = await callApi(variables)
+      writeToCache(appointment, updated)
+      return updated
+    } finally {
+      setPending(appointment.id, false)
+    }
+  }
+
+  /** Ações sem data (D-27): muda na hora e volta atrás se a API falhar. */
+  async function applyOptimistically(
+    variables: AppointmentActionVariables,
+    callbacks: AppointmentActionCallbacks,
+  ): Promise<Appointment> {
+    const previous = currentVersion(variables.appointment)
+    // D-27, item 2: a regra decide antes de a tela mudar. Recusada, a pílula
+    // nunca pisca e nenhuma chamada é feita.
+    const result = applyAction(previous, variables.action, variables.now)
+    if (!result.ok) throw new ActionRefusedError(result.reason)
+    setPending(previous.id, true)
+
+    // Uma busca da semana em andamento traria a versão antiga por cima da
+    // otimista; cancelá-la devolve o cache ao que era antes dela.
+    const weekStart = weekOf(previous.start)
+    if (
+      weekStart !== null &&
+      queryClient.isFetching({ queryKey: agendaQueryKeys.week(weekStart) })
+    ) {
+      await queryClient.cancelQueries({
+        queryKey: agendaQueryKeys.week(weekStart),
+      })
+    }
+
+    writeToCache(previous, result.appointment)
+    callbacks.onOptimisticUpdate?.()
+    try {
+      const saved = await callApi(variables)
+      writeToCache(result.appointment, saved)
+      return saved
+    } catch (error) {
+      // D-27, item 5: só esta consulta volta; as outras linhas ficam como estão.
+      writeToCache(result.appointment, previous)
+      throw error
+    } finally {
+      setPending(previous.id, false)
+    }
+  }
+
+  /**
+   * Aplica a ação. A promessa resolve com a consulta salva ou rejeita com o
+   * erro (o cache já voltou à versão de antes). Uma consulta nunca tem duas
+   * ações em andamento: a segunda rejeita com `ActionInProgressError`.
+   */
+  async function applyAppointmentAction(
+    variables: AppointmentActionVariables,
+    callbacks: AppointmentActionCallbacks = {},
+  ): Promise<Appointment> {
+    if (pendingRef.current.has(variables.appointment.id)) {
+      throw new ActionInProgressError()
+    }
+    return variables.action === 'reschedule'
+      ? applyAndWait(variables)
+      : applyOptimistically(variables, callbacks)
+  }
+
+  /** Lido na hora (ref), para bloquear antes da próxima renderização. */
+  function isPending(id: string): boolean {
+    return pendingRef.current.has(id)
+  }
+
+  return { applyAppointmentAction, pendingIds, isPending }
 }

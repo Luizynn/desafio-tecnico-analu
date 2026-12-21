@@ -29,11 +29,11 @@
  * - Latência: a promessa só resolve depois de `latencyMs` (setTimeout), então
  *   com `vi.useFakeTimers()` ela fica pendente até o relógio falso avançar.
  *
- * - defaultApi: uma AgendaApi pronta com `generateSeed(dataDeReferência)`,
- *   usada pela página. Deve ter failureRate 0 (a simulação de falha é da fase 5).
+ * - createDefaultApi(0): uma AgendaApi pronta com `generateSeed(dataDeReferência)`,
+ *   usada pela página. Com failureRate 0 nunca falha (a simulação de falha é da fase 5).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createFakeApi, defaultApi } from '@/lib/api'
+import { createDefaultApi, createFakeApi } from '@/lib/api'
 import type { Appointment, Professional } from '@/lib/types'
 
 const PROFESSIONALS: readonly Professional[] = [
@@ -223,10 +223,10 @@ describe('latência', () => {
   })
 })
 
-describe('defaultApi', () => {
+describe('createDefaultApi(0)', () => {
   it('existe e lista profissionais', async () => {
     vi.useFakeTimers()
-    const result = defaultApi.listProfessionals()
+    const result = createDefaultApi(0).listProfessionals()
     await vi.runAllTimersAsync()
     const professionals = await result
     expect(professionals.length).toBeGreaterThan(0)
@@ -242,14 +242,22 @@ describe('defaultApi', () => {
 /**
  * Contrato de `applyAppointmentAction` (issue #17; D-17, D-20, D-08).
  *
- * - AgendaApi.applyAppointmentAction(id: string, action: Action, now: Date):
- *   Promise<Appointment>
+ * - AgendaApi.applyAppointmentAction(id: string, action: Action, now: Date,
+ *   options?: { start: Date }): Promise<Appointment>
  * - Usa `applyAction` de lib/appointment-rules com o `now` recebido (o do clique).
- *   Em "reschedule" a nova data é `suggestRescheduleDate(consulta, now)`.
+ *   Em "reschedule" a nova data é `options.start` (D-23; a API deixa de calcular
+ *   a sugestão). Sem `options.start`, rejeita com Error.
  * - Sucesso: grava na "base" da API fake e devolve a consulta atualizada (cópia).
  *   Depois disso `listAppointments` já mostra o novo status e o novo início
  *   (inclusive na semana de destino). O array `appointments` recebido na criação
  *   nunca é alterado.
+ * - Remarcar valida com `validateReschedule` (lib/reschedule, D-23 a D-26) usando
+ *   as consultas dela. Recusa = `ActionRefusedError` com `message` igual ao texto
+ *   do campo (com ponto final) e a propriedade `field: 'date' | 'time'`.
+ * - Fase 5 (D-29): `FakeApiOptions.failOnlyOnChanges?: boolean` (padrão false):
+ *   com true, a falha sorteada vale só para `applyAppointmentAction`.
+ *   `createDefaultApi(failureRate: number): AgendaApi` (a página usa com 0 ou
+ *   0.2, sempre com failOnlyOnChanges).
  * - Regra recusa (ação desabilitada): rejeita com um Error de `name`
  *   'ActionRefusedError' e `message` igual ao `reason` da regra, sem alterar nada.
  * - Falha simulada (`random() < failureRate`) rejeita com Error em português e
@@ -288,24 +296,25 @@ describe('applyAppointmentAction', () => {
     },
   )
 
-  it('remarcar aplica a data sugerida e volta para Aguardando', async () => {
+  it('remarcar grava a data escolhida e volta para Aguardando', async () => {
     const result = await api({ appointments: SOURCE }).applyAppointmentAction(
       'passada',
       'reschedule',
       NOW,
+      { start: new Date('2026-12-22T11:00:00-03:00') },
     )
-    // 16 dez 09:00 + 7 dias = 23 dez 09:00 em SP.
-    expect(result.start).toBe('2026-12-23T12:00:00.000Z')
+    expect(result.start).toBe('2026-12-22T14:00:00.000Z')
     expect(result.status).toBe('awaiting_confirmation')
   })
 
-  it('remarcar uma consulta de sexta cai no sábado quando o dia 25 é feriado', async () => {
-    const result = await api({ appointments: SOURCE }).applyAppointmentAction(
-      'futura',
-      'reschedule',
-      NOW,
-    )
-    expect(result.start).toBe('2026-12-26T18:00:00.000Z')
+  it('remarcar sem a nova data rejeita e não altera nada', async () => {
+    const fake = api({ appointments: SOURCE })
+    await expect(
+      fake.applyAppointmentAction('futura', 'reschedule', NOW),
+    ).rejects.toBeInstanceOf(Error)
+    expect(
+      find(await fake.listAppointments('2026-12-14'), 'futura')?.start,
+    ).toBe(FUTURE)
   })
 
   it('listAppointments passa a refletir o novo status', async () => {
@@ -317,7 +326,9 @@ describe('applyAppointmentAction', () => {
 
   it('remarcar tira a consulta da semana de origem e põe na de destino', async () => {
     const fake = api({ appointments: SOURCE })
-    await fake.applyAppointmentAction('futura', 'reschedule', NOW)
+    await fake.applyAppointmentAction('futura', 'reschedule', NOW, {
+      start: new Date('2026-12-26T15:00:00-03:00'),
+    })
     expect(find(await fake.listAppointments('2026-12-14'), 'futura')).toBe(
       undefined,
     )
@@ -374,6 +385,7 @@ describe('applyAppointmentAction', () => {
         'cancelada',
         'reschedule',
         NOW,
+        { start: new Date('2026-12-22T11:00:00-03:00') },
       ),
     ).rejects.toMatchObject({
       message: 'Consultas canceladas não podem ser alteradas',
@@ -421,7 +433,123 @@ describe('applyAppointmentAction', () => {
     expect(done).toBe(true)
   })
 
-  it('defaultApi expõe applyAppointmentAction', () => {
-    expect(typeof defaultApi.applyAppointmentAction).toBe('function')
+  it('remarcar para o passado, domingo ou feriado é recusado com o texto da regra (D-23, D-25)', async () => {
+    const fake = api({ appointments: SOURCE })
+    const cases: Array<[string, string, string]> = [
+      ['2026-12-17T11:00', 'date', 'Escolha uma data e um horário no futuro.'],
+      [
+        '2026-12-27T11:00',
+        'date',
+        'A clínica não atende aos domingos. Escolha outro dia.',
+      ],
+      [
+        '2026-12-25T11:00',
+        'date',
+        '25/12 é feriado (Natal). Escolha outro dia.',
+      ],
+      ['2026-12-22T18:00', 'time', 'Horário fora do atendimento da clínica.'],
+    ]
+    for (const [start, field, message] of cases) {
+      await expect(
+        fake.applyAppointmentAction('futura', 'reschedule', NOW, {
+          start: new Date(`${start}:00-03:00`),
+        }),
+      ).rejects.toMatchObject({ name: 'ActionRefusedError', field, message })
+    }
+    expect(
+      find(await fake.listAppointments('2026-12-14'), 'futura')?.start,
+    ).toBe(FUTURE)
+  })
+
+  describe('conflito com o mesmo profissional (D-26)', () => {
+    const WITH_WEEK: readonly Appointment[] = [
+      ...SOURCE,
+      appointment('lucas', '2026-12-22T13:00:00.000Z', {
+        durationMinutes: 60,
+        status: 'confirmed',
+      }), // 10:00 às 11:00 em SP, prof-1
+      appointment('caio', '2026-12-22T17:00:00.000Z', {
+        status: 'cancelled',
+      }), // 14:00, prof-1, cancelada
+      appointment('bia', '2026-12-22T12:00:00.000Z', {
+        professionalId: 'prof-2',
+        status: 'awaiting_confirmation',
+      }), // 09:00, prof-2
+    ]
+    const remarcar = (fake: ReturnType<typeof api>, at: string) =>
+      fake.applyAppointmentAction('futura', 'reschedule', NOW, {
+        start: new Date(`2026-12-22T${at}:00-03:00`),
+      })
+
+    it('sobreposição é recusada com a mensagem da D-26 no campo Horário', async () => {
+      const fake = api({ appointments: WITH_WEEK })
+      await expect(remarcar(fake, '10:30')).rejects.toMatchObject({
+        name: 'ActionRefusedError',
+        field: 'time',
+        message:
+          'Dra. Ana Exemplo já tem uma consulta das 10:00 às 11:00 neste dia. Escolha outro horário.',
+      })
+      expect(
+        find(await fake.listAppointments('2026-12-14'), 'futura')?.start,
+      ).toBe(FUTURE)
+    })
+
+    it.each(['09:30', '11:00', '14:00'])(
+      '%s não conflita (encostado, ou cancelada)',
+      async (at) => {
+        const result = await remarcar(api({ appointments: WITH_WEEK }), at)
+        expect(result.status).toBe('awaiting_confirmation')
+      },
+    )
+
+    it('consulta de outro profissional às 09:00 não conflita', async () => {
+      const result = await remarcar(api({ appointments: WITH_WEEK }), '09:00')
+      expect(result.start).toBe('2026-12-22T12:00:00.000Z')
+    })
+
+    it('confere sozinha, mesmo com a semana nunca consultada', async () => {
+      const fake = api({ appointments: WITH_WEEK })
+      await expect(remarcar(fake, '10:00')).rejects.toMatchObject({
+        field: 'time',
+      })
+    })
+  })
+
+  describe('falha simulada só nas alterações (D-29)', () => {
+    it('com failOnlyOnChanges, listar nunca falha e alterar falha quando random() < failureRate', async () => {
+      const fake = api({
+        appointments: SOURCE,
+        failureRate: 0.2,
+        failOnlyOnChanges: true,
+        random: () => 0.19,
+      })
+      await expect(fake.listProfessionals()).resolves.toHaveLength(2)
+      await expect(fake.listAppointments('2026-12-14')).resolves.toHaveLength(3)
+      await expect(
+        fake.applyAppointmentAction('futura', 'confirm', NOW),
+      ).rejects.toThrow(/Não foi possível/)
+    })
+
+    it('com random() igual a failureRate (0,2) a alteração dá certo', async () => {
+      const fake = api({
+        appointments: SOURCE,
+        failureRate: 0.2,
+        failOnlyOnChanges: true,
+        random: () => 0.2,
+      })
+      await expect(
+        fake.applyAppointmentAction('futura', 'confirm', NOW),
+      ).resolves.toMatchObject({ status: 'confirmed' })
+    })
+
+    it('createDefaultApi(failureRate) devolve uma AgendaApi cuja listagem nunca falha', async () => {
+      const fake = createDefaultApi(1)
+      expect(typeof fake.applyAppointmentAction).toBe('function')
+      await expect(fake.listProfessionals()).resolves.toBeInstanceOf(Array)
+    })
+  })
+
+  it('createDefaultApi(0) expõe applyAppointmentAction', () => {
+    expect(typeof createDefaultApi(0).applyAppointmentAction).toBe('function')
   })
 })

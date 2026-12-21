@@ -124,6 +124,13 @@
     color: inherit;
   }
 
+  /* Com um diálogo aberto, a página atrás não rola (CA-149); o espaço da
+     barra de rolagem fica reservado para nada pular de lugar no desktop. */
+  html:has(dialog[open]) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+
   :focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;

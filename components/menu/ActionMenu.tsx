@@ -56,7 +56,7 @@ export interface ActionMenuProps {
   readonly getNow: Clock
   /** Chamado só para ação habilitada, já com o menu fechado. */
   readonly onAction: (action: Action) => void
-  /** Ação desta consulta salvando: o ⋯ fica `aria-disabled` e não abre (D-20). */
+  /** Ação desta consulta salvando: o ⋯ fica `aria-disabled` e não abre (D-27, item 9). */
   readonly pending?: boolean
   /** Classes extras do botão ⋯ (posição na grade da linha). */
   readonly className?: string
