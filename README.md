@@ -76,6 +76,7 @@ Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do d
 - **Extras (história 05):**
   - **Remarcar depois de "Não compareceu" (#44 a #46):** quando a API confirma o "Não compareceu", o aviso de sucesso ganha o botão "Remarcar" (nome acessível "Remarcar consulta de {paciente}"), que abre o mesmo modal de remarcar com a data sugerida. Funciona mesmo se a consulta saiu da lista pelo filtro. O botão não rouba o foco, fica entre a busca e o card do dia na ordem do Tab, e fechar o modal sem salvar devolve o foco a ele. Com outra ação salvando na mesma consulta, ele fica com `aria-disabled` e não abre nada. O aviso continua sem sumir por tempo (D-19, D-31 a D-33). O componente do aviso (`components/agenda/ActionNotice.tsx`) aceita até duas ações e é reaproveitado pelo "Desfazer".
   - **Desfazer depois de cancelar (#38 a #40):** quando a API confirma o cancelamento, o aviso "Consulta de {paciente} cancelada." ganha o botão "Desfazer" (nome acessível "Desfazer cancelamento de {paciente}"). Sem prazo próprio: o botão vive o tempo do aviso e some ao trocar de dia, semana, filtro ou busca, ou quando outra mensagem substitui o aviso (D-34). O desfazer não é ação do menu nem otimista: a API fake guarda o status de antes de cada cancelamento e devolve a consulta a ele; enquanto isso, o botão mostra "Desfazendo…" e a linha "Salvando…". Deu certo: "Cancelamento desfeito. A consulta de {paciente} voltou para {status}." e o foco vai ao ⋯ da consulta (ou ao título do card). Falha simulada: alerta com o mesmo botão, para tentar de novo, e o foco nele. Recusa da API: o motivo, sem botão (D-35, D-36).
+  - **Atalhos de teclado (#41 a #43):** ← e → trocam de semana, T vai para hoje, / leva à busca e ? abre a ajuda, que também abre pelo botão "Atalhos" do cabeçalho e tem a caixa para desligar os atalhos. Detalhes em [Atalhos de teclado](#atalhos-de-teclado) (D-37 a D-41).
 
 ## Regras do menu
 
@@ -140,6 +141,11 @@ Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código
 | D-34 | "Desfazer" só depois de Cancelar, sem prazo próprio (vive o tempo do aviso)                        | Pendente                      |
 | D-35 | O desfazer volta ao status anterior guardado pela API; não é otimista e a falha mantém o botão     | Pendente                      |
 | D-36 | O "Desfazer" não rouba o foco; depois da resposta o foco vai ao ⋯ da consulta, sem atalho de tecla | Pendente                      |
+| D-37 | Os cinco atalhos (←, →, T, / e ?) fazem o mesmo que os botões e o campo de busca                   | Pendente                      |
+| D-38 | Onde os atalhos não valem: campos, menu ⋯ ou diálogo aberto, Ctrl/Alt/Cmd, setas na faixa de dias  | Pendente                      |
+| D-39 | WCAG 2.1.4: caixa para desligar os atalhos, lembrada no `localStorage`                             | Pendente                      |
+| D-40 | Foco e anúncio depois de cada atalho, iguais aos dos botões                                        | Pendente                      |
+| D-41 | Painel de ajuda (?) sobre o `ModalDialog` e botão "Atalhos" no cabeçalho                           | Pendente                      |
 
 Decisões tomadas na implementação da fase 5, fora das D-xx:
 
@@ -174,11 +180,39 @@ Por que do zero: o desafio proíbe bibliotecas de dropdown (Radix, shadcn, Headl
 
 Sem corte na borda: o painel é renderizado num portal em `<body>` com `position: fixed`, então não é cortado pelo card nem por áreas com rolagem. `computeMenuPosition` (função pura, testada) abre embaixo do botão e vira para cima se não couber; alinha à esquerda do botão e vira para a direita se passar da borda; mantém 8 px de margem da janela e, se nada couber, rola por dentro. Redimensionar a janela recalcula a posição; rolar a página fecha o menu.
 
+## Atalhos de teclado
+
+Valem em qualquer lugar da tela da agenda, fora das exceções abaixo (D-37):
+
+| Tecla | O que faz                                                                                               |
+| ----- | ------------------------------------------------------------------------------------------------------- |
+| ←     | Semana anterior, igual ao botão ‹ (mesma URL, mesma entrada no histórico, o aviso da ação some)         |
+| →     | Próxima semana, igual ao botão ›                                                                        |
+| T     | Vai para hoje (em São Paulo), igual ao botão "Hoje"; vale minúsculo e maiúsculo                         |
+| /     | Leva o foco ao campo "Buscar paciente" sem escrever a barra, com o cursor no fim do texto               |
+| ?     | Abre o painel "Atalhos de teclado" com a lista e a caixa de desligar (também abre pelo botão "Atalhos") |
+
+As teclas são reconhecidas pelo caractere (`event.key`), então funcionam igual em ABNT2 e US (inclusive / com AltGr). Quando um atalho vale, a página chama `preventDefault` (a seta não rola, a barra não é escrita, a Busca rápida do Firefox não abre). O foco não se move, como no clique dos botões; se o elemento com foco sumiu com a troca (o ⋯ de uma consulta, o botão do aviso), ele vai para o título do card. O resultado é anunciado pela mesma região `aria-live` dos botões (D-40).
+
+**Onde não valem** (a tecla faz o que faria sem eles, D-38):
+
+- com o foco num campo de texto ou de escolha (busca, seletores, campos do modal, `contenteditable`, papéis `textbox`, `combobox` etc.);
+- com o menu ⋯ aberto ou qualquer diálogo aberto, inclusive a própria ajuda;
+- com Ctrl, Alt ou Cmd apertados (Alt+← e Cmd+← continuam voltando a página); Shift vale em T, / e ?, mas não nas setas;
+- ← e → com o foco na faixa de dias (T, / e ? valem);
+- tecla segurada (segurar → troca uma semana só), composição de texto (IME, tecla morta) e tecla já tratada por outro componente.
+
+**Como desligar:** no painel (? ou botão "Atalhos"), desmarque "Usar atalhos de teclado". Desliga os cinco na hora, sem recarregar, e a escolha fica no navegador (`localStorage['agenda:atalhos'] = 'desligados'`; ligado = sem a chave). Se o `localStorage` não estiver disponível, os atalhos começam ligados e a escolha vale até recarregar. O botão "Atalhos" continua abrindo o painel com os atalhos desligados, para religar (D-39, D-41).
+
+**Por quê:** a WCAG 2.1.4 (Character Key Shortcuts) pede que atalhos de uma tecla de caractere (T, / e ?) possam ser desligados. Não valer em campos protege quem digita, mas não quem usa comando de voz (uma palavra ditada fora de um campo vira teclas soltas) nem leitor de tela em modo de foco. Desligar também as setas deixa um controle só.
+
+Implementação: a tradução de tecla, modificadores e contexto em atalho é a função pura `shortcutFor` (`lib/keyboard-shortcuts.ts`, com a leitura e a gravação da preferência); `hooks/useKeyboardShortcuts.ts` tem o único ouvinte de `keydown` no documento, que resolve o contexto pelo DOM; a tela chama as mesmas funções dos botões; o painel é `components/agenda/ShortcutsHelpDialog.tsx`, sobre o `ModalDialog`.
+
 ## Acessibilidade
 
 - **Padrão:** o menu segue o [Menu Button do WAI-ARIA](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/) (teclado e ARIA na seção anterior). Os diálogos de cancelar e remarcar usam `<dialog>` nativo com foco preso e foco inicial no botão que não destrói (D-22).
-- **axe nos E2E:** `e2e/acessibilidade.spec.ts` roda o axe (`@axe-core/playwright`, regras WCAG 2.0, 2.1 e 2.2 A e AA) na tela inicial, com o menu aberto, no diálogo de cancelar, no modal de remarcar (com e sem erro) e com o aviso de `?falhas=1`, no desktop e em 375 px. O teste exige zero violações sérias ou críticas.
-- **Só com teclado:** `e2e/teclado.spec.ts` faz o caminho inteiro sem mouse (nenhum click, hover ou tap): carrega a página, escolhe o dia com Tab e Enter, abre o ⋯ com Enter e confirma uma consulta; no segundo teste, cancela passando pelo diálogo. O GIF do topo mostra esse uso.
+- **axe nos E2E:** `e2e/acessibilidade.spec.ts` roda o axe (`@axe-core/playwright`, regras WCAG 2.0, 2.1 e 2.2 A e AA) na tela inicial, com o menu aberto, no diálogo de cancelar, no modal de remarcar (com e sem erro) com o aviso de `?falhas=1` e com o painel de atalhos aberto (`e2e/atalhos.spec.ts`), no desktop e em 375 px. O teste exige zero violações sérias ou críticas.
+- **Só com teclado:** `e2e/teclado.spec.ts` faz o caminho inteiro sem mouse (nenhum click, hover ou tap): carrega a página, escolhe o dia com Tab e Enter, abre o ⋯ com Enter e confirma uma consulta; no segundo teste, cancela passando pelo diálogo. O GIF do topo mostra esse uso. `e2e/atalhos.spec.ts` faz o mesmo com os atalhos: troca de semana, hoje, busca, ajuda e desligar, sem mouse.
 - **Rótulo no nome (WCAG 2.5.3, Label in Name):** o nome acessível de cada item do menu é o próprio texto visível da ação, e o motivo de um item desabilitado entra como descrição (`aria-describedby`), não no nome. Cada dia da faixa tem nome que começa pelo texto visível, completado por trechos `sr-only` ("Sex, hoje, 18 de dezembro, 1 consulta, feriado: Natal"). Assim quem usa comando de voz pode dizer o que vê.
 - **Avisos:** sucesso em `role="status"`, erro e volta atrás em `role="alert"`, sem sumir por tempo (D-19, D-27).
 - **Celular:** alvos de toque de 44×44 px e nenhuma rolagem horizontal a partir de 320 px (D-30).
@@ -217,14 +251,14 @@ A clínica fica em `America/Sao_Paulo` e o navegador pode estar em qualquer fuso
 app/              página, providers (TanStack Query) e ligação com a URL
 components/agenda tela: semana, faixa de dias, filtros, lista, linha da consulta
 components/menu   menu ⋯: hook, navegação, posição e componente
-hooks/            consultas e ações com TanStack Query, debounce da busca
+hooks/            consultas e ações com TanStack Query, debounce da busca, atalhos
 lib/              regras e utilitários puros, sem React
 data/             gerador de consultas fictícias (seed)
 docs/             histórias, decisões, specs de design, time de agentes
 __tests__/, e2e/  testes
 ```
 
-- **Regras em `lib/`:** funções puras que recebem `now` como parâmetro (`appointment-rules`, `week`, `holidays`, `filters`, `url-state`, `agenda-view`, `reschedule`, `clinic-hours`, `action-feedback`). Componentes só leem o resultado.
+- **Regras em `lib/`:** funções puras que recebem `now` como parâmetro (`appointment-rules`, `week`, `holidays`, `filters`, `url-state`, `agenda-view`, `reschedule`, `clinic-hours`, `action-feedback`, `keyboard-shortcuts`). Componentes só leem o resultado.
 - **Relógio injetado:** `lib/clock.ts` é o único lugar com `new Date()` sem argumento; o resto recebe o relógio ou o `now`. A página lê o `now` ao abrir, e o menu recalcula as ações com o `now` de quando abre.
 - **Fuso:** datas mostradas, dias e semanas usam sempre `America/Sao_Paulo`, via `Intl.DateTimeFormat` nativo (`lib/clinic-time.ts`), sem biblioteca de datas. Comparações de "já passou" usam instantes absolutos, então o fuso do navegador não interfere.
 - **API fake:** a interface `AgendaApi` (`lib/api.ts`) tem `listProfessionals`, `listAppointments(semana)`, `applyAppointmentAction` (remarcar recebe `{ start }`) e `undoCancellation(id, now)`, opcional na interface (sem ele, a tela não oferece o "Desfazer"); a fake anota o status de antes de cada cancelamento que aplica e recusa desfazer sem anotação. A implementação fake simula latência (400 ms na página), falha configurável (`failOnlyOnChanges` faz só as alterações falharem) e revalida a regra, inclusive o horário e o conflito da remarcação com `validateReschedule` (`lib/reschedule.ts`), mesmo em semanas que a tela nunca abriu. A página usa `createDefaultApi(0)` ou `createDefaultApi(0.2)` com `?falhas=1`.
@@ -237,7 +271,7 @@ __tests__/, e2e/  testes
 - **Integração (Vitest + Testing Library):** a tela com API fake e `now` fixo (carregando, vazio, erro, filtros, URL), o menu (ARIA, teclado, foco, itens desabilitados), as ações aplicadas (lista, contagem, foco e avisos), os diálogos de cancelar e remarcar, a atualização otimista com volta atrás e o aviso de simulação de falha. O `<dialog>` do jsdom é um stub (`__tests__/helpers/dialog-stub.ts`); a API dos testes segura cada resposta até o teste liberar ou derrubar, sem depender de relógio nem de sorte.
 - **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL e o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
 
-No total são 627 testes de unidade e integração (Vitest) e 57 testes E2E em 8 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts` e `e2e/extras.spec.ts`.
+No total são 720 testes de unidade e integração (Vitest) e 66 testes E2E em 9 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `e2e/extras.spec.ts` e `e2e/atalhos.spec.ts`.
 
 ## Design
 
@@ -261,11 +295,7 @@ O foco foi o que o desafio avalia: o menu, as regras e os testes. Ficaram de for
 - **Backend real:** a API é fake, em memória (`lib/api.ts`), e as mudanças se perdem ao recarregar. O enunciado aceita API fake, e a interface `AgendaApi` deixa a troca pronta: basta implementá-la sobre um servidor com persistência, mantendo a revalidação da regra no servidor.
 - **Login:** não há usuários nem permissões; qualquer um que abre a página age como a recepção.
 - **Cadastro de paciente:** pacientes vêm só do seed; não há tela para criar ou editar.
-- **Extras planejados, não feitos** (issues abertas no GitHub):
-  - "Nova consulta" (#31 a #34).
-  - Atalhos de teclado (#41 a #43).
-
-  Ficaram para depois porque nenhum deles é pedido no enunciado e cada um traz mais estados e testes; a prioridade foi fechar os obrigatórios, os bônus e o hard core.
+- **Extra planejado, não feito** (issues abertas no GitHub): "Nova consulta" (#31 a #34). Ficou para depois porque não é pedido no enunciado e traz mais estados e testes; a prioridade foi fechar os obrigatórios, os bônus e o hard core.
 
 ## Uso de IA
 
@@ -281,8 +311,9 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 ## Próximos passos
 
 - **Faixa de dias entre 760 e 1000 px:** decidir se vale mudar o CA-150 para manter a faixa rolável nessa largura.
-- **Extras:** "Nova consulta" (#31 a #34) e atalhos de teclado (#41 a #43).
+- **Extras:** "Nova consulta" (#31 a #34).
 - **Aval das decisões D-31 a D-36** (atalho de remarcar e "Desfazer" no aviso). A D-34 contraria o "por alguns segundos" da issue #38: o "Desfazer" não tem prazo e some com qualquer troca de tela.
+- **Aval das decisões D-37 a D-41** (atalhos de teclado). Em aberto: a caixa de desligar também desliga ← e →, que a WCAG 2.1.4 não exige; e o botão "Atalhos" aparece também no celular.
 - **Backend real:** ver "O que ficou de fora".
 
 ## Checklist de envio
