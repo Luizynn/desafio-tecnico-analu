@@ -636,7 +636,7 @@ describe('anúncio na região aria-live existente (CA-190)', () => {
     await ready()
     await waitFor(() =>
       expect(liveRegion()).toHaveTextContent(
-        '1 consulta em sexta, 18 de dezembro',
+        '2 consultas em sexta, 18 de dezembro',
       ),
     )
     const regions = document.querySelectorAll('[aria-live]').length
@@ -649,7 +649,7 @@ describe('anúncio na região aria-live existente (CA-190)', () => {
     press('t')
     await waitFor(() =>
       expect(liveRegion()).toHaveTextContent(
-        '1 consulta em sexta, 18 de dezembro',
+        '2 consultas em sexta, 18 de dezembro',
       ),
     )
     expect(document.querySelectorAll('[aria-live]')).toHaveLength(regions)

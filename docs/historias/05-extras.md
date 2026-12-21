@@ -432,7 +432,7 @@ Dado a semana de `2026-12-14` com a sexta selecionada, sem filtros,
 Quando aperto →,
 Então a região `aria-live="polite"` da tela passa a dizer "Nenhuma consulta em segunda, 21 de dezembro".
 E quando aperto T,
-Então ela passa a dizer "1 consulta em sexta, 18 de dezembro".
+Então ela passa a dizer "2 consultas em sexta, 18 de dezembro" (a lista conta a cancelada; a regra da D-13 vale só para a faixa).
 E nenhuma outra região viva é criada e nenhum `role="alert"` aparece.
 
 **CA-191. Trocar de semana pelo atalho tira o aviso, como o botão (D-34, D-37)**
