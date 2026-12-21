@@ -230,8 +230,6 @@ No total são 526 testes de unidade e integração (Vitest) e 44 testes E2E em 7
 
 O protótipo foi feito no Figma Make e serviu de referência para a tela, o menu, os diálogos e o celular.
 
-
-
 Protótipo no Figma Make: `https://www.figma.com/make/hNctbujaYZG6prNgVtYLQ6/Analu-%C2%B7-Agenda-com-dropdown--Desafio-T%C3%A9cnico-?t=19q4TINbtjyA5fOR-1&preview-route=%2F%3Fdia%3D2026-12-21`
 
 ![Protótipo de desktop: barra lateral à esquerda, título "Agenda da semana" com os botões de semana anterior, Hoje e próxima, faixa de 7 dias com a quantidade de consultas, filtros de profissional, status e busca, e a lista de consultas do dia com pílula de status e botão ⋯ em cada linha.](docs/design/prototipo/preview-desktop.png)
