@@ -27,6 +27,7 @@ import {
 } from '@/lib/reschedule'
 import type { Appointment } from '@/lib/types'
 import { todayKey } from '@/lib/week'
+import { FieldError } from './FieldError'
 import { ModalDialog } from './ModalDialog'
 import {
   eyebrowClass,
@@ -188,7 +189,7 @@ export function RescheduleDialog({
           />
           <FieldError
             id={ids.dateError}
-            error={dateInvalid ? fieldError : null}
+            message={dateInvalid ? fieldError.message : null}
           />
         </div>
 
@@ -216,7 +217,7 @@ export function RescheduleDialog({
           </select>
           <FieldError
             id={ids.timeError}
-            error={timeInvalid ? fieldError : null}
+            message={timeInvalid ? fieldError.message : null}
           />
         </div>
 
@@ -245,24 +246,5 @@ export function RescheduleDialog({
         </div>
       </form>
     </ModalDialog>
-  )
-}
-
-/** Mensagem logo abaixo do campo, com "!" além da cor (nada só por cor). */
-function FieldError({
-  id,
-  error,
-}: {
-  id: string
-  error: RescheduleError | null
-}) {
-  if (!error) return null
-  return (
-    <p className="flex gap-1 text-caption text-red">
-      <span aria-hidden="true" className="font-semibold">
-        !
-      </span>
-      <span id={id}>{error.message}</span>
-    </p>
   )
 }

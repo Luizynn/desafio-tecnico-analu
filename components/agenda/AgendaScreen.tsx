@@ -25,10 +25,15 @@ import {
   actionFailureMessage,
   actionSuccessMessage,
   focusTargetAfterAction,
+  newAppointmentFailureMessage,
+  newAppointmentRefusal,
+  newAppointmentSuccessMessage,
+  reviewShortcut,
   successNoticeActions,
   undoFailureNotice,
   undoingLabels,
   undoSuccessMessage,
+  viewShortcut,
   type NoticeShortcut,
 } from '@/lib/action-feedback'
 import {
@@ -37,6 +42,7 @@ import {
   formatListTitle,
   formatWeekRange,
   listAnnouncement,
+  showAppointmentParams,
   showsPastTag,
   summarizeDay,
   type DayCount,
@@ -45,9 +51,19 @@ import type { AgendaApi } from '@/lib/api'
 import { countByDayForStrip, filterAppointments } from '@/lib/filters'
 import type { Clock } from '@/lib/clock'
 import type { Shortcut } from '@/lib/keyboard-shortcuts'
+import {
+  initialNewAppointmentValues,
+  type NewAppointmentInput,
+} from '@/lib/new-appointment'
 import type { Action, Appointment, Professional } from '@/lib/types'
 import { changeWeek, toAgendaSearch, type AgendaParams } from '@/lib/url-state'
-import { todayKey, weekDays, type DayKey } from '@/lib/week'
+import {
+  isValidDayKey,
+  startOfWeek,
+  todayKey,
+  weekDays,
+  type DayKey,
+} from '@/lib/week'
 import {
   ActionAlert,
   ActionNotice,
@@ -56,11 +72,15 @@ import {
 } from './ActionNotice'
 import { AppointmentList, type ListState } from './AppointmentList'
 import { CancelDialog } from './CancelDialog'
+import {
+  NewAppointmentDialog,
+  type NewAppointmentFieldError,
+} from './NewAppointmentDialog'
 import { RescheduleDialog } from './RescheduleDialog'
 import { DayStrip } from './DayStrip'
 import { Filters } from './Filters'
 import { ShortcutsHelpDialog } from './ShortcutsHelpDialog'
-import { eyebrowClass } from './styles'
+import { eyebrowClass, primaryButtonClass } from './styles'
 import { WeekNav, iconButtonClass } from './WeekNav'
 
 /** Espera depois da última tecla antes de anunciar o resultado da busca. */
@@ -86,7 +106,20 @@ export interface AgendaScreenProps {
 
 const NO_PROFESSIONALS: readonly Professional[] = []
 
-/** Aviso depois de uma ação do menu ou do desfazer (D-19, D-27, D-28, D-31, D-35). */
+/** O que foi enviado numa criação que falhou, guardado para o "Revisar" (D-46, item 5). */
+interface ReviewDraft {
+  /** Os campos enviados, com o nome já normalizado. */
+  readonly values: NewAppointmentInput
+  /** Recusa da API com campo: a mensagem aparece nele. */
+  readonly fieldError: NewAppointmentFieldError | null
+  /** Recusa da API sem campo: a mensagem aparece no topo do modal. */
+  readonly topError: string | null
+}
+
+/**
+ * Aviso depois de uma ação do menu, do desfazer ou da nova consulta (D-19,
+ * D-27, D-28, D-31, D-35, D-46, D-47).
+ */
 interface ActionFeedback {
   /** Muda a cada aviso, para o leitor de tela anunciar mesmo texto repetido. */
   readonly id: number
@@ -99,14 +132,33 @@ interface ActionFeedback {
   readonly actions: readonly NoticeShortcut[]
   /** Tela (semana, dia e filtros) em que o aviso apareceu. */
   readonly viewKey: string
+  /** Aviso de criação: a consulta criada, para o "Ver consulta" (D-47, item 5). */
+  readonly created?: Appointment
+  /**
+   * Alerta de criação que falhou: os dados do "Revisar". Somem junto com o
+   * alerta (D-46, item 8).
+   */
+  readonly review?: ReviewDraft
 }
 
+/** O que o aviso guarda além do texto e dos botões. */
+type FeedbackExtras = Pick<ActionFeedback, 'created' | 'review'>
+
 /**
- * Para onde vai o foco depois que o desfazer responde (D-36, itens 4 e 5).
- * Decidido na resposta, aplicado depois de a tela desenhar o resultado.
+ * Foco decidido agora e aplicado depois de a tela desenhar o resultado: a
+ * resposta do desfazer (D-36, itens 4 e 5), a linha da consulta criada (D-47,
+ * item 3), o "Revisar" (D-46, item 7) e o "Ver consulta" (D-47, item 6).
  */
-type FocusAfterUndo =
-  | { readonly kind: 'appointment'; readonly id: Appointment['id'] }
+type PendingFocus =
+  | {
+      readonly kind: 'appointment'
+      readonly id: Appointment['id']
+      /**
+       * Tela (`viewKeyOf`) em que a consulta vai aparecer, quando a URL ainda
+       * vai mudar ("Ver consulta"): o foco espera a tela e a lista chegarem.
+       */
+      readonly viewKey?: string
+    }
   | { readonly kind: 'notice-action'; readonly actionId: string }
 
 /** Diálogo aberto sobre a agenda, com a consulta de quando foi aberto. */
@@ -127,6 +179,17 @@ type OpenDialog =
       readonly kind: 'shortcuts'
       /** Quem tinha o foco ao abrir a ajuda; recebe de volta ao fechar (D-41, item 5). */
       readonly returnFocusTo: Element | null
+    }
+  | {
+      readonly kind: 'new-appointment'
+      /** Relógio de quando o modal abriu (valores iniciais e mínimo da data, D-44). */
+      readonly openedAt: Date
+      readonly values: NewAppointmentInput
+      /**
+       * Aberto pelo "Revisar" (D-46, item 5): os erros da API e o botão que
+       * recebe o foco de volta. `null` quando aberto pelo cabeçalho.
+       */
+      readonly review: (ReviewDraft & { readonly actionId: string }) | null
     }
 
 /** Uma troca de semana: a anterior, a próxima ou a de hoje (D-14, D-37). */
@@ -254,6 +317,8 @@ export function AgendaScreen({
     applyAppointmentAction,
     undoCancellation,
     canUndoCancellation,
+    createAppointment,
+    canCreateAppointment,
     pendingIds,
     isPending,
   } = useAppointmentAction(api)
@@ -273,6 +338,7 @@ export function AgendaScreen({
     kind: ActionFeedback['kind'],
     message: string,
     actions: readonly NoticeShortcut[] = [],
+    extras: FeedbackExtras = {},
   ) {
     feedbackCount.current += 1
     setFeedback({
@@ -281,6 +347,7 @@ export function AgendaScreen({
       message,
       actions,
       viewKey: viewKeyOf(latestParams.current),
+      ...extras,
     })
   }
 
@@ -392,7 +459,28 @@ export function AgendaScreen({
     })
   }
 
-  function toNoticeAction(action: NoticeShortcut): NoticeAction {
+  function toNoticeAction(
+    action: NoticeShortcut,
+    feedback: ActionFeedback,
+  ): NoticeAction {
+    // "Ver consulta" e "Revisar" (D-46, D-47) não dependem do cache: a
+    // consulta pode estar noutra semana ou nem existir (a criação falhou).
+    if (action.kind === 'view' || action.kind === 'review') {
+      const id = noticeActionId(action)
+      return {
+        id,
+        label: action.label,
+        accessibleName: action.accessibleName,
+        disabled: false,
+        onActivate: () => {
+          if (action.kind === 'view' && feedback.created) {
+            showCreatedAppointment(feedback.created)
+          } else if (action.kind === 'review' && feedback.review) {
+            openReview(feedback.review, id)
+          }
+        },
+      }
+    }
     const pending = pendingIds.has(action.appointmentId)
     const appointment = cachedAppointment(action.appointmentId)
     // Desfazendo: o texto muda junto com o nome (D-36, item 3).
@@ -416,7 +504,7 @@ export function AgendaScreen({
   function noticeActionsOf(feedback: ActionFeedback): NoticeAction[] {
     return feedback.actions
       .filter((action) => action.kind !== 'undo' || canUndoCancellation)
-      .map(toNoticeAction)
+      .map((action) => toNoticeAction(action, feedback))
   }
 
   /**
@@ -442,7 +530,9 @@ export function AgendaScreen({
 
   // --- "Desfazer" do aviso de Cancelar (D-34 a D-36) ------------------------
   const alertRef = useRef<HTMLDivElement>(null)
-  const focusAfterUndo = useRef<FocusAfterUndo | null>(null)
+  const pendingFocus = useRef<PendingFocus | null>(null)
+  // Mudança de tela pedida e ainda não aplicada: ver `PendingParamsChange`.
+  const pendingChange = useRef<PendingParamsChange | null>(null)
 
   /**
    * Sem otimismo (D-35, item 5): a pílula continua "Cancelada" e o botão
@@ -470,7 +560,7 @@ export function AgendaScreen({
     undoCancellation(cancelled, getNow()).then(
       (restored) => {
         if (focusIsOnButton()) {
-          focusAfterUndo.current = { kind: 'appointment', id: restored.id }
+          pendingFocus.current = { kind: 'appointment', id: restored.id }
         }
         showFeedback('success', undoSuccessMessage(restored))
       },
@@ -480,7 +570,7 @@ export function AgendaScreen({
         if (focusIsOnButton()) {
           // Falha: o mesmo botão reaparece no alerta e o foco fica nele.
           // Recusa: sem botão, o foco vai para a consulta.
-          focusAfterUndo.current =
+          pendingFocus.current =
             failure.actions.length > 0
               ? { kind: 'notice-action', actionId }
               : { kind: 'appointment', id: appointmentId }
@@ -490,22 +580,29 @@ export function AgendaScreen({
     )
   }
 
-  // Aplica o foco do desfazer depois de a tela desenhar o resultado. A linha
-  // da consulta pode chegar numa renderização seguinte à do aviso (o cache e
-  // o aviso mudam em momentos diferentes): enquanto o cache já a tem na lista
-  // filtrada mas a tela ainda não, espera a próxima.
+  // Aplica o foco pendente depois de a tela desenhar o resultado. A linha da
+  // consulta pode chegar numa renderização seguinte à do aviso (o cache e o
+  // aviso mudam em momentos diferentes): enquanto o cache já a tem na lista
+  // filtrada mas a tela ainda não, espera a próxima. Com um diálogo aberto, a
+  // página é inerte: espera ele fechar.
   useEffect(() => {
-    const target = focusAfterUndo.current
-    if (!target) return
+    const target = pendingFocus.current
+    if (!target || dialog) return
     if (target.kind === 'notice-action') {
-      focusAfterUndo.current = null
+      pendingFocus.current = null
       findNoticeButton(target.actionId)?.focus()
+      return
+    }
+    if (target.viewKey !== undefined && target.viewKey !== viewKey) {
+      // A URL ainda não trouxe a tela da consulta; se outra mudança passou
+      // na frente (o Voltar do navegador), desiste.
+      if (!pendingChange.current) pendingFocus.current = null
       return
     }
     const card = titleRef.current?.closest('section')
     const button = findMenuButton(card, target.id)
     if (button) {
-      focusAfterUndo.current = null
+      pendingFocus.current = null
       button.focus()
       return
     }
@@ -513,11 +610,13 @@ export function AgendaScreen({
     const week = queryClient.getQueryData<Appointment[]>(
       agendaQueryKeys.week(current.week),
     )
-    const inList = filterAppointments(week ?? [], current).some(
+    // Semana ainda carregando ("Ver consulta" noutra semana): espera a lista.
+    if (!week) return
+    const inList = filterAppointments(week, current).some(
       (a) => a.id === target.id,
     )
     if (inList) return
-    focusAfterUndo.current = null
+    pendingFocus.current = null
     titleRef.current?.focus()
   })
 
@@ -583,8 +682,172 @@ export function AgendaScreen({
     }, 0)
   }
 
-  // Mudança pedida e ainda não aplicada: ver `PendingParamsChange`.
-  const pendingChange = useRef<PendingParamsChange | null>(null)
+  // --- Nova consulta (D-42 a D-48) -----------------------------------------
+  const newAppointmentButtonRef = useRef<HTMLButtonElement>(null)
+  // Sem a lista de profissionais, o campo Profissional não teria opções: o
+  // botão fica com aria-disabled e não abre (D-48, item 5).
+  const canOpenNewAppointment = professionalsQuery.data !== undefined
+
+  /** Abre pelo cabeçalho, com os valores iniciais da D-44. */
+  function openNewAppointment() {
+    if (!canOpenNewAppointment) return
+    const openedAt = getNow()
+    const initial = initialNewAppointmentValues(
+      params.day,
+      params.professionalId,
+      openedAt,
+    )
+    setDialog({
+      kind: 'new-appointment',
+      openedAt,
+      values: {
+        patientName: '',
+        ...initial,
+        // Filtro com um profissional que não está na lista: vem vazio.
+        professionalId: professionalsById.has(initial.professionalId)
+          ? initial.professionalId
+          : '',
+      },
+      review: null,
+    })
+  }
+
+  /** "Revisar": reabre com o que foi enviado e o erro da API (D-46, item 5). */
+  function openReview(review: ReviewDraft, actionId: string) {
+    setDialog({
+      kind: 'new-appointment',
+      openedAt: getNow(),
+      values: review.values,
+      review: { ...review, actionId },
+    })
+  }
+
+  /**
+   * Consultas da semana da data que a tela já tem, para o modal conferir o
+   * conflito (D-45, item 4). Semana fora do cache: nada, e só a API confere.
+   */
+  function cachedAppointmentsFor(date: string): readonly Appointment[] {
+    if (!isValidDayKey(date)) return []
+    return (
+      queryClient.getQueryData<Appointment[]>(
+        agendaQueryKeys.week(startOfWeek(date)),
+      ) ?? []
+    )
+  }
+
+  /** A consulta está na lista que a tela mostra agora (pelo cache). */
+  function isInCurrentList(appointmentId: string): boolean {
+    const current = latestParams.current
+    const week = queryClient.getQueryData<Appointment[]>(
+      agendaQueryKeys.week(current.week),
+    )
+    return filterAppointments(week ?? [], current).some(
+      (a) => a.id === appointmentId,
+    )
+  }
+
+  /** O foco está no ⋯ da consulta, ou se perdeu (o elemento saiu da tela). */
+  function focusIsOnRowOrLost(appointmentId: string): boolean {
+    const active = document.activeElement
+    if (!active || active === document.body || !active.isConnected) return true
+    const card = titleRef.current?.closest('section')
+    return active === findMenuButton(card, appointmentId)
+  }
+
+  /**
+   * Criação otimista (D-46): o modal fecha e a linha provisória já está no
+   * cache. O aviso de sucesso só vem com a resposta (D-47, item 4); falha e
+   * recusa tiram a linha e mostram o alerta com "Revisar".
+   */
+  function handleCreate(input: NewAppointmentInput, start: Date) {
+    // Criar de novo pelo "Revisar" tira o alerta na hora (D-46, item 5).
+    if (dialog?.kind === 'new-appointment' && dialog.review) setFeedback(null)
+    const { provisionalId, saved } = createAppointment({
+      input,
+      start,
+      now: getNow(),
+    })
+    closeDialog(() => {
+      // D-47, item 3: o ⋯ da linha nova, se ela aparece na lista (a linha
+      // pode chegar numa renderização seguinte); senão, "Nova consulta".
+      if (isInCurrentList(provisionalId)) {
+        pendingFocus.current = { kind: 'appointment', id: provisionalId }
+      } else {
+        newAppointmentButtonRef.current?.focus()
+      }
+    })
+
+    saved.then(
+      (created) => {
+        // A linha provisória dá lugar à definitiva (outro id, outro nó): o
+        // foco que estava nela passa para ela de novo.
+        if (focusIsOnRowOrLost(provisionalId)) {
+          pendingFocus.current = { kind: 'appointment', id: created.id }
+        }
+        // "Ver consulta" só quando ela não está na lista da tela (D-47, item 5).
+        showFeedback(
+          'success',
+          newAppointmentSuccessMessage(created),
+          isInCurrentList(created.id) ? [] : [viewShortcut(created)],
+          { created },
+        )
+      },
+      (error: unknown) => {
+        const review = reviewShortcut(provisionalId, input.patientName)
+        // D-46, item 7: o foco não se move, salvo se estava no ⋯ provisório,
+        // que deixou de existir; aí vai para o "Revisar".
+        if (focusIsOnRowOrLost(provisionalId)) {
+          pendingFocus.current = {
+            kind: 'notice-action',
+            actionId: noticeActionId(review),
+          }
+        }
+        const refusal = newAppointmentRefusal(error)
+        showFeedback(
+          'error',
+          newAppointmentFailureMessage(input.patientName, error),
+          [review],
+          {
+            review: {
+              values: input,
+              fieldError:
+                refusal?.field != null
+                  ? { field: refusal.field, message: refusal.message }
+                  : null,
+              topError:
+                refusal && refusal.field === null ? refusal.message : null,
+            },
+          },
+        )
+      },
+    )
+  }
+
+  /** Fechou sem criar: o foco volta a quem abriu (D-42; D-46, item 5). */
+  function closeNewAppointment(reviewActionId: string | null) {
+    closeDialog(() => {
+      const review = reviewActionId && findNoticeButton(reviewActionId)
+      if (review) review.focus()
+      else newAppointmentButtonRef.current?.focus()
+    })
+  }
+
+  /**
+   * "Ver consulta" (D-47, item 6): a semana e o dia dela, sem os filtros que
+   * a escondem, numa entrada nova do histórico. O foco vai para o ⋯ dela
+   * quando a tela e a lista chegarem.
+   */
+  function showCreatedAppointment(created: Appointment) {
+    const next = change((base) => showAppointmentParams(base, created))
+    pendingFocus.current = {
+      kind: 'appointment',
+      id: created.id,
+      viewKey: viewKeyOf(next),
+    }
+  }
+
+  // Mudança pedida e ainda não aplicada: ver `PendingParamsChange`. A ref é
+  // declarada lá em cima, junto de `pendingFocus`, cujo efeito também a lê.
   useEffect(() => {
     const pending = pendingChange.current
     if (!pending) return
@@ -628,22 +891,25 @@ export function AgendaScreen({
       replace = false,
       focused = null,
     }: { replace?: boolean; focused?: HTMLElement | null } = {},
-  ) {
+  ): AgendaParams {
     // Trocar de dia, semana ou filtro tira o aviso da ação (CA-109) e o
-    // foco que o desfazer ainda ia levar.
+    // foco que ainda ia ser levado.
     setFeedback(null)
-    focusAfterUndo.current = null
+    pendingFocus.current = null
     const pending = pendingChange.current
     const base = pending?.target ?? params
     const next = update(base)
     onParamsChange(next, { replace })
     // Nada muda na tela (T com hoje já selecionado e sem aviso): nada a esperar.
-    if (!pending && viewKeyOf(next) === viewKey && !visibleFeedback) return
+    if (!pending && viewKeyOf(next) === viewKey && !visibleFeedback) {
+      return next
+    }
     pendingChange.current = {
       target: next,
       passingThrough: [...(pending?.passingThrough ?? []), viewKeyOf(base)],
       focused,
     }
+    return next
   }
 
   /**
@@ -774,6 +1040,22 @@ export function AgendaScreen({
         >
           ?
         </button>
+        {/* Depois do "?" (D-48, item 1). No celular vai para uma linha própria,
+            de largura toda, abaixo do intervalo de datas (que também é
+            `order-last` e vem antes no DOM); no desktop fica na linha dos
+            botões. Só a ordem visual muda: o intervalo não recebe foco. */}
+        {canCreateAppointment && (
+          <button
+            ref={newAppointmentButtonRef}
+            type="button"
+            aria-haspopup="dialog"
+            aria-disabled={!canOpenNewAppointment || undefined}
+            className={`${primaryButtonClass} order-last basis-full desktop:order-none desktop:basis-auto`}
+            onClick={openNewAppointment}
+          >
+            Nova consulta
+          </button>
+        )}
       </header>
 
       <DayStrip
@@ -854,6 +1136,20 @@ export function AgendaScreen({
                 : focusMenuButton(dialog.appointment.id),
             )
           }
+        />
+      )}
+      {dialog?.kind === 'new-appointment' && (
+        <NewAppointmentDialog
+          professionals={professionals}
+          openedAt={dialog.openedAt}
+          getNow={getNow}
+          initialValues={dialog.values}
+          reviewing={dialog.review !== null}
+          initialFieldError={dialog.review?.fieldError ?? null}
+          initialTopError={dialog.review?.topError ?? null}
+          cachedAppointmentsFor={cachedAppointmentsFor}
+          onCreate={handleCreate}
+          onClose={() => closeNewAppointment(dialog.review?.actionId ?? null)}
         />
       )}
       {dialog?.kind === 'shortcuts' && (

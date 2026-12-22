@@ -5,6 +5,10 @@
  *
  * A semana é filtrada pelo dia em São Paulo (D-05), com as mesmas funções de
  * `lib/week.ts` usadas na tela. Consultas com `start` inválido nunca entram (D-11).
+ *
+ * `AgendaApi` é o único ponto de troca para um servidor de verdade: a tela só
+ * conhece esta interface. Um servidor real precisa conferir as mesmas regras
+ * (D-07, D-23 a D-26, D-42 a D-45) e responder com `ActionRefusedError`.
  */
 import { generateSeed } from '@/data/seed'
 import {
@@ -14,10 +18,15 @@ import {
 } from './appointment-rules'
 import { systemClock } from './clock'
 import {
+  buildNewAppointment,
+  validateNewAppointment,
+  type NewAppointmentField,
+  type NewAppointmentInput,
+} from './new-appointment'
+import {
   RESCHEDULE_MESSAGES,
   rescheduleStart,
   validateReschedule,
-  type RescheduleField,
 } from './reschedule'
 import type { Action, Appointment, Professional, Status } from './types'
 import { formatClinicTime, toDayKey, weekDays, type DayKey } from './week'
@@ -49,6 +58,19 @@ export interface AgendaApi {
    * ele, a tela não oferece o botão "Desfazer".
    */
   undoCancellation?(id: Appointment['id'], now: Date): Promise<Appointment>
+  /**
+   * Cria uma consulta (D-42): Aguardando confirmação, 30 minutos, sem
+   * telefone, com o id gerado aqui. Confere de novo o nome, o profissional e o
+   * horário válido com o `now` do clique e com todas as consultas (D-45); se a
+   * regra recusar, rejeita com `ActionRefusedError` com o `field` do erro.
+   *
+   * Opcional para APIs montadas à mão nos testes: sem ele, a tela não
+   * oferece o botão "Nova consulta".
+   */
+  createAppointment?(
+    input: NewAppointmentInput,
+    now: Date,
+  ): Promise<Appointment>
 }
 
 export interface ApplyActionOptions {
@@ -56,15 +78,19 @@ export interface ApplyActionOptions {
   readonly start: Date
 }
 
+/** Campo de um modal em que a recusa aparece: remarcar (D-23) ou nova consulta (D-45). */
+export type RefusedField = NewAppointmentField
+
 /**
  * A regra recusou a ação (por exemplo, o horário chegou com o menu aberto).
- * `message` é o `reason` da regra, pronto para a tela. Na remarcação, `field`
- * diz em qual campo do modal a mensagem aparece (D-23).
+ * `message` é o `reason` da regra, pronto para a tela. Na remarcação e na
+ * nova consulta, `field` diz em qual campo do modal a mensagem aparece (D-23,
+ * D-45, item 6).
  */
 export class ActionRefusedError extends Error {
-  readonly field?: RescheduleField
+  readonly field?: RefusedField
 
-  constructor(reason: string, field?: RescheduleField) {
+  constructor(reason: string, field?: RefusedField) {
     super(reason)
     this.name = 'ActionRefusedError'
     this.field = field
@@ -82,7 +108,7 @@ export interface FakeApiOptions {
   readonly random?: () => number
   /**
    * Com `true`, a falha sorteada vale só para as alterações
-   * (`applyAppointmentAction` e `undoCancellation`):
+   * (`applyAppointmentAction`, `undoCancellation` e `createAppointment`):
    * carregar profissionais e consultas nunca falha de propósito (D-29).
    */
   readonly failOnlyOnChanges?: boolean
@@ -100,9 +126,13 @@ function appointmentDay(appointment: Appointment): DayKey | null {
   return Number.isNaN(ms) ? null : toDayKey(ms)
 }
 
-/** A API fake sempre sabe desfazer um cancelamento. */
+/** Prefixo dos ids criados pela API fake: `nova-001`, `nova-002`... (D-42, item 4). */
+const NEW_ID_PREFIX = 'nova-'
+const NEW_ID_DIGITS = 3
+
+/** A API fake sempre sabe desfazer um cancelamento e criar consultas. */
 export type FakeAgendaApi = AgendaApi &
-  Required<Pick<AgendaApi, 'undoCancellation'>>
+  Required<Pick<AgendaApi, 'undoCancellation' | 'createAppointment'>>
 
 export function createFakeApi(options: FakeApiOptions): FakeAgendaApi {
   const {
@@ -121,6 +151,8 @@ export function createFakeApi(options: FakeApiOptions): FakeAgendaApi {
   // Status de antes de cada cancelamento aplicado por esta API, por id
   // (D-35, item 2). Consultas que já vieram canceladas nunca entram aqui.
   const statusBeforeCancel = new Map<Appointment['id'], Status>()
+  // Último número usado em `nova-NNN`, por instância (D-42, item 4).
+  let lastNewNumber = 0
 
   /**
    * Espera a latência e então devolve o valor ou rejeita com a falha simulada.
@@ -226,6 +258,39 @@ export function createFakeApi(options: FakeApiOptions): FakeAgendaApi {
     return { ...result.appointment }
   }
 
+  /** Próximo `nova-NNN` livre: pula um id que já exista nos dados. */
+  function nextNewId(): Appointment['id'] {
+    const taken = new Set(appointments.map((appointment) => appointment.id))
+    let id: string
+    do {
+      lastNewNumber += 1
+      id = `${NEW_ID_PREFIX}${String(lastNewNumber).padStart(NEW_ID_DIGITS, '0')}`
+    } while (taken.has(id))
+    return id
+  }
+
+  /**
+   * Confere a nova consulta com a mesma regra do modal (D-45), mas com todas
+   * as consultas desta API (o conflito vale em semanas que a tela não abriu),
+   * e só então gera o id e grava.
+   */
+  function create(input: NewAppointmentInput, now: Date): Appointment {
+    const result = validateNewAppointment(input, {
+      now,
+      professionals,
+      others: appointments,
+    })
+    if (!result.ok) throw new ActionRefusedError(result.message, result.field)
+    const created = buildNewAppointment({
+      id: nextNewId(),
+      patientName: result.patientName,
+      professionalId: input.professionalId,
+      start: result.start,
+    })
+    appointments = [...appointments, created]
+    return { ...created }
+  }
+
   function save(updated: Appointment) {
     appointments = appointments.map((appointment) =>
       appointment.id === updated.id ? updated : appointment,
@@ -256,6 +321,9 @@ export function createFakeApi(options: FakeApiOptions): FakeAgendaApi {
     },
     undoCancellation(id) {
       return respond(() => undoCancel(id), { isChange: true })
+    },
+    createAppointment(input, now) {
+      return respond(() => create(input, now), { isChange: true })
     },
   }
 }

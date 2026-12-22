@@ -52,10 +52,11 @@ export function WeekNav({
           <span aria-hidden="true">›</span>
         </button>
       </div>
-      {/* No celular o intervalo vai para a última linha, depois do botão
-          "?" (atalhos) que vem a seguir no cabeçalho (só a ordem visual muda; o
-          intervalo não recebe foco). No desktop tem a altura dos botões e
-          centraliza o texto, para ficar na mesma linha que ‹ Hoje › e "?". */}
+      {/* No celular o intervalo desce para uma linha própria, depois do botão
+          "?" (atalhos) que vem a seguir no cabeçalho; só "Nova consulta" fica
+          abaixo dele (D-48, item 4). Só a ordem visual muda: o intervalo não
+          recebe foco. No desktop tem a altura dos botões e centraliza o texto,
+          para ficar na mesma linha que ‹ Hoje ›, "?" e "Nova consulta". */}
       <p className="order-last basis-full font-mono text-caption text-ink-2 desktop:order-none desktop:ml-2 desktop:flex desktop:h-button desktop:basis-auto desktop:items-center">
         {rangeLabel}
       </p>

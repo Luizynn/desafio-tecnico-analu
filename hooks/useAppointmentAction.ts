@@ -11,6 +11,9 @@
  *   consulta no cache da semana de origem e no da de destino.
  * - Desfazer um cancelamento também espera a API (D-35, item 5), com o mesmo
  *   controle de pendentes: a pílula continua "Cancelada" até a resposta.
+ * - Criar uma consulta é otimista (D-46): ela entra no cache da semana com um
+ *   id provisório e, com a resposta, dá lugar à versão da API (sucesso) ou sai
+ *   (falha ou recusa).
  *
  * Mexer no cache (e não numa cópia) faz a lista, os filtros e a contagem da
  * faixa mudarem juntos, sem buscar a semana de novo.
@@ -19,6 +22,10 @@ import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ActionRefusedError, type AgendaApi } from '@/lib/api'
 import { applyAction } from '@/lib/appointment-rules'
+import {
+  buildNewAppointment,
+  type NewAppointmentInput,
+} from '@/lib/new-appointment'
 import type { Action, Appointment } from '@/lib/types'
 import { startOfWeek, toDayKey, weekDays, type DayKey } from '@/lib/week'
 import { agendaQueryKeys } from './useAppointments'
@@ -40,6 +47,28 @@ export interface AppointmentActionCallbacks {
    */
   readonly onOptimisticUpdate?: () => void
 }
+
+export interface NewAppointmentVariables {
+  /** Os campos do modal, com o nome já normalizado (D-43, item 2). */
+  readonly input: NewAppointmentInput
+  /** Início já validado (D-45), para a linha provisória. */
+  readonly start: Date
+  /** O "agora" do clique em "Criar consulta" (D-44, item 5). */
+  readonly now: Date
+}
+
+export interface NewAppointmentRequest {
+  /** Id provisório da linha que entrou na lista antes da resposta (D-46, item 1). */
+  readonly provisionalId: Appointment['id']
+  /** Resolve com a consulta da API; rejeita depois de tirá-la do cache. */
+  readonly saved: Promise<Appointment>
+}
+
+/**
+ * Prefixo do id provisório. Só a tela usa: nunca vai para a API, e o id
+ * definitivo vem dela (D-42, item 4).
+ */
+const PROVISIONAL_ID_PREFIX = 'provisoria-'
 
 /** A consulta já tem uma ação salvando (D-27, item 9). */
 export class ActionInProgressError extends Error {
@@ -80,6 +109,7 @@ export function useAppointmentAction(api: AgendaApi) {
     () => new Set(),
   )
   const pendingRef = useRef(new Set<string>())
+  const provisionalCount = useRef(0)
 
   function setPending(id: string, pending: boolean) {
     if (pending) pendingRef.current.add(id)
@@ -218,6 +248,77 @@ export function useAppointmentAction(api: AgendaApi) {
     return applyAndWait(cancelled, () => undo.call(api, cancelled.id, now))
   }
 
+  /** Troca a lista da semana no cache, se ela estiver lá. */
+  function updateWeek(
+    weekStart: DayKey,
+    update: (list: Appointment[]) => Appointment[],
+  ) {
+    queryClient.setQueryData<Appointment[]>(
+      agendaQueryKeys.week(weekStart),
+      (list) => list && update(list),
+    )
+  }
+
+  /**
+   * Cria a consulta (D-46). A linha provisória entra no cache da semana dela
+   * na hora (se essa semana estiver no cache) e fica pendente ("Salvando…",
+   * ⋯ com `aria-disabled`). Várias criações podem correr juntas; cada uma
+   * mexe só na própria linha (item 10).
+   */
+  function createAppointment({
+    input,
+    start,
+    now,
+  }: NewAppointmentVariables): NewAppointmentRequest {
+    const create = api.createAppointment
+    if (!create) throw new Error('Esta API não cria consultas')
+    provisionalCount.current += 1
+    const provisional = buildNewAppointment({
+      id: `${PROVISIONAL_ID_PREFIX}${provisionalCount.current}`,
+      patientName: input.patientName,
+      professionalId: input.professionalId,
+      start,
+    })
+    const weekStart = startOfWeek(toDayKey(start))
+    const withoutProvisional = (list: Appointment[]) =>
+      list.filter((appointment) => appointment.id !== provisional.id)
+
+    // Até o primeiro `await`, roda no mesmo instante do clique: sem busca em
+    // andamento, a linha já está no cache quando o modal fecha.
+    const saved = (async () => {
+      setPending(provisional.id, true)
+      try {
+        // Como na D-27: uma busca em andamento traria a semana sem a linha nova.
+        const weekKey = agendaQueryKeys.week(weekStart)
+        if (queryClient.isFetching({ queryKey: weekKey })) {
+          await queryClient.cancelQueries({ queryKey: weekKey })
+        }
+        updateWeek(weekStart, (list) => [...list, provisional])
+        try {
+          const created = await create.call(api, input, now)
+          // A versão da API toma o lugar da provisória, na mesma posição.
+          updateWeek(weekStart, (list) =>
+            list.some((appointment) => appointment.id === provisional.id)
+              ? list.map((appointment) =>
+                  appointment.id === provisional.id ? created : appointment,
+                )
+              : replaceInWeek(list, created, weekStart),
+          )
+          return created
+        } catch (error) {
+          updateWeek(weekStart, withoutProvisional)
+          throw error
+        }
+      } finally {
+        setPending(provisional.id, false)
+      }
+    })()
+    return { provisionalId: provisional.id, saved }
+  }
+
+  /** A API sabe criar consultas (D-42). */
+  const canCreateAppointment = typeof api.createAppointment === 'function'
+
   /** A API sabe desfazer um cancelamento (D-35). */
   const canUndoCancellation = typeof api.undoCancellation === 'function'
 
@@ -230,6 +331,8 @@ export function useAppointmentAction(api: AgendaApi) {
     applyAppointmentAction,
     undoCancellation,
     canUndoCancellation,
+    createAppointment,
+    canCreateAppointment,
     pendingIds,
     isPending,
   }
