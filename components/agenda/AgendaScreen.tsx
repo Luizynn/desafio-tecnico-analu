@@ -21,6 +21,8 @@ import {
   actionFailureMessage,
   actionSuccessMessage,
   focusTargetAfterAction,
+  successNoticeActions,
+  type SuccessNoticeAction,
 } from '@/lib/action-feedback'
 import {
   clearFilters,
@@ -38,6 +40,11 @@ import type { Clock } from '@/lib/clock'
 import type { Action, Appointment, Professional } from '@/lib/types'
 import { changeWeek, toAgendaSearch, type AgendaParams } from '@/lib/url-state'
 import { todayKey, weekDays, type DayKey } from '@/lib/week'
+import {
+  ActionNotice,
+  noticeActionSelector,
+  type NoticeAction,
+} from './ActionNotice'
 import { AppointmentList, type ListState } from './AppointmentList'
 import { CancelDialog } from './CancelDialog'
 import { RescheduleDialog } from './RescheduleDialog'
@@ -69,12 +76,14 @@ export interface AgendaScreenProps {
 
 const NO_PROFESSIONALS: readonly Professional[] = []
 
-/** Aviso depois de uma ação do menu (D-19, D-27, D-28). */
+/** Aviso depois de uma ação do menu (D-19, D-27, D-28, D-31). */
 interface ActionFeedback {
   /** Muda a cada aviso, para o leitor de tela anunciar mesmo texto repetido. */
   readonly id: number
   readonly kind: 'success' | 'error'
   readonly message: string
+  /** Atalhos do aviso de sucesso (só "Não compareceu" tem, D-31). */
+  readonly actions: readonly SuccessNoticeAction[]
   /** Tela (semana, dia e filtros) em que o aviso apareceu. */
   readonly viewKey: string
 }
@@ -87,6 +96,11 @@ type OpenDialog =
       readonly appointment: Appointment
       /** Relógio de quando o modal abriu (sugestão e validação, D-23). */
       readonly now: Date
+      /**
+       * Quem abriu: o ⋯ da consulta ou o botão "Remarcar" do aviso. Fechar
+       * sem salvar devolve o foco a ele (D-32, item 6).
+       */
+      readonly openedFrom: 'menu' | 'notice'
     }
 
 /** Identifica o que está na tela: trocar dia, semana ou filtro some com o aviso. */
@@ -195,12 +209,17 @@ export function AgendaScreen({
   // O aviso só vale para a tela em que apareceu (CA-109).
   const visibleFeedback = feedback?.viewKey === viewKey ? feedback : null
 
-  function showFeedback(kind: ActionFeedback['kind'], message: string) {
+  function showFeedback(
+    kind: ActionFeedback['kind'],
+    message: string,
+    actions: readonly SuccessNoticeAction[] = [],
+  ) {
     feedbackCount.current += 1
     setFeedback({
       id: feedbackCount.current,
       kind,
       message,
+      actions,
       viewKey: viewKeyOf(latestParams.current),
     })
   }
@@ -276,10 +295,66 @@ export function AgendaScreen({
     }
     if (action === 'reschedule') {
       // D-23: a nova data é escolhida no modal.
-      setDialog({ kind: 'reschedule', appointment, now: getNow() })
+      setDialog({
+        kind: 'reschedule',
+        appointment,
+        now: getNow(),
+        openedFrom: 'menu',
+      })
       return
     }
     handleAction(appointment, action)
+  }
+
+  // --- Atalho "Remarcar" do aviso de "Não compareceu" (D-31 a D-33) --------
+  const noticeRef = useRef<HTMLDivElement>(null)
+
+  /**
+   * A consulta do atalho sai do cache da semana pelo id, não da lista
+   * filtrada: ela pode ter saído da lista pelo filtro (D-33) e a versão do
+   * cache é a que a API devolveu (D-31, item 4).
+   */
+  function cachedAppointment(appointmentId: string): Appointment | undefined {
+    return appointments?.find((a) => a.id === appointmentId)
+  }
+
+  function openRescheduleFromNotice(appointmentId: string) {
+    // Salvando outra ação ou fora do cache: o botão não faz nada (D-31,
+    // item 5; D-33). A ref de pendentes responde antes de renderizar de novo.
+    if (isPending(appointmentId)) return
+    const appointment = cachedAppointment(appointmentId)
+    if (!appointment) return
+    setDialog({
+      kind: 'reschedule',
+      appointment,
+      now: getNow(),
+      openedFrom: 'notice',
+    })
+  }
+
+  function toNoticeAction(action: SuccessNoticeAction): NoticeAction {
+    return {
+      id: `${action.kind}:${action.appointmentId}`,
+      label: action.label,
+      accessibleName: action.accessibleName,
+      disabled:
+        pendingIds.has(action.appointmentId) ||
+        !cachedAppointment(action.appointmentId),
+      onActivate: () => openRescheduleFromNotice(action.appointmentId),
+    }
+  }
+
+  /**
+   * Fechou o modal aberto pelo aviso sem salvar: o foco volta ao botão que o
+   * abriu (D-32, item 6). Se o aviso já mudou nesse meio-tempo, vale o ⋯ da
+   * consulta (ou o título do card).
+   */
+  function focusNoticeAction(appointmentId: string) {
+    const button = noticeRef.current?.querySelector<HTMLElement>(
+      noticeActionSelector(`reschedule:${appointmentId}`),
+    )
+    if (button) button.focus()
+    else focusMenuButton(appointmentId)
   }
 
   /**
@@ -315,7 +390,12 @@ export function AgendaScreen({
           moveFocusAfterAction(appointment.id, previousIds),
       },
     ).then(
-      (saved) => showFeedback('success', actionSuccessMessage(saved, action)),
+      (saved) =>
+        showFeedback(
+          'success',
+          actionSuccessMessage(saved, action),
+          successNoticeActions(saved, action),
+        ),
       (error: unknown) => {
         // Segunda ação na mesma consulta: só é ignorada (D-27, item 9).
         if (error instanceof ActionInProgressError) return
@@ -421,21 +501,17 @@ export function AgendaScreen({
         }}
       />
 
-      {/* Sucesso em role="status" (D-19). A região fica sempre montada, vazia
-          e sem ocupar espaço quando não há aviso: alguns leitores de tela não
-          anunciam uma região viva que já nasce preenchida. Só o texto de
-          dentro muda; a `key` nova troca o nó e faz o leitor anunciar de novo
-          um texto repetido. */}
-      <div role="status">
-        {visibleFeedback?.kind === 'success' && (
-          <p
-            key={visibleFeedback.id}
-            className="rounded-control border border-green-line bg-green-soft px-3.5 py-2.5 text-green"
-          >
-            {visibleFeedback.message}
-          </p>
-        )}
-      </div>
+      {/* Sucesso em role="status" (D-19), com o atalho fora da região
+          (D-32, item 4). Fica entre a busca e o card, na ordem do Tab. */}
+      <ActionNotice
+        ref={noticeRef}
+        notice={visibleFeedback?.kind === 'success' ? visibleFeedback : null}
+        actions={
+          visibleFeedback?.kind === 'success'
+            ? visibleFeedback.actions.map(toNoticeAction)
+            : undefined
+        }
+      />
       {/* Falha e volta atrás em role="alert" (D-27, D-28). Diferente do status, o alerta é
           anunciado quando entra na página já com o texto, então ele só existe
           enquanto há falha (e a `key` nova repete o anúncio). */}
@@ -470,7 +546,11 @@ export function AgendaScreen({
           now={dialog.now}
           onSubmit={(start) => saveReschedule(dialog.appointment, start)}
           onClose={() =>
-            closeDialog(() => focusMenuButton(dialog.appointment.id))
+            closeDialog(() =>
+              dialog.openedFrom === 'notice'
+                ? focusNoticeAction(dialog.appointment.id)
+                : focusMenuButton(dialog.appointment.id),
+            )
           }
         />
       )}

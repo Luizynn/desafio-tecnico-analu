@@ -8,7 +8,6 @@ Situação de cada decisão:
 - **Aprovada**: já estava no plano de entrega.
 - **Pendente de aval**: decidida pela PM nesta fase. Vale como padrão até aprovar ou mudar.
 - **Substituída**: deixou de valer porque uma decisão mais nova tomou o lugar dela (indicada na própria decisão). O texto fica para histórico.
-- **Pendente de aval**: decidida pela PM nesta fase. Vale como padrão até aprovar ou mudar.
 
 Termos usados aqui:
 
@@ -412,3 +411,44 @@ Termos usados aqui:
 - **Motivo:** entre 640 e 759 px a faixa de 7 dias e os filtros em linha ficam apertados; trocar o corte agora mexeria em toda a tela da fase 3 sem ganho. 320 px é a largura da WCAG 1.4.10 (reflow) e 44 px é o alvo de toque já usado no projeto (`--spacing-touch`).
 - **Impacto no código:** nenhum token novo. Diálogo e modal nascem com as mesmas regras de largura do menu.
 - **Impacto nos testes:** CA-146 a CA-150 (história 04), no Playwright.
+
+## D-31. Botão "Remarcar" no aviso de "Não compareceu"
+
+- **Data:** 2026-12-21
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. Só o aviso de sucesso de "Não compareceu" (`mark_no_show`) ganha o botão. Confirmar, Cancelar, Realizada e Remarcar continuam com o aviso só de texto.
+  2. **Quando aparece:** junto com o aviso de sucesso, ou seja, só depois que a API confirma (D-27, item 4). Durante a atualização otimista não há botão. Na volta atrás (D-27, item 5) e na recusa pela regra (item 6) aparece o aviso de falha com `role="alert"`, sem botão.
+  3. **Quanto tempo fica:** o mesmo do aviso (D-19, item 3). Não some por tempo. Some quando a recepção troca de dia, de semana, de profissional, de status ou digita na busca, e é substituído pela próxima mensagem (sucesso ou falha de qualquer ação). Um aviso novo de "Não compareceu" traz o botão da nova consulta, e o anterior some.
+  4. **O que o botão faz:** abre o mesmo modal da D-23, com a versão atual da consulta no cache (a que a API devolveu, já "Não compareceu") e o `now` do clique no botão, que define a sugestão (D-09, D-12) e a validação. Daí em diante vale tudo da D-23: salvar, falha no modal, recusa por campo e aviso de remarcada (que não tem botão).
+  5. **Consulta salvando outra ação:** se a mesma consulta tiver uma ação em andamento (por exemplo, a recepção cancelou pelo menu antes de usar o atalho), o botão fica com `aria-disabled="true"`, continua focável e não abre o modal, como o ⋯ da D-27, item 9. Quando a resposta chega, o aviso é substituído e o botão some.
+  6. **Convivência com "Desfazer" (#38 a #40):** o aviso aceita até duas ações, no mesmo componente (`docs/design/aviso-com-acao.md`). No aviso de "Não compareceu", "Remarcar" vem primeiro e "Desfazer" depois. Usar uma das duas troca o aviso inteiro, e a outra some junto. O que o "Desfazer" faz e se ele tem prazo é decisão da seção 2 da história 05; se ela tiver prazo, precisa seguir a WCAG 2.2.1 sem fazer o "Remarcar" sumir antes do aviso.
+- **Motivo:** depois de uma falta, remarcar é o passo mais comum (D-03). O atalho poupa achar a linha de novo, o que importa quando a consulta saiu da lista pelo filtro. Mostrar o botão só depois da API evita oferecer remarcar uma falta que vai voltar atrás. Seguir a vida útil do aviso que já existe não cria um temporizador novo, mantém a WCAG 2.2.1 e não faz o botão sumir enquanto a recepção ainda está lendo. Usar a versão do cache e o `now` do clique evita sugerir data a partir de um retrato velho da consulta.
+- **Impacto no código:** o aviso de sucesso passa a guardar, além do texto, a ação opcional e o id da consulta. A ação só é criada no caminho de sucesso de `mark_no_show`. O botão abre o modal pelo mesmo caminho do item "Remarcar" do menu, lendo a consulta do cache pelo id. Nenhuma regra nova em `lib/appointment-rules.ts`.
+- **Impacto nos testes:** CA-151, CA-153, CA-157 e CA-159 a CA-161 (história 05).
+
+## D-32. Foco e teclado do botão "Remarcar" do aviso
+
+- **Data:** 2026-12-21
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **Não rouba o foco.** Quando o aviso aparece, o foco fica onde a D-19 e a D-27 deixaram (em geral o ⋯ da consulta, ou o título do card se ela saiu da lista). O botão só recebe foco se a recepção for até ele.
+  2. **Ordem do Tab:** o botão fica na ordem normal da página, onde o aviso está: depois do campo de busca e antes do card do dia.
+  3. **Nome acessível:** texto visível "Remarcar" e nome acessível "Remarcar consulta de {paciente}" (o nome começa pelo texto visível, WCAG 2.5.3). Assim, quem chega pelo Tab sabe de qual consulta é.
+  4. **Anúncio:** a região `role="status"` (sempre montada, como hoje) tem só o texto do aviso. O botão fica fora dela, logo depois no DOM, dentro da mesma caixa visual. O leitor de tela anuncia a mesma frase de hoje, sem ler o botão como parte da mensagem.
+  5. **Abrir:** clique, Enter ou Espaço abrem o modal com o foco em "Nova data" (D-23, item 2).
+  6. **Fechar sem salvar** (Voltar, Esc, clique no fundo): o foco volta para o botão "Remarcar" do aviso, que abriu o modal e continua na tela, porque nada mudou.
+  7. **Fechar por falha no modal:** a falha fica no modal (D-23, item 5); se depois a recepção fechar sem salvar, vale o item 6.
+  8. **Salvar com sucesso:** o aviso é substituído e o botão some, então o foco segue a D-19 pela lista de antes de salvar: o ⋯ da consulta se ela continua na lista (mesmo dia), senão o ⋯ da seguinte, senão o da anterior, senão o título do card. Se a consulta já não estava na lista quando o modal abriu (D-33), o foco vai para o título do card do dia.
+- **Motivo:** puxar o foco para o botão tiraria a recepção da lista, que é onde ela está trabalhando (WCAG 3.2.2); quem quer o atalho chega nele com um Tab a partir da busca ou com o mouse. Devolver o foco a quem abriu o modal é o padrão do WAI-ARIA para diálogos e, aqui, quem abriu foi o botão do aviso, não o ⋯. Deixar o botão fora da região viva mantém o anúncio igual ao de hoje.
+- **Impacto no código:** o fechamento do modal passa a saber de onde ele foi aberto (menu ou aviso) para devolver o foco. O cálculo do foco depois de salvar continua em `focusTargetAfterAction` (`lib/action-feedback.ts`), com o caso de a consulta não estar na lista de antes indo para o título.
+- **Impacto nos testes:** CA-151 a CA-156 e CA-158 (história 05).
+
+## D-33. Atalho com a consulta fora da lista pelo filtro
+
+- **Data:** 2026-12-21
+- **Situação:** Pendente de aval
+- **Decisão:** se a consulta sai da lista por causa do filtro ao virar "Não compareceu" (por exemplo, filtro "Confirmadas"), o aviso aparece com o botão do mesmo jeito, e o botão abre o modal dela normalmente. Os filtros não mudam, a tela não navega e, depois de salvar, o aviso de remarcada aparece e o foco vai para o título do card do dia (D-32, item 8). Se a consulta não existir mais no cache da semana (caso raro, por exemplo uma recarga da semana que a tirou), o botão fica com `aria-disabled="true"` e não abre nada.
+- **Motivo:** é justamente quando a linha sumiu que o atalho mais ajuda: sem ele, a recepção teria de trocar o filtro para achar a consulta. Mudar o filtro sozinho iria contra a D-19 (os filtros são escolha da recepção).
+- **Impacto no código:** o botão procura a consulta pelo id no cache da semana, não na lista filtrada.
+- **Impacto nos testes:** CA-158 (história 05).

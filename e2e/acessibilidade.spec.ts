@@ -6,7 +6,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { MENU_BUTTON, openBusiestDay, openMenuWithEnabled } from './helpers'
+import {
+  MENU_BUTTON,
+  markNoShowInPastWeek,
+  openBusiestDay,
+  openMenuWithEnabled,
+} from './helpers'
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
@@ -89,6 +94,13 @@ for (const [nome, width, height] of [
       await openBusiestDay(page)
       await openRescheduleDialog(page)
       await triggerRescheduleError(page)
+      await expectNoSeriousViolations(page)
+    })
+
+    test('aviso com o botão Remarcar sem violações sérias', async ({
+      page,
+    }) => {
+      await markNoShowInPastWeek(page)
       await expectNoSeriousViolations(page)
     })
 

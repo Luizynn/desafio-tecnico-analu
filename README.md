@@ -73,6 +73,8 @@ Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do d
   - **Modal de remarcar (#23):** "Nova data" e "Horário" já vêm com a sugestão (mesma hora 7 dias depois, pulando domingo e feriado). Recusa passado, domingo, feriado (com o nome), horário fora do atendimento (08:00 às 18:00, de 30 em 30 min, conforme a duração), o mesmo horário de agora e conflito com outra consulta do mesmo profissional. A mensagem aparece abaixo do campo, com `aria-invalid` e o foco nele. Remarcar espera a API ("Salvando…" no modal).
   - **Atualização otimista (#25):** Confirmar, Cancelar, Realizada e Não compareceu mudam a pílula, a lista e a contagem na hora, com "Salvando…" na linha. Se a API falhar, só aquela consulta volta e aparece "Não foi possível confirmar. A consulta voltou para Aguardando." (o texto muda com a ação). A simulação de falha liga com [`?falhas=1`](http://localhost:3000/?falhas=1): cerca de 1 em 5 alterações falha de propósito, com um aviso no topo e o link "Desligar simulação".
   - **Celular (#24):** de 320 px a 759 px a página não rola na horizontal (só a faixa de dias), todo controle tem 44×44 px, e menu, diálogo e modal cabem na tela com 8 px de margem, rolando por dentro se preciso. Screenshots em [`docs/screenshots/`](docs/screenshots/) (320, 375 e 414 px, com e sem o menu aberto).
+- **Extras (história 05):**
+  - **Remarcar depois de "Não compareceu" (#44 a #46):** quando a API confirma o "Não compareceu", o aviso de sucesso ganha o botão "Remarcar" (nome acessível "Remarcar consulta de {paciente}"), que abre o mesmo modal de remarcar com a data sugerida. Funciona mesmo se a consulta saiu da lista pelo filtro. O botão não rouba o foco, fica entre a busca e o card do dia na ordem do Tab, e fechar o modal sem salvar devolve o foco a ele. Com outra ação salvando na mesma consulta, ele fica com `aria-disabled` e não abre nada. O aviso continua sem sumir por tempo (D-19, D-31 a D-33). O componente do aviso (`components/agenda/ActionNotice.tsx`) aceita até duas ações e vai ser reaproveitado pelo "Desfazer".
 
 ## Regras do menu
 
@@ -131,6 +133,9 @@ Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código
 | D-28 | Textos de volta atrás: "Não foi possível {verbo}. A consulta voltou para {status}."                | Pendente                      |
 | D-29 | Simulação de falha só com `?falhas=1` (20% das alterações), com aviso no topo                      | Pendente                      |
 | D-30 | Layout de celular abaixo de 760 px, mínimo de 320 px e alvos de toque de 44 px                     | Pendente                      |
+| D-31 | Botão "Remarcar" só no aviso de sucesso de "Não compareceu", com a vida útil do aviso              | Pendente                      |
+| D-32 | O botão do aviso não rouba o foco, fica fora de `role="status"` e recebe o foco de volta do modal  | Pendente                      |
+| D-33 | O atalho funciona com a consulta fora da lista pelo filtro, sem mudar os filtros                   | Pendente                      |
 
 Decisões tomadas na implementação da fase 5, fora das D-xx:
 
@@ -199,6 +204,7 @@ A clínica fica em `America/Sao_Paulo` e o navegador pode estar em qualquer fuso
 - **Tudo que aparece na tela usa São Paulo:** horários, dia da consulta, semana (segunda a domingo, D-05), "Hoje", feriados e o modal de remarcar. A conversão fica em `lib/clinic-time.ts` (`toClinicWallClock`, `fromClinicWallClock`), com `Intl.DateTimeFormat` nativo e `timeZone: "America/Sao_Paulo"`, sem biblioteca de datas (D-01).
 - **"Já passou" compara instantes absolutos** (`start <= now`, D-01 e D-04), então o fuso do navegador não muda o resultado.
 - **Relógio injetado:** `lib/clock.ts` é o único lugar com `new Date()` sem argumento. Regras e telas recebem o `now`, e os testes passam um `now` fixo. Nos E2E, o relógio do navegador é fixado com `page.clock.install` em `e2e/fixtures.ts`.
+- **Ações do aviso** (extras): a lista de ações do aviso de sucesso sai de `successNoticeActions` (`lib/action-feedback.ts`); a tela só liga cada ação ao clique. Depois de salvar pelo atalho com a consulta fora da lista, `focusTargetAfterAction` manda o foco ao título do card (D-32, item 8).
 - **Testes em 3 fusos:** `npm run test:tz` roda a suíte inteira com `TZ=Asia/Tokyo` e depois com `TZ=America/New_York`. A CI roda `npm test` (fuso do runner, UTC) e `npm run test:tz`, então toda mudança é testada em 3 fusos.
 
 ## Arquitetura
@@ -227,7 +233,7 @@ __tests__/, e2e/  testes
 - **Integração (Vitest + Testing Library):** a tela com API fake e `now` fixo (carregando, vazio, erro, filtros, URL), o menu (ARIA, teclado, foco, itens desabilitados), as ações aplicadas (lista, contagem, foco e avisos), os diálogos de cancelar e remarcar, a atualização otimista com volta atrás e o aviso de simulação de falha. O `<dialog>` do jsdom é um stub (`__tests__/helpers/dialog-stub.ts`); a API dos testes segura cada resposta até o teste liberar ou derrubar, sem depender de relógio nem de sorte.
 - **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL e o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
 
-No total são 526 testes de unidade e integração (Vitest) e 44 testes E2E em 7 arquivos (Playwright).
+No total são 552 testes de unidade e integração (Vitest) e 49 testes E2E em 8 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx` e `e2e/extras.spec.ts`.
 
 ## Design
 
@@ -238,7 +244,7 @@ Protótipo no Figma Make: [Analu · Agenda com dropdown](https://www.figma.com/m
 ![Protótipo de desktop: barra lateral à esquerda, título "Agenda da semana" com os botões de semana anterior, Hoje e próxima, faixa de 7 dias com a quantidade de consultas, filtros de profissional, status e busca, e a lista de consultas do dia com pílula de status e botão ⋯ em cada linha.](docs/design/prototipo/preview-desktop.png)
 
 - Imagens do protótipo em [`docs/design/prototipo/`](docs/design/prototipo/) (desktop e celular).
-- Specs escritas a partir dele, usadas na implementação: [`docs/design/`](docs/design/) (`identidade.md`, `agenda.md`, `menu-acoes.md`, `dialogos.md`, `celular.md`). Onde a tela final diverge do protótipo, a decisão está em `docs/decisoes.md` ou na lista "Decisões tomadas na implementação da fase 5".
+- Specs escritas a partir dele, usadas na implementação: [`docs/design/`](docs/design/) (`identidade.md`, `agenda.md`, `menu-acoes.md`, `dialogos.md`, `celular.md` e, para os extras, `aviso-com-acao.md`). Onde a tela final diverge do protótipo, a decisão está em `docs/decisoes.md` ou na lista "Decisões tomadas na implementação da fase 5".
 
 ## Dados fictícios
 
@@ -272,7 +278,8 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 ## Próximos passos
 
 - **Faixa de dias entre 760 e 1000 px:** decidir se vale mudar o CA-150 para manter a faixa rolável nessa largura.
-- **Extras:** "Nova consulta" (#31 a #34), "Desfazer" (#38 a #40) e atalhos de teclado (#41 a #43).
+- **Extras:** "Desfazer" (#38 a #40), que reaproveita o aviso com ação do "Remarcar"; depois "Nova consulta" (#31 a #34) e atalhos de teclado (#41 a #43).
+- **Aval das decisões D-31 a D-33** (atalho de remarcar no aviso).
 - **Backend real:** ver "O que ficou de fora".
 
 ## Checklist de envio
