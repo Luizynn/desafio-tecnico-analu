@@ -506,9 +506,17 @@ test.describe('celular 375 px: todo dia abre (CA-252)', () => {
     const title = heading(page, 'Consultas · qua, 16 dez')
     await expect(title).toBeFocused()
     await expect(title).toBeInViewport()
+    // A contagem da grade não inclui as canceladas (D-50, item 2), que a
+    // lista do dia mostra, cada uma com o seu ⋯ como as outras.
+    const rows = page
+      .getByRole('region', { name: 'Consultas · qua, 16 dez' })
+      .getByRole('listitem')
+    await expect(
+      rows.filter({ hasNot: page.getByText('Cancelada', { exact: true }) }),
+    ).toHaveCount(count)
     await expect(
       page.getByRole('button', { name: /^Ações da consulta de / }),
-    ).toHaveCount(count)
+    ).toHaveCount(await rows.count())
     expect(search(page)).toBe('semana=2026-12-14&dia=2026-12-16')
 
     await page.goBack()

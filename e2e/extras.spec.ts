@@ -63,8 +63,30 @@ test('só com teclado: ⋯ → Não compareceu → Tab até "Remarcar" → modal
 
   await page.keyboard.press('Space')
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Salvar nova data' }).focus()
-  await page.keyboard.press('Enter')
+  // O horário sugerido (o mesmo de antes, no dia sugerido) pode já estar
+  // ocupado pelo mesmo profissional no seed: a API recusa, a mensagem de
+  // conflito aparece e o foco vai para "Horário" (D-23, item 4). Aí ↓ passa
+  // para o próximo horário da lista, até um livre. Com o relógio fixo e o
+  // seed determinístico, o caminho é sempre o mesmo; qualquer outro erro falha.
+  const time = dialog.getByLabel('Horário')
+  const conflict = dialog.getByText(
+    /já tem uma consulta das .+ neste dia\. Escolha outro horário\./,
+  )
+  for (let attempt = 0; ; attempt += 1) {
+    await dialog.getByRole('button', { name: 'Salvar nova data' }).focus()
+    await page.keyboard.press('Enter')
+    const outcome = await Promise.race([
+      dialog.waitFor({ state: 'detached' }).then(() => 'saved' as const),
+      conflict.waitFor({ state: 'visible' }).then(() => 'conflict' as const),
+    ])
+    if (outcome === 'saved') break
+    expect(attempt, 'horário livre na lista').toBeLessThan(10)
+    await expect(time).toBeFocused()
+    const before = await time.inputValue()
+    await page.keyboard.press('ArrowDown')
+    await expect(time).not.toHaveValue(before)
+    await expect(conflict).toHaveCount(0)
+  }
   await expect(dialog).toHaveCount(0)
   await expect(status).toContainText(`Consulta de ${patient} remarcada para `)
   await expect(shortcut).toHaveCount(0)
