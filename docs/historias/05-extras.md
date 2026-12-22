@@ -179,7 +179,7 @@ Então o alerta some na hora e, com a resposta, acontece o mesmo que no CA-257.
 
 ### Pendências
 
-- As decisões **D-31 a D-33 estão pendentes de aval**. Dependem delas: CA-151, CA-153, CA-157, CA-159 a CA-161 (D-31), CA-151 a CA-156 (D-32) e CA-158 (D-33).
+- As decisões **D-31 a D-33 foram aprovadas** (2026-12-22). Dependem delas: CA-151, CA-153, CA-157, CA-159 a CA-161 (D-31), CA-151 a CA-156 (D-32) e CA-158 (D-33).
 - D-31, item 6: substituído pela D-34, item 7 (seção 2). Como o "Desfazer" vale só para Cancelar, o aviso de "Não compareceu" continua só com "Remarcar"; nenhum aviso tem dois botões hoje.
 
 ---
@@ -326,8 +326,8 @@ E com `failureRate: 1` e `failOnlyOnChanges: true`, o desfazer falha com a mensa
 
 ### Pendências
 
-- As decisões **D-34 a D-36 estão pendentes de aval**. Dependem delas: CA-163, CA-168, CA-169, CA-173 e CA-174 (D-34), CA-165 a CA-167 e CA-170 a CA-172, CA-176, CA-177 (D-35), CA-163 a CA-165 e CA-170 a CA-172 (D-36).
-- A D-34 contraria o texto da issue #38 ("por alguns segundos"): o botão não tem prazo próprio. Precisa de aval explícito.
+- As decisões **D-34 a D-36 foram aprovadas** (2026-12-22). Dependem delas: CA-163, CA-168, CA-169, CA-173 e CA-174 (D-34), CA-165 a CA-167 e CA-170 a CA-172, CA-176, CA-177 (D-35), CA-163 a CA-165 e CA-170 a CA-172 (D-36).
+- A D-34 contraria o texto da issue #38 ("por alguns segundos"): o botão não tem prazo próprio. Aprovada como está em 2026-12-22.
 - A D-35 abre uma exceção controlada à D-07 (uma Cancelada volta a um status anterior), fora do menu e só pela operação de desfazer.
 
 ---
@@ -547,7 +547,7 @@ Resumo da D-41 para o designer e o engenheiro:
 
 ### Pendências
 
-- As decisões **D-37 a D-41 estão pendentes de aval**. Dependem delas: CA-178 a CA-183 e CA-191 (D-37), CA-184 a CA-188 (D-38), CA-195 e CA-196 (D-39), CA-189 e CA-190 (D-40), CA-183 e CA-192 a CA-194 (D-41).
+- As decisões **D-37 a D-41 foram aprovadas** (2026-12-22). Dependem delas: CA-178 a CA-183 e CA-191 (D-37), CA-184 a CA-188 (D-38), CA-195 e CA-196 (D-39), CA-189 e CA-190 (D-40), CA-183 e CA-192 a CA-194 (D-41).
 - A D-39 desliga também ← e →, que a WCAG 2.1.4 não exige (não são teclas de caractere). Foi escolhido um controle só, mais simples de explicar; se preferirem, as setas podem ficar fora do interruptor.
 - A D-41 põe o botão "?" também no celular, onde quase ninguém tem teclado físico. Sem ele, quem desligasse os atalhos num tablet com teclado não teria como religar.
 
@@ -792,7 +792,7 @@ E "Nova consulta" sai do item "Extra planejado, não feito" e de "Próximos pass
 
 ### Pendências
 
-- As decisões **D-42 a D-48 estão pendentes de aval**. Dependem delas: CA-200, CA-210, CA-211 e CA-223 (D-42), CA-204, CA-222 e CA-223 (D-43), CA-200 a CA-202 (D-44), CA-204 a CA-209, CA-222 e CA-223 (D-45), CA-210 e CA-215 a CA-219 (D-46), CA-210 e CA-212 a CA-214 (D-47), CA-199, CA-220, CA-221 e CA-224 (D-48).
+- As decisões **D-42 a D-48 foram aprovadas** (2026-12-22). Dependem delas: CA-200, CA-210, CA-211 e CA-223 (D-42), CA-204, CA-222 e CA-223 (D-43), CA-200 a CA-202 (D-44), CA-204 a CA-209, CA-222 e CA-223 (D-45), CA-210 e CA-215 a CA-219 (D-46), CA-210 e CA-212 a CA-214 (D-47), CA-199, CA-220, CA-221 e CA-224 (D-48).
 - A D-42 fixa a duração em 30 minutos e não oferece campo de duração. Se a "duração padrão da agenda" da issue #31 for outra, só a constante muda.
 - A D-44 deixa o horário inicial vazio, em vez do "primeiro horário livre" que a issue deixava em aberto.
 - A D-45 confere conflito na tela (com a semana em cache) só na nova consulta; o remarcar continua conferindo só na API. Se preferirem igualar, o remarcar muda junto e o CA-131 é revisto.
@@ -1106,14 +1106,14 @@ Então nenhuma cai em domingo nem em feriado (`isClinicClosed`, dia de São Paul
 
 ### Pendências
 
-- As decisões **D-49 a D-56 estão pendentes de aval**. Dependem delas: CA-227, CA-228, CA-232, CA-233 e CA-247 (D-49), CA-229 a CA-231, CA-245 e CA-247 (D-50), CA-239 a CA-242 (D-51), CA-232 e CA-235 a CA-238 (D-52), CA-226, CA-227 e CA-246 (D-53), CA-229, CA-242 e CA-244 (D-54), CA-246 (D-55), CA-234 e CA-243 a CA-245 (D-56).
-- A D-51, item 3, **diverge do texto da issue #50**, que fala em "filtros de profissional, status e busca valendo" na contagem do mês. Aqui só o profissional muda a contagem (D-13), e status e busca ficam escondidos no mês e guardados na URL. As alternativas seriam contar com todos os filtros, e aí o número do mês deixaria de bater com o da faixa, ou mostrar status e busca sem efeito. Precisa de aval explícito.
+- As decisões **D-49 a D-56 foram aprovadas** (2026-12-22). Dependem delas: CA-227, CA-228, CA-232, CA-233 e CA-247 (D-49), CA-229 a CA-231, CA-245 e CA-247 (D-50), CA-239 a CA-242 (D-51), CA-232 e CA-235 a CA-238 (D-52), CA-226, CA-227 e CA-246 (D-53), CA-229, CA-242 e CA-244 (D-54), CA-246 (D-55), CA-234 e CA-243 a CA-245 (D-56).
+- A D-51, item 3, **diverge do texto da issue #50**, que fala em "filtros de profissional, status e busca valendo" na contagem do mês. Aqui só o profissional muda a contagem (D-13), e status e busca ficam escondidos no mês e guardados na URL. As alternativas seriam contar com todos os filtros, e aí o número do mês deixaria de bater com o da faixa, ou mostrar status e busca sem efeito. Aprovada como está em 2026-12-22.
 - D-50, item 3: dia sem consulta não mostra texto na grade. A faixa continua mostrando "Nenhuma".
 - D-52, item 2: as setas param na borda da grade em vez de trocar de mês, como faz o calendário do APG; para trocar de mês pela grade, PageUp e PageDown.
 - D-53 amplia a D-48 (itens 1, 3 e 4): o grupo "Semana | Mês" vem antes de ‹ Hoje › e, no desktop estreito, pode ficar numa linha própria acima da navegação.
 - D-54: até 6 requisições ao abrir um mês; se um servidor real precisar de uma só, um método opcional por intervalo pode vir depois, sem mudar a tela.
 - A D-55 foi substituída pela D-57: no celular o mês é uma grade e todo dia abre.
-- As decisões **D-57 a D-59 estão pendentes de aval**. Dependem delas: CA-250 a CA-253 (D-57), CA-254 e CA-255 (D-58) e CA-256 (D-59).
+- As decisões **D-57 a D-59 foram aprovadas** (2026-12-22). Dependem delas: CA-250 a CA-253 (D-57), CA-254 e CA-255 (D-58) e CA-256 (D-59).
 - D-57: a semana no celular começa na segunda ("S T Q Q S S D", D-05), e não no domingo como na grafia "D S T Q Q S S" do pedido. A 320 px os dias têm cerca de 41 px de largura (exceção à D-30).
 - O README (seções de decisões e "Celular") precisa acompanhar as D-57 a D-59.
-- A **D-60 está pendente de aval**. Dependem dela: CA-257 a CA-260, que substituem o CA-125, o CA-131 e o CA-134 da história 04.
+- A **D-60 foi aprovada** (2026-12-22). Dependem dela: CA-257 a CA-260, que substituem o CA-125, o CA-131 e o CA-134 da história 04.

@@ -5,8 +5,7 @@ Cada decisão tem data, o que foi decidido, o motivo e o que muda no código e n
 
 Situação de cada decisão:
 
-- **Aprovada**: já estava no plano de entrega.
-- **Pendente de aval**: decidida pela PM nesta fase. Vale como padrão até aprovar ou mudar.
+- **Aprovada**: revista e aprovada. As D-01 a D-03 e a D-12 já estavam no plano de entrega; as D-04 a D-60 foram aprovadas em 2026-12-22.
 - **Substituída**: deixou de valer porque uma decisão mais nova tomou o lugar dela (indicada na própria decisão). O texto fica para histórico.
 
 Termos usados aqui:
@@ -52,7 +51,7 @@ Termos usados aqui:
 ## D-04. Consulta que começa exatamente agora conta como "já passou"
 
 - **Data:** 2026-12-18
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:** `isPast(appointment, now)` é verdadeiro quando `start <= now`. Quando `start === now`, a consulta já passou.
 - **Motivo:**
   1. Começou é o mesmo que já passou: no minuto marcado o paciente já devia estar na clínica, então pedir confirmação não faz mais sentido.
@@ -64,7 +63,7 @@ Termos usados aqui:
 ## D-05. A semana da clínica vai de segunda a domingo
 
 - **Data:** 2026-12-18
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:** a semana começa na **segunda-feira** e termina no **domingo**, com os dias contados no fuso `America/Sao_Paulo`. O botão "Hoje" leva para a semana que contém a data de hoje em São Paulo e seleciona esse dia. Uma consulta entra no dia (e na semana) da data do seu início em São Paulo, mesmo que no navegador ou em UTC seja outro dia.
 - **Motivo:** a clínica funciona principalmente de segunda a sexta (às vezes sábado). Começar na segunda deixa os dias úteis juntos e o fim de semana no final da faixa. Também é o padrão ISO 8601. Começar no domingo poria um dia quase sempre vazio no começo da faixa.
 - **Impacto no código (`lib/week.ts`):**
@@ -77,7 +76,7 @@ Termos usados aqui:
 ## D-06. Remarcar uma consulta "Confirmada" que já passou
 
 - **Data:** 2026-12-18
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:** vale a regra do enunciado. Remarcar fica habilitado e faz o mesmo que em qualquer outro caso (D-02): troca o início para a nova data e volta o status para "Aguardando confirmação". Não tem tratamento especial.
 - **Motivo:** o enunciado permite, e existem casos reais: o profissional se atrasou, o paciente chegou atrasado e não foi atendido, ou a consulta não aconteceu e a recepção ainda não marcou nada. Nesses casos, remarcar é uma alternativa a "Realizada" ou "Não compareceu", e quem escolhe é a recepção. Bloquear seria criar uma regra que o enunciado não tem.
 - **Impacto no código:** nenhum além da D-02 e da D-08.
@@ -111,7 +110,7 @@ Termos usados aqui:
 ## D-08. Ação escolhida, status resultante e revalidação
 
 - **Data:** 2026-12-18
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. Status resultante de cada ação: `confirm` vira `confirmed`. `cancel` vira `cancelled`. `mark_completed` vira `completed`. `mark_no_show` vira `no_show`. `reschedule` segue a D-02.
   2. O domínio confere a regra outra vez antes de aplicar a ação, usando o `now` do momento do clique. Se a ação não estiver habilitada (porque a tela ficou desatualizada ou o horário passou com o menu aberto), a consulta não muda e a função devolve um erro que a interface pode mostrar.
@@ -123,7 +122,7 @@ Termos usados aqui:
 ## D-09. A nova data de uma remarcação precisa estar no futuro
 
 - **Data:** 2026-12-18
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:** `applyAction(appointment, "reschedule", now, newStart)` só aceita `newStart > now`. Se a nova data for no passado ou igual a `now`, ou se `newStart` não for informado, a função devolve `ok: false` e a consulta não muda. Enquanto o modal (bônus) não existir, escolher Remarcar aplica direto uma data sugerida: a mesma hora, 7 dias depois do início atual. Se essa data também já tiver passado, usa a mesma hora 7 dias depois de hoje (em São Paulo). Quando o modal existir, ele mostra essa sugestão como valor inicial e o usuário escolhe a data final.
 - **Motivo:** remarcar para o passado criaria uma consulta "Aguardando confirmação" que já passou, o que não faz sentido. E o enunciado obriga Remarcar a mudar o status antes de o modal existir. Por isso precisamos de uma sugestão automática que não atrase a entrega do menu.
 - **Impacto no código:** validação dentro de `applyAction`, no caminho de `reschedule`. A sugestão de data fica numa função pura separada, `suggestRescheduleDate(appointment, now)`, que devolve um `Date`.
@@ -132,7 +131,7 @@ Termos usados aqui:
 ## D-10. O mock só gera consultas futuras Aguardando, Confirmadas ou Canceladas
 
 - **Data:** 2026-12-18
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:** os dados mockados só têm consultas no futuro com status `awaiting_confirmation`, `confirmed` ou `cancelled`. Não existem no mock consultas futuras `completed` (Realizada) ou `no_show` (Não compareceu). No passado, o mock pode ter qualquer um dos 5 status. Esta decisão substitui o critério da issue #4 que pedia "cada status em passado e futuro".
 - **Motivo:** uma consulta que ainda não aconteceu não pode ter sido realizada nem ter tido falta. Mostrar isso na agenda confundiria quem avalia a tela e pareceria um erro do produto. As duas combinações continuam cobertas pela regra: os testes de unidade da tabela D-07 (linhas 3 e 5) conferem que, se elas chegarem de uma API, o menu se comporta certo.
 - **Impacto no código:** o gerador do mock só sorteia esses 3 status para consultas com início depois do `now` usado na geração.
@@ -141,7 +140,7 @@ Termos usados aqui:
 ## D-11. Data inválida nunca derruba a tela
 
 - **Data:** 2026-12-18
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:** se o `start` de uma consulta ou a nova data de uma remarcação (`newStart`) não for uma data válida, a tela continua funcionando:
   1. Consulta com `start` inválido: `getAvailableActions` devolve as 5 ações desabilitadas, cada uma com um `reason` em português (por exemplo, "Data da consulta inválida"). O menu abre normalmente e mostra as ações desabilitadas.
   2. `applyAction` com consulta de `start` inválido, ou com `newStart` inválido em `reschedule`, devolve `{ ok: false, reason }` e não lança exceção. A consulta não muda.
@@ -165,7 +164,7 @@ Termos usados aqui:
 ## D-13. Contagem da faixa de dias
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:** o número de cada dia na faixa é a quantidade de consultas daquele dia (em São Paulo, D-05) que passam pelo **filtro de profissional**, **sem contar as canceladas**. O filtro de status e a busca **não** mudam a contagem.
 - **Motivo:**
   1. A faixa serve para responder "quão cheio está cada dia" e escolher para onde ir. Uma consulta cancelada não ocupa a agenda, então contar ela faria um dia parecer mais cheio do que está.
@@ -179,7 +178,7 @@ Termos usados aqui:
 ## D-14. Estado na URL: valores padrão, validação e histórico
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval. Ampliada pela D-49 (parâmetro `visao`, 2026-12-22); nada do que está aqui muda.
+- **Situação:** Aprovada (2026-12-22). Ampliada pela D-49 (parâmetro `visao`, 2026-12-22); nada do que está aqui muda.
 - **Decisão:** a URL é a fonte da verdade da tela. Parâmetros: `semana`, `dia`, `prof`, `status` e `q`.
   1. **Padrões:** `semana` = semana de hoje em São Paulo. `dia` = hoje, se hoje estiver na semana; senão, a segunda da semana. `prof=all`, `status=all`, `q` vazio.
   2. **Validação:** valor inválido cai para o padrão, sem mensagem de erro.
@@ -198,7 +197,7 @@ Termos usados aqui:
 ## D-15. Ordem da lista e consultas canceladas
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:** a lista do dia é ordenada pelo horário de início. Em empate, pelo nome do paciente (ordem alfabética em português, sem diferenciar acento e maiúscula), e depois pelo id, para a ordem ser sempre a mesma. Consultas canceladas **aparecem** na lista, com hora e nome riscados e a pílula "Cancelada". Elas só somem quando o filtro de status as exclui (qualquer status diferente de "Todos" e de "Canceladas").
 - **Motivo:** a recepção precisa saber que o horário foi cancelado (por exemplo, para encaixar outro paciente ou responder uma ligação). Esconder daria a impressão de horário livre sem explicação. O desempate deixa a tela e os testes previsíveis.
 - **Impacto no código:** ordenação numa função pura (por exemplo `sortAppointments`), usando `Date.parse(start)` e `localeCompare(..., 'pt-BR', { sensitivity: 'base' })`. O estilo riscado segue `docs/design/agenda.md`.
@@ -207,7 +206,7 @@ Termos usados aqui:
 ## D-16. Como a busca compara o nome do paciente
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:** a busca procura o termo **em qualquer parte** do nome do paciente, sem diferenciar maiúsculas e minúsculas e sem diferenciar acentos (inclui "ç" = "c"). Espaços nas pontas do termo são ignorados; um termo vazio ou só com espaços não filtra nada. A busca vale só para o dia selecionado e se soma aos filtros de profissional e status.
 - **Motivo:** a recepção digita rápido e muitas vezes sem acento ("jose", "conceicao"). Procurar em qualquer parte do nome acha o paciente pelo sobrenome também, que é como a recepção costuma perguntar.
 - **Impacto no código:** uma função pura de normalização (`normalize('NFD')`, remover as marcas diacríticas, `toLocaleLowerCase('pt-BR')`, `trim`) aplicada ao nome e ao termo, e `includes` para comparar.
@@ -238,7 +237,7 @@ Termos usados aqui:
 ## D-19. Depois da ação: lista, contagem, foco e aviso
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. Depois que a ação dá certo, a lista, os filtros e a contagem da faixa usam o novo status na hora (mesmas regras da D-13 e da D-15). Se a consulta deixa de passar pelo filtro atual (por exemplo, filtro "Aguardando confirmação" e a recepção confirma), ela **sai da lista na hora**. Os filtros não mudam sozinhos.
   2. Foco: o menu fecha e o foco volta para o ⋯ da mesma consulta. Se a consulta saiu da lista, o foco vai para o ⋯ da consulta que ficou no lugar dela (a seguinte); se ela era a última, para o ⋯ da anterior; se a lista ficou vazia, para o título do card do dia.
@@ -263,7 +262,7 @@ Termos usados aqui:
 ## D-21. Detalhes de teclado e foco do menu que o padrão deixa em aberto
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. As setas pulam itens desabilitados e dão a volta. Home e End vão para o primeiro e o último item **habilitado**.
   2. Se **todos** os itens estiverem desabilitados (consulta Cancelada, Realizada ou com data inválida), o menu abre mesmo assim, o foco vai para o primeiro item e as setas percorrem os itens desabilitados, para quem usa leitor de tela ouvir os motivos. Enter e Espaço não fazem nada.
@@ -278,7 +277,7 @@ Termos usados aqui:
 ## D-22. Cancelar pede confirmação num diálogo
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval. Substitui a D-18.
+- **Situação:** Aprovada (2026-12-22). Substitui a D-18.
 - **Decisão:**
   1. Escolher "Cancelar" no menu fecha o menu e abre um diálogo (`role="dialog"`, `aria-modal="true"`) com título "Cancelar a consulta?" e o texto "Consulta de {paciente} com {profissional}, {dia da semana}, {dia} {mês}, {hora}. Depois de cancelada, a consulta não pode mais ser alterada." Nada muda e nenhuma chamada à API é feita enquanto o diálogo está aberto.
   2. Botões: "Manter consulta" e "Cancelar consulta" (destrutivo). O foco inicial vai para "Manter consulta". Nenhum botão de fechar se chama só "Cancelar", para não confundir com a ação.
@@ -291,7 +290,7 @@ Termos usados aqui:
 ## D-23. Modal de remarcar com data e horário
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval. Substitui a D-17. O item 5 foi substituído pela D-60 (remarcar otimista, 2026-12-22), e o item 4 ganhou a conferência do conflito na tela (D-60, item 1).
+- **Situação:** Aprovada (2026-12-22). Substitui a D-17. O item 5 foi substituído pela D-60 (remarcar otimista, 2026-12-22), e o item 4 ganhou a conferência do conflito na tela (D-60, item 1).
 - **Decisão:**
   1. Escolher "Remarcar" abre um modal (`role="dialog"`, `aria-modal="true"`, mesmo foco preso da D-22) com título "Remarcar consulta" e o texto "Consulta de {paciente} com {profissional}, marcada para {dia da semana}, {dia} {mês}, {hora}.".
   2. Campos: "Nova data" (data, mínimo hoje em São Paulo) e "Horário" (lista com os horários da D-24). Os dois vêm preenchidos com `suggestRescheduleDate(appointment, now)` (D-09, D-12), em São Paulo. O foco inicial vai para "Nova data". Data e horário são sempre de São Paulo, seja qual for o fuso do navegador (D-01).
@@ -312,7 +311,7 @@ Termos usados aqui:
 ## D-24. Horários válidos ao remarcar
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. A clínica atende das 08:00 às 18:00, de segunda a sábado, com a mesma faixa no sábado. São os valores que o seed já usa (`OPENING_HOUR = 8`, `CLOSING_HOUR = 18` em `data/seed.ts`, início em :00 ou :30, nada passando das 18:00).
   2. A lista de horários vai de 08:00 até o último início em que a consulta termina até 18:00, de 30 em 30 minutos. A duração não muda ao remarcar. Exemplos: 30 min vai de 08:00 a 17:30 (20 opções); 45 min e 60 min, de 08:00 a 17:00 (19 opções).
@@ -326,7 +325,7 @@ Termos usados aqui:
 ## D-25. Remarcar para domingo ou feriado é bloqueado
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:** a nova data não pode cair num dia em que a clínica não atende (`isClinicClosed`, D-12). Textos, abaixo de "Nova data":
   - Domingo: "A clínica não atende aos domingos. Escolha outro dia."
   - Feriado: "{dd/mm} é feriado ({nome}). Escolha outro dia." (por exemplo "25/12 é feriado (Natal). Escolha outro dia."). O nome vem de `holidayName`.
@@ -339,7 +338,7 @@ Termos usados aqui:
 ## D-26. Conflito com o mesmo profissional bloqueia a remarcação
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. Há conflito quando o intervalo da nova data, `[início, início + duração)`, se sobrepõe ao de outra consulta do **mesmo profissional**. Intervalos que só encostam (uma termina 10:00, a outra começa 10:00) não conflitam.
   2. Não contam: a própria consulta, as consultas Canceladas (não ocupam a agenda, como na D-13) e consultas de outro profissional. Os outros status contam.
@@ -353,7 +352,7 @@ Termos usados aqui:
 ## D-27. Atualização otimista nas ações sem data
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval. Substitui os itens 1 e 2 da D-20; o item 3 dela continua aqui (item 6).
+- **Situação:** Aprovada (2026-12-22). Substitui os itens 1 e 2 da D-20; o item 3 dela continua aqui (item 6).
 - **Decisão:**
   1. Vale para Confirmar, Cancelar (depois do "Cancelar consulta" da D-22), Realizada e Não compareceu. Remarcar também é otimista, com as regras da D-60.
   2. Antes de mudar a tela, a ação é conferida com `applyAction` e o `now` do clique (D-08). Se for recusada, nada muda, nenhuma chamada à API é feita e aparece o `reason` com `role="alert"` (a pílula nunca pisca).
@@ -371,7 +370,7 @@ Termos usados aqui:
 ## D-28. Textos de falha e de volta atrás
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval. Substitui o texto do item 2 da D-20.
+- **Situação:** Aprovada (2026-12-22). Substitui o texto do item 2 da D-20.
 - **Decisão:**
   1. Volta atrás (D-27): "Não foi possível {verbo}. A consulta voltou para {status anterior}.", seguindo ao pé da letra o modelo do enunciado.
      - {verbo}: confirmar, cancelar, marcar como realizada, marcar como não compareceu.
@@ -388,7 +387,7 @@ Termos usados aqui:
 ## D-29. A simulação de falha liga com `?falhas=1`
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval. Substitui o item 4 da D-20.
+- **Situação:** Aprovada (2026-12-22). Substitui o item 4 da D-20.
 - **Decisão:**
   1. Por padrão a página não falha de propósito (`failureRate: 0`).
   2. Com `?falhas=1` na URL, as **alterações** (`applyAppointmentAction`) falham quando `random() < 0.2` (cerca de 1 em 5). Carregar profissionais e consultas nunca falha de propósito na página.
@@ -402,7 +401,7 @@ Termos usados aqui:
 ## D-30. Layout de celular abaixo de 760 px
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. A issue #24 fala em "abaixo de 640px". Mantemos o corte que a tela já usa, 760 px (`--breakpoint-desktop`, `docs/design/agenda.md`): tudo abaixo de 760 px é celular, o que inclui tudo abaixo de 640 px.
   2. Largura mínima suportada: 320 px. Em nenhuma largura a página rola na horizontal; só a faixa de dias rola, e o dia selecionado é rolado para a vista ao carregar e ao trocar de semana.
@@ -415,7 +414,7 @@ Termos usados aqui:
 ## D-31. Botão "Remarcar" no aviso de "Não compareceu"
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval. O item 6 foi substituído pela D-34, item 7 (2026-12-21).
+- **Situação:** Aprovada (2026-12-22). O item 6 foi substituído pela D-34, item 7 (2026-12-21).
 - **Decisão:**
   1. Só o aviso de sucesso de "Não compareceu" (`mark_no_show`) ganha o botão. Confirmar, Cancelar, Realizada e Remarcar continuam com o aviso só de texto.
   2. **Quando aparece:** junto com o aviso de sucesso, ou seja, só depois que a API confirma (D-27, item 4). Durante a atualização otimista não há botão. Na volta atrás (D-27, item 5) e na recusa pela regra (item 6) aparece o aviso de falha com `role="alert"`, sem botão.
@@ -430,7 +429,7 @@ Termos usados aqui:
 ## D-32. Foco e teclado do botão "Remarcar" do aviso
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. **Não rouba o foco.** Quando o aviso aparece, o foco fica onde a D-19 e a D-27 deixaram (em geral o ⋯ da consulta, ou o título do card se ela saiu da lista). O botão só recebe foco se a recepção for até ele.
   2. **Ordem do Tab:** o botão fica na ordem normal da página, onde o aviso está: depois do campo de busca e antes do card do dia.
@@ -447,7 +446,7 @@ Termos usados aqui:
 ## D-33. Atalho com a consulta fora da lista pelo filtro
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:** se a consulta sai da lista por causa do filtro ao virar "Não compareceu" (por exemplo, filtro "Confirmadas"), o aviso aparece com o botão do mesmo jeito, e o botão abre o modal dela normalmente. Os filtros não mudam, a tela não navega e, depois de salvar, o aviso de remarcada aparece e o foco vai para o título do card do dia (D-32, item 8). Se a consulta não existir mais no cache da semana (caso raro, por exemplo uma recarga da semana que a tirou), o botão fica com `aria-disabled="true"` e não abre nada.
 - **Motivo:** é justamente quando a linha sumiu que o atalho mais ajuda: sem ele, a recepção teria de trocar o filtro para achar a consulta. Mudar o filtro sozinho iria contra a D-19 (os filtros são escolha da recepção).
 - **Impacto no código:** o botão procura a consulta pelo id no cache da semana, não na lista filtrada.
@@ -456,7 +455,7 @@ Termos usados aqui:
 ## D-34. "Desfazer" só depois de Cancelar, sem prazo próprio
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval. Substitui o item 6 da D-31.
+- **Situação:** Aprovada (2026-12-22). Substitui o item 6 da D-31.
 - **Decisão:**
   1. **Escopo:** só o aviso de sucesso de Cancelar ganha o botão "Desfazer". Confirmar, Realizada, Não compareceu e Remarcar não têm desfazer.
   2. **Quando aparece:** junto com o aviso "Consulta de {paciente} cancelada.", ou seja, só depois que a API confirma o cancelamento (D-27, item 4). Durante a atualização otimista não há botão; na volta atrás e na recusa (D-27, itens 5 e 6) aparece o aviso de falha, sem botão.
@@ -478,7 +477,7 @@ Termos usados aqui:
 ## D-35. O que o "Desfazer" faz: volta ao status anterior, guardado pela API
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval. Abre uma exceção controlada à D-07.
+- **Situação:** Aprovada (2026-12-22). Abre uma exceção controlada à D-07.
 - **Decisão:**
   1. **Modelo:** o desfazer **não é uma ação do menu** e não entra em `ACTIONS`, `getAvailableActions` nem na tabela da D-07 (uma Cancelada continua com as 5 ações desabilitadas). É uma operação à parte, com uma função pura em `lib/appointment-rules.ts` (`undoCancellation(appointment, previousStatus)`, nome sugerido) que só aceita consulta `cancelled` e `previousStatus` em `awaiting_confirmation`, `confirmed` ou `no_show` (os únicos status de onde Cancelar sai, D-07), e devolve `{ ok, appointment | reason }` como a D-08. Data inválida dá `ok: false` (D-11).
   2. **Quem guarda o status anterior é a API**, não a tela. A API fake anota, a cada cancelamento que ela aplica, o status de antes daquela consulta. O desfazer manda só o id (método novo da `AgendaApi`, nome a cargo do planejamento). Sem anotação (consulta já cancelada nos dados, já desfeita, ou que não está cancelada), a API recusa com `ActionRefusedError("Este cancelamento não pode mais ser desfeito.")`. Desfazer com sucesso apaga a anotação. Assim a tela não consegue "desfazer" para um status qualquer, por exemplo Realizada.
@@ -499,7 +498,7 @@ Termos usados aqui:
 ## D-36. Foco e teclado do botão "Desfazer"
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. **Não rouba o foco**, como na D-32, item 1: quando o aviso aparece, o foco fica onde a D-19 e a D-27 deixaram.
   2. **Ordem do Tab** e **anúncio**: os da D-32, itens 2 e 4 (depois da busca, antes do card; a região `role="status"` só com o texto, o botão fora dela). Na falha, o mesmo vale para a região `role="alert"`.
@@ -514,7 +513,7 @@ Termos usados aqui:
 ## D-37. Os cinco atalhos de teclado e o que cada um faz
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. **← e →** fazem exatamente o que os botões "Semana anterior" e "Próxima semana" fazem, e **T** faz o que o botão "Hoje" faz: a mesma troca (`changeWeek`) com o mesmo relógio da tela. Vale tudo da D-14, item 3 (o dia vira a segunda da nova semana, ou hoje se for a semana atual; profissional, status e busca continuam), da D-14, item 6 (cada troca cria uma entrada no histórico) e da D-29 (`falhas` continua na URL). Uma troca pedida antes de a anterior chegar à tela parte da anterior (← ← rápido anda duas semanas), e o mesmo vale para dia, filtro e busca mudados logo depois de uma troca (ficam na semana nova). O aviso da ação some como no clique (CA-109, D-34, item 3). Se o botão mudar um dia, o atalho muda junto.
   2. **"Hoje" do T** é a data de hoje em São Paulo pelo relógio da tela, o mesmo que o botão "Hoje" e o destaque "HOJE" da faixa usam (D-05), seja qual for o fuso do navegador. T vale minúsculo e maiúsculo (Shift ou Caps Lock).
@@ -531,7 +530,7 @@ Termos usados aqui:
 ## D-38. Onde os atalhos não valem
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval. O item 5 vale também para a grade do mês (D-52, item 4, 2026-12-22).
+- **Situação:** Aprovada (2026-12-22). O item 5 vale também para a grade do mês (D-52, item 4, 2026-12-22).
 - **Decisão:** nenhum atalho vale, e a tecla faz o que faria sem eles, nestes casos:
   1. **Foco num campo de texto ou de escolha:** `input` de qualquer tipo, `textarea`, `select`, elemento editável (`contenteditable`) e elementos com papel `textbox`, `combobox`, `listbox`, `spinbutton` ou `slider`. Assim T, / e ? são escritos na busca e as setas andam o cursor.
   2. **Menu ⋯ aberto:** existe na página um botão com `aria-haspopup="menu"` e `aria-expanded="true"`, esteja o foco onde estiver. As teclas do menu (D-21) continuam iguais, e ← e → não fazem nada dentro dele.
@@ -547,7 +546,7 @@ Termos usados aqui:
 ## D-39. WCAG 2.1.4: um controle para desligar os atalhos, lembrado no navegador
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. Os atalhos vêm **ligados** por padrão.
   2. O painel de ajuda (D-41) tem a caixa de seleção **"Usar atalhos de teclado"**. Desmarcar desliga os cinco atalhos na hora, inclusive ← e →; marcar religa na hora, sem recarregar.
@@ -563,7 +562,7 @@ Termos usados aqui:
 ## D-40. Foco e anúncio depois de cada atalho
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval. Na visão do mês, o destino do foco perdido é o título do card do mês, e o anúncio é o da D-56 (D-52, item 5, 2026-12-22).
+- **Situação:** Aprovada (2026-12-22). Na visão do mês, o destino do foco perdido é o título do card do mês, e o anúncio é o da D-56 (D-52, item 5, 2026-12-22).
 - **Decisão:**
   1. **←, → e T:** o foco não se move, como no clique dos botões. Se o elemento com foco deixou de existir com a troca (o ⋯ de uma consulta que não está na nova lista, o botão do aviso que sumiu, "Limpar filtros"), o foco vai para o título do card do dia, o mesmo destino da D-19 com lista vazia. Se o foco estava no corpo da página, continua lá.
   2. **Anúncio:** a região `aria-live="polite"` que a tela já tem anuncia o resultado, igual ao clique nos botões (por exemplo "Nenhuma consulta em segunda, 21 de dezembro"). Nenhuma região nova, nenhum `role="alert"`. Se nada muda (T com hoje já selecionado), nada novo é anunciado.
@@ -576,7 +575,7 @@ Termos usados aqui:
 ## D-41. Painel de ajuda (?) e botão "?"
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval. Na visão do mês, os textos da lista do item 3 seguem a D-52, item 6 (2026-12-22).
+- **Situação:** Aprovada (2026-12-22). Na visão do mês, os textos da lista do item 3 seguem a D-52, item 6 (2026-12-22).
 - **Decisão:**
   1. **Botão visível:** "?", quadrado como ‹ e ›, logo depois do intervalo de datas, no cabeçalho da agenda, logo depois do grupo ‹ Hoje › na ordem do Tab e antes da faixa de dias, em todas as larguras (44×44 px no celular, D-30). Nome acessível "Atalhos de teclado" e dica (`title`) com o mesmo texto, para quem usa mouse; o "?" é um símbolo, como ‹ e ›, e não um rótulo de texto para a WCAG 2.5.3. Tem `aria-haspopup="dialog"`. O intervalo de datas tem a altura dos botões, para ficar alinhado com ‹ Hoje › e "?". Clique, Enter ou Espaço abrem o painel, com os atalhos ligados ou desligados.
   2. **Casco:** o painel usa o `ModalDialog` da D-22, sem mudanças nele: foco preso, resto da página inerte, Esc e clique no fundo fecham, regras de celular da D-30.
@@ -598,7 +597,7 @@ Termos usados aqui:
 ## D-42. Nova consulta: o que ela cria e o que fica de fora
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. O botão "Nova consulta" (D-48) abre um modal com quatro campos, nesta ordem: Paciente, Profissional, Data e Horário. Não há campo de duração, de telefone nem de status.
   2. **Duração:** 30 minutos, sempre. É o passo da lista de horários (`SLOT_MINUTES`, D-24) e a menor duração do seed. A "duração padrão da agenda" da issue #31 vira uma constante ao lado de `SLOT_MINUTES` em `lib/clinic-hours.ts` (nome sugerido `DEFAULT_APPOINTMENT_MINUTES`). A lista de horários do modal é `availableStartTimes(30)`: de 08:00 a 17:30, 20 opções (D-24, item 2). O modal mostra a duração na descrição (D-45).
@@ -614,7 +613,7 @@ Termos usados aqui:
 ## D-43. Paciente em texto livre, com regras de nome
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. "Paciente" é um campo de texto livre (`input type="text"`, `autocomplete="off"`), sem lista e sem sugestões.
   2. **Normalização:** ao criar, tira os espaços das pontas e junta espaços seguidos num só. Maiúsculas e acentos ficam como foram digitados. O nome normalizado é o que vai para a API, para a lista, para a busca (D-16) e para os avisos.
@@ -632,7 +631,7 @@ Termos usados aqui:
 ## D-44. Profissional e valores iniciais de data e horário
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. **Profissional:** um `select` com os profissionais de `listProfessionals`, na ordem da API, com a primeira opção vazia "Escolha o profissional". Valor inicial: o profissional do filtro, se o filtro não for "Todos"; senão, a opção vazia. O modal nunca escolhe o primeiro da lista por conta própria.
   2. **Data inicial:** parte do dia selecionado na faixa. Se ele for antes de hoje (em São Paulo), parte de hoje. Se for hoje e não sobrar nenhum horário da lista com início depois de `now` (D-04: às 17:30 em ponto, o horário de 17:30 já não serve), passa para amanhã. Depois avança enquanto a clínica estiver fechada no dia (`isClinicClosed`, D-12). Exemplos com `agora` = sexta 18 dez 14:00: quarta 16 dá sexta 18; sábado 19 dá sábado 19; domingo 20 dá segunda 21; sexta 25 (Natal) dá sábado 26. Com `agora` = sexta 17:45 e a sexta selecionada, dá sábado 19.
@@ -647,7 +646,7 @@ Termos usados aqui:
 ## D-45. Validação da nova consulta: ordem, mensagens e onde aparecem
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. **Modal:** título "Nova consulta" e descrição do diálogo "A consulta nasce como Aguardando confirmação e dura 30 minutos.". Campos "Paciente", "Profissional", "Data" e "Horário" (rótulos visíveis). Botões "Voltar" e "Criar consulta".
   2. **Ao clicar em "Criar consulta"** (ou apertar Enter num campo), a tela confere nesta ordem e mostra só o primeiro erro, como na D-23, item 4: texto abaixo do campo, com "!" além da cor, `aria-invalid="true"` e `aria-describedby` apontando para o texto, e o foco vai para o campo. O leitor de tela anuncia o nome do campo, o estado inválido e a mensagem quando o foco chega nele; não há região viva a mais, para não anunciar duas vezes. A mensagem some quando o campo muda. O modal não fecha e nada é enviado.
@@ -670,7 +669,7 @@ Termos usados aqui:
 ## D-46. Nova consulta otimista: enquanto salva, falha e recusa
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. **Na hora:** depois que a validação da D-45 passa, o modal fecha e a consulta entra no cache da semana dela, se essa semana estiver no cache, com id provisório e status "Aguardando confirmação". A lista, a ordem (D-15), os filtros (D-19, item 1) e a contagem da faixa (D-13) já a consideram. A linha mostra "Salvando…" e o ⋯ dela tem `aria-disabled="true"`. Antes de gravar, a busca em andamento daquela semana é cancelada, como na D-27.
   2. **Sucesso:** a versão que a API devolveu (com o id definitivo) toma o lugar da provisória, na mesma posição e sem tirar o foco da linha; "Salvando…" some e aparece o aviso da D-47.
@@ -690,7 +689,7 @@ Termos usados aqui:
 ## D-47. Depois de criar: filtros, tela, aviso e foco
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Na visão do mês, o item 6 também tira `visao` da URL (D-49, item 7; D-51, item 4, 2026-12-22).
+- **Situação:** Aprovada (2026-12-22). Na visão do mês, o item 6 também tira `visao` da URL (D-49, item 7; D-51, item 4, 2026-12-22).
 - **Decisão:**
   1. **Filtros valem:** se a consulta nova não passa pelo profissional, pelo status ou pela busca atuais, ela não aparece na lista (D-19, item 1), e os filtros não mudam sozinhos. A contagem da faixa segue a D-13: sobe no dia dela quando o filtro de profissional deixa, mesmo que o filtro de status ou a busca a escondam da lista.
   2. **Tela:** não navega sozinha para o dia ou a semana da consulta nova, como no remarcar (D-23, item 5).
@@ -705,7 +704,7 @@ Termos usados aqui:
 ## D-48. Botão "Nova consulta" no cabeçalho
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Os itens 1, 3 e 4 foram ampliados pela D-53 (controle "Semana | Mês" antes de ‹ Hoje ›, 2026-12-22); "Nova consulta" continua o último. O item 4 (celular) foi substituído pela D-58 (2026-12-22).
+- **Situação:** Aprovada (2026-12-22). Os itens 1, 3 e 4 foram ampliados pela D-53 (controle "Semana | Mês" antes de ‹ Hoje ›, 2026-12-22); "Nova consulta" continua o último. O item 4 (celular) foi substituído pela D-58 (2026-12-22).
 - **Decisão:**
   1. **Ordem:** último item do cabeçalho, depois do botão "?" no DOM e na ordem do Tab: ‹, Hoje, ›, "?", "Nova consulta" e, depois, a faixa de dias.
   2. **Nome e papel:** texto visível e nome acessível "Nova consulta" (o mesmo texto, WCAG 2.5.3), sem ícone, com `aria-haspopup="dialog"`. Estilo de botão principal (`primaryButtonClass`); é o único botão principal da tela fora dos diálogos.
@@ -720,7 +719,7 @@ Termos usados aqui:
 ## D-49. Visão do mês na URL: `visao=mes`, o mês vem do `dia`
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Amplia a D-14 (parâmetro novo) sem mudar nada do que ela já diz.
+- **Situação:** Aprovada (2026-12-22). Amplia a D-14 (parâmetro novo) sem mudar nada do que ela já diz.
 - **Decisão:**
   1. **Parâmetro:** `visao`. Só o valor `mes` liga a visão do mês. Sem o parâmetro, a tela é a visão da semana (padrão, nunca gravado). Qualquer outro valor (`semana`, `abc`, vazio) vale como semana, e a URL é corrigida sem `visao`, substituindo a entrada atual (D-14, itens 2 e 6).
   2. **Qual mês:** não há parâmetro de mês. O mês mostrado é o mês do `dia` (dia de São Paulo, D-05). `semana` e `dia` continuam lidos, validados e gravados como na D-14 também na visão do mês. Ordem na URL: `semana`, `dia`, `visao`, `prof`, `status`, `q`, `falhas`. Exemplo: `semana=2026-12-14&dia=2026-12-18&visao=mes`.
@@ -736,7 +735,7 @@ Termos usados aqui:
 ## D-50. O que cada dia da grade do mês mostra
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. **Grade:** de segunda a domingo (D-05), uma linha por semana que tem algum dia do mês: 4, 5 ou 6 linhas (fevereiro de 2027 tem 4, dezembro de 2026 tem 5, novembro de 2026 tem 6). Não há linhas a mais para completar 6. Os dias de outro mês que aparecem nas pontas ficam esmaecidos, mas mostram a contagem e podem ser abertos (D-49, item 5).
   2. **Contagem:** a mesma da faixa (D-13). Entram as consultas do dia em São Paulo que passam pelo filtro de profissional, sem as canceladas. O filtro de status e a busca não mudam o número. Consulta com `start` inválido não conta (D-11). A conta é a mesma da faixa, aplicada a cada semana da grade.
@@ -753,7 +752,7 @@ Termos usados aqui:
 ## D-51. O que fica e o que sai na visão do mês
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. **Saem** a faixa de dias e o card da lista do dia (pílulas de resumo, linhas e menu ⋯). **Entra** no lugar deles o card do mês, com o título `h2` "Consultas · dezembro de 2026" (recebe foco por programa, como o título do card do dia), o total (D-50, item 5) e a grade.
   2. **Cabeçalho:** o `h1` passa a ser "Agenda do mês" (na semana continua "Agenda da semana"). O intervalo mostra o mês por extenso e o ano, em minúsculas: "dezembro de 2026". Os botões ‹ e › passam a se chamar "Mês anterior" e "Próximo mês" (D-52, item 6).
@@ -775,7 +774,7 @@ Termos usados aqui:
 ## D-52. Teclado da grade do mês e convivência com os atalhos
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Amplia a D-38 (item 5), a D-40 (item 1) e a D-41 (item 3) para a visão do mês.
+- **Situação:** Aprovada (2026-12-22). Amplia a D-38 (item 5), a D-40 (item 1) e a D-41 (item 3) para a visão do mês.
 - **Decisão:**
   1. **Estrutura:** padrão de grade do WAI-ARIA (APG, "Grid" e "Date Picker Dialog"). `role="grid"` com o nome vindo do título do card ("Consultas · dezembro de 2026"). Uma linha de cabeçalho com "Seg" a "Dom" (`columnheader`, com o nome do dia por extenso para o leitor de tela). Cada dia é um `gridcell` com um botão dentro. A grade tem uma única parada de Tab (tabindex móvel): ao entrar, o foco vai para o dia do `dia` da URL; depois, para o último dia focado, enquanto o mês não muda. Tab de novo sai da grade.
   2. **Teclas com o foco na grade:**
@@ -800,7 +799,7 @@ Termos usados aqui:
 ## D-53. Controle "Semana | Mês" no cabeçalho
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Amplia a D-48, itens 1, 3 e 4 (o controle entra antes de ‹ Hoje ›). O item 5 (linhas do celular) foi ajustado pela D-58 (2026-12-22).
+- **Situação:** Aprovada (2026-12-22). Amplia a D-48, itens 1, 3 e 4 (o controle entra antes de ‹ Hoje ›). O item 5 (linhas do celular) foi ajustado pela D-58 (2026-12-22).
 - **Decisão:**
   1. **Padrão:** um grupo (`role="group"`, nome "Visão da agenda") com dois botões, "Semana" e "Mês", com `aria-pressed` (`true` no da visão atual). O texto visível é o nome acessível. São duas paradas de Tab. Clique, Enter ou Espaço no outro botão trocam a visão (D-49, item 3); no botão já pressionado, nada acontece. O foco fica no botão usado.
   2. **Por que não `radiogroup` nem abas:** um rádio nativo é um `input`, e com o foco nele os atalhos deixam de valer (D-38, item 1). Num grupo de rádios, as setas trocam a escolha, então cada seta trocaria a visão (com busca e entrada no histórico) e disputaria ← e → com os atalhos. Abas pedem um painel de conteúdo e as mesmas setas. Botões com `aria-pressed` são o padrão que a faixa de dias já usa (`docs/design/agenda.md`) e não disputam nenhuma tecla.
@@ -815,7 +814,7 @@ Termos usados aqui:
 ## D-54. A visão do mês busca as semanas, sem método novo na API
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. A grade busca cada semana que mostra com `listAppointments(weekStart)`, usando a mesma chave de cache da visão da semana (`agendaQueryKeys.week`), em paralelo: de 4 a 6 chamadas. Uma semana que já está no cache segue as mesmas regras de reuso e de nova busca do TanStack Query da visão da semana.
   2. A `AgendaApi` e a API fake não mudam.
@@ -848,7 +847,7 @@ Termos usados aqui:
 ## D-56. Carregando, erro, mês sem consultas e anúncio
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-22)
 - **Decisão:**
   1. **Carregando:** cada dia de uma semana que ainda não chegou mostra "…" (D-50, item 3). A grade fica com `aria-busy="true"` até todas as semanas chegarem, e o total não aparece. As semanas que chegam primeiro já mostram as contagens. No celular, linhas-esqueleto no lugar da lista até todas chegarem.
   2. **Erro:** se alguma semana falhar, os dias dela mostram "—". Acima da grade, dentro do card, aparece um bloco com `role="alert"`, com o título "Não foi possível carregar todas as consultas do mês", o texto "Verifique a conexão e tente de novo." e o botão "Tentar de novo", que busca de novo só as semanas que falharam. As outras semanas continuam com as contagens, o total não aparece e os dias continuam podendo ser abertos. Se todas falharem, o bloco é o mesmo. No celular, o bloco fica no lugar da lista. Se "Tentar de novo" tinha o foco e a busca dá certo, o bloco some e o foco vai para o título do card (D-52, item 5); se falha de novo, o foco fica no botão. O "Tentar de novo" da lista do dia segue a mesma regra: o foco vai para o título do card do dia quando o bloco dá lugar às linhas-esqueleto.
@@ -861,7 +860,7 @@ Termos usados aqui:
 ## D-57. Celular: calendário do mês em grade de 7 colunas
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Substitui a D-55 (issue #59). Nos itens 1 e 3 da D-56, "no celular" passa a valer o que está no item 6 daqui.
+- **Situação:** Aprovada (2026-12-22). Substitui a D-55 (issue #59). Nos itens 1 e 3 da D-56, "no celular" passa a valer o que está no item 6 daqui.
 - **Decisão:**
   1. **Uma grade só:** abaixo de 760 px aparece a mesma grade do desktop (D-50, D-52), com `role="grid"`, linhas, `gridcell` com botão, tabindex móvel e as mesmas teclas. A lista dos dias com consultas deixa de existir.
      1a. **Integrado à tela (2026-12-22, pedido da usuária):** no celular o calendário não fica dentro de um card. Título, total, grade e legenda ficam direto no fundo da página, sem borda, sem fundo branco e sem linhas de tabela entre os dias. Os dias fechados ganham um fundo `line-2` suave e arredondado. No desktop continua o card.
@@ -879,7 +878,7 @@ Termos usados aqui:
 ## D-58. Cabeçalho compacto no celular
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Substitui o item 4 da D-48 e ajusta o item 5 da D-53 (issue #60).
+- **Situação:** Aprovada (2026-12-22). Substitui o item 4 da D-48 e ajusta o item 5 da D-53 (issue #60).
 - **Decisão:**
   1. Só abaixo de 760 px. O desktop não muda.
   2. **Sobretítulo** "Painel · Agenda" não aparece. O título continua em `text-title-mobile`.
@@ -894,7 +893,7 @@ Termos usados aqui:
 ## D-59. Dados de exemplo sem consultas em dia fechado
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval (issue #60).
+- **Situação:** Aprovada (2026-12-22) (issue #60).
 - **Decisão:**
   1. `data/seed.ts` não gera consulta em domingo nem em feriado (`isClinicClosed`, D-12).
   2. Dias úteis abertos passam a ter de 3 a 4 consultas (antes, de 2 a 4). Sábado continua com 0 a 2.
@@ -906,7 +905,7 @@ Termos usados aqui:
 ## D-60. Remarcar com atualização otimista
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Substitui a D-23, item 5, e a D-28, item 2. Segue o modelo da nova consulta (D-46).
+- **Situação:** Aprovada (2026-12-22). Substitui a D-23, item 5, e a D-28, item 2. Segue o modelo da nova consulta (D-46).
 - **Decisão:**
   1. **Validação antes de fechar:** a do D-23, item 4, e também o conflito com o mesmo profissional (D-26), conferido na tela com as consultas que ela já tem da semana de destino, como na D-45, item 4. Se essa semana não está no cache, só a API confere.
   2. **Na hora:** passou na validação, o modal fecha, e a consulta já aparece na nova data e no novo horário, com "Aguardando confirmação" (D-02). Ela sai da semana de origem e entra na de destino, se essa estiver no cache; a lista, a ordem (D-15), os filtros e a contagem da faixa (D-13) mudam junto. Antes de gravar, as buscas em andamento das duas semanas são canceladas (D-27). O foco segue a D-19 na hora, com a lista já mudada, e a tela não navega sozinha para a nova data.

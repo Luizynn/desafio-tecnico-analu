@@ -312,7 +312,7 @@ E com 759 px, usa o layout de celular dos CA-146 a CA-149.
 
 ## Pendências
 
-- As decisões **D-22 a D-30 estão pendentes de aval**. Dependem delas: CA-117 a CA-121 (D-22), CA-122 a CA-135 (D-23 a D-26), CA-136 a CA-142 (D-27, D-28), CA-143 a CA-145 (D-29), CA-146 a CA-150 (D-30).
+- As decisões **D-22 a D-30 foram aprovadas** (2026-12-22). Dependem delas: CA-117 a CA-121 (D-22), CA-122 a CA-135 (D-23 a D-26), CA-136 a CA-142 (D-27, D-28), CA-143 a CA-145 (D-29), CA-146 a CA-150 (D-30).
 - D-28: os textos de volta atrás seguem o modelo do enunciado ao pé da letra e não dizem o nome do paciente. Se for preferível usar o nome ("A consulta de Paula Reis voltou para Aguardando."), mudam só os textos do CA-137 ao CA-141.
 - D-29: se for preferível a falha de 20% sempre ligada na página, basta inverter o padrão; o aviso no topo continua obrigatório.
 - Spec visual do diálogo de cancelar e do modal de remarcar (designer), antes da implementação de #22 e #23.

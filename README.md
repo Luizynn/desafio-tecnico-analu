@@ -106,70 +106,70 @@ Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do d
 
 ## Decisões de borda
 
-Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. "Pendente" = pendente de aval (vale como padrão até lá).
+Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. Todas as decisões em vigor foram revistas e aprovadas.
 
 | #    | Decisão                                                                                             | Situação                      |
 | ---- | --------------------------------------------------------------------------------------------------- | ----------------------------- |
 | D-01 | "Já passou" usa o início da consulta, comparado como instante absoluto                              | Aprovada                      |
 | D-02 | Remarcar volta o status para Aguardando confirmação                                                 | Aprovada                      |
 | D-03 | Não compareceu ainda pode ser remarcada ou cancelada                                                | Aprovada                      |
-| D-04 | Começar exatamente agora conta como "já passou" (`<=`)                                              | Pendente                      |
-| D-05 | Semana de segunda a domingo, no fuso de São Paulo                                                   | Pendente                      |
-| D-06 | Confirmada que já passou pode ser remarcada, sem tratamento especial                                | Pendente                      |
+| D-04 | Começar exatamente agora conta como "já passou" (`<=`)                                              | Aprovada                      |
+| D-05 | Semana de segunda a domingo, no fuso de São Paulo                                                   | Aprovada                      |
+| D-06 | Confirmada que já passou pode ser remarcada, sem tratamento especial                                | Aprovada                      |
 | D-07 | Tabela de ações por status e passado/futuro (oráculo dos testes)                                    | Derivada                      |
-| D-08 | Status resultante de cada ação e revalidação com o `now` do clique                                  | Pendente                      |
-| D-09 | Nova data de remarcação precisa estar no futuro; sugestão de mesma hora 7 dias depois               | Pendente                      |
-| D-10 | O mock só gera consultas futuras Aguardando, Confirmadas ou Canceladas                              | Pendente                      |
-| D-11 | Data inválida nunca derruba a tela: ações desabilitadas, `ok: false` sem exceção                    | Pendente                      |
+| D-08 | Status resultante de cada ação e revalidação com o `now` do clique                                  | Aprovada                      |
+| D-09 | Nova data de remarcação precisa estar no futuro; sugestão de mesma hora 7 dias depois               | Aprovada                      |
+| D-10 | O mock só gera consultas futuras Aguardando, Confirmadas ou Canceladas                              | Aprovada                      |
+| D-11 | Data inválida nunca derruba a tela: ações desabilitadas, `ok: false` sem exceção                    | Aprovada                      |
 | D-12 | Domingos e feriados nacionais fechados; a sugestão de remarcar pula esses dias                      | Aprovada                      |
-| D-13 | Contagem da faixa: filtra por profissional, ignora canceladas, status e busca                       | Pendente                      |
-| D-14 | Estado na URL: padrões, validação silenciosa e histórico                                            | Pendente                      |
-| D-15 | Lista ordenada por início, paciente e id; canceladas aparecem riscadas                              | Pendente                      |
-| D-16 | Busca em qualquer parte do nome, sem diferenciar maiúscula e acento                                 | Pendente                      |
+| D-13 | Contagem da faixa: filtra por profissional, ignora canceladas, status e busca                       | Aprovada                      |
+| D-14 | Estado na URL: padrões, validação silenciosa e histórico                                            | Aprovada                      |
+| D-15 | Lista ordenada por início, paciente e id; canceladas aparecem riscadas                              | Aprovada                      |
+| D-16 | Busca em qualquer parte do nome, sem diferenciar maiúscula e acento                                 | Aprovada                      |
 | D-17 | Remarcar aplica a data sugerida direto, sem modal, e avisa a nova data                              | Substituída pela D-23         |
 | D-18 | Cancelar não pede confirmação nesta fase                                                            | Substituída pela D-22         |
-| D-19 | Depois da ação: lista e contagem na hora, foco previsível, aviso em `role="status"`                 | Pendente                      |
+| D-19 | Depois da ação: lista e contagem na hora, foco previsível, aviso em `role="status"`                 | Aprovada                      |
 | D-20 | Sem atualização otimista; falha ao salvar mostra `role="alert"` e não muda nada                     | Substituída pelas D-27 a D-29 |
-| D-21 | Detalhes de teclado e foco: pular desabilitados, tudo desabilitado ainda navegável, sem typeahead   | Pendente                      |
-| D-22 | Cancelar pede confirmação num diálogo, com o foco inicial no botão que não cancela                  | Pendente                      |
-| D-23 | Modal de remarcar com data e horário e validação por campo                                          | Pendente; item 5 pela D-60    |
-| D-24 | Horários de 08:00 às 18:00, de 30 em 30 min, conforme a duração; fonte única em `lib/clinic-hours`  | Pendente                      |
-| D-25 | Remarcar para domingo ou feriado é bloqueado, com o nome do feriado                                 | Pendente                      |
-| D-26 | Conflito com o mesmo profissional bloqueia a remarcação; encostar não conflita                      | Pendente                      |
-| D-27 | Atualização otimista nas ações sem data; a falha desfaz só aquela consulta e não move o foco        | Pendente                      |
-| D-28 | Textos de volta atrás: "Não foi possível {verbo}. A consulta voltou para {status}."                 | Pendente                      |
-| D-29 | Simulação de falha só com `?falhas=1` (20% das alterações), com aviso no topo                       | Pendente                      |
-| D-30 | Layout de celular abaixo de 760 px, mínimo de 320 px e alvos de toque de 44 px                      | Pendente                      |
-| D-31 | Botão "Remarcar" só no aviso de sucesso de "Não compareceu", com a vida útil do aviso               | Pendente                      |
-| D-32 | O botão do aviso não rouba o foco, fica fora de `role="status"` e recebe o foco de volta do modal   | Pendente                      |
-| D-33 | O atalho funciona com a consulta fora da lista pelo filtro, sem mudar os filtros                    | Pendente                      |
-| D-34 | "Desfazer" só depois de Cancelar, sem prazo próprio (vive o tempo do aviso)                         | Pendente                      |
-| D-35 | O desfazer volta ao status anterior guardado pela API; não é otimista e a falha mantém o botão      | Pendente                      |
-| D-36 | O "Desfazer" não rouba o foco; depois da resposta o foco vai ao ⋯ da consulta, sem atalho de tecla  | Pendente                      |
-| D-37 | Os cinco atalhos (←, →, T, / e ?) fazem o mesmo que os botões e o campo de busca                    | Pendente                      |
-| D-38 | Onde os atalhos não valem: campos, menu ⋯ ou diálogo aberto, Ctrl/Alt/Cmd, setas na faixa de dias   | Pendente                      |
-| D-39 | WCAG 2.1.4: caixa para desligar os atalhos, lembrada no `localStorage`                              | Pendente                      |
-| D-40 | Foco e anúncio depois de cada atalho, iguais aos dos botões                                         | Pendente                      |
-| D-41 | Painel de ajuda (?) sobre o `ModalDialog` e botão "?" no cabeçalho                                  | Pendente                      |
-| D-42 | Nova consulta: quatro campos, 30 minutos, nasce Aguardando, id gerado pela API; o que fica de fora  | Pendente                      |
-| D-43 | Paciente em texto livre, normalizado, até 80 caracteres, sem cadastro nem sugestões                 | Pendente                      |
-| D-44 | Profissional vem do filtro; data parte do dia selecionado e pula passado e dia fechado              | Pendente                      |
-| D-45 | Validação em ordem, um erro por vez no campo; conflito conferido na tela com a semana em cache      | Pendente                      |
-| D-46 | Criação otimista; falha e recusa tiram a linha e o alerta oferece "Revisar"                         | Pendente                      |
-| D-47 | Depois de criar: filtros e tela não mudam, aviso com "Ver consulta" se ela não está na lista        | Pendente                      |
-| D-48 | Botão "Nova consulta" no fim do cabeçalho, depois do "?"; no celular ao lado do intervalo (D-58)    | Pendente                      |
-| D-49 | Visão do mês na URL com `visao=mes`; o mês vem do `dia`; trocar de mês vai ao dia 1 ou a hoje       | Pendente                      |
-| D-50 | Cada dia da grade mostra a contagem da faixa (D-13), hoje, domingo e feriado; total do mês          | Pendente                      |
-| D-51 | No mês saem faixa, lista, status e busca; fica o profissional; "Nova consulta" continua             | Pendente                      |
-| D-52 | Grade no padrão WAI-ARIA (tabindex móvel, setas, PageUp/PageDown); ← e → são da grade com foco nela | Pendente                      |
-| D-53 | Controle "Semana \| Mês" com dois botões `aria-pressed`, antes de ‹ Hoje ›                          | Pendente                      |
-| D-54 | O mês busca cada semana com a chave de cache da semana, sem método novo na API                      | Pendente                      |
+| D-21 | Detalhes de teclado e foco: pular desabilitados, tudo desabilitado ainda navegável, sem typeahead   | Aprovada                      |
+| D-22 | Cancelar pede confirmação num diálogo, com o foco inicial no botão que não cancela                  | Aprovada                      |
+| D-23 | Modal de remarcar com data e horário e validação por campo                                          | Aprovada; item 5 pela D-60    |
+| D-24 | Horários de 08:00 às 18:00, de 30 em 30 min, conforme a duração; fonte única em `lib/clinic-hours`  | Aprovada                      |
+| D-25 | Remarcar para domingo ou feriado é bloqueado, com o nome do feriado                                 | Aprovada                      |
+| D-26 | Conflito com o mesmo profissional bloqueia a remarcação; encostar não conflita                      | Aprovada                      |
+| D-27 | Atualização otimista nas ações sem data; a falha desfaz só aquela consulta e não move o foco        | Aprovada                      |
+| D-28 | Textos de volta atrás: "Não foi possível {verbo}. A consulta voltou para {status}."                 | Aprovada                      |
+| D-29 | Simulação de falha só com `?falhas=1` (20% das alterações), com aviso no topo                       | Aprovada                      |
+| D-30 | Layout de celular abaixo de 760 px, mínimo de 320 px e alvos de toque de 44 px                      | Aprovada                      |
+| D-31 | Botão "Remarcar" só no aviso de sucesso de "Não compareceu", com a vida útil do aviso               | Aprovada                      |
+| D-32 | O botão do aviso não rouba o foco, fica fora de `role="status"` e recebe o foco de volta do modal   | Aprovada                      |
+| D-33 | O atalho funciona com a consulta fora da lista pelo filtro, sem mudar os filtros                    | Aprovada                      |
+| D-34 | "Desfazer" só depois de Cancelar, sem prazo próprio (vive o tempo do aviso)                         | Aprovada                      |
+| D-35 | O desfazer volta ao status anterior guardado pela API; não é otimista e a falha mantém o botão      | Aprovada                      |
+| D-36 | O "Desfazer" não rouba o foco; depois da resposta o foco vai ao ⋯ da consulta, sem atalho de tecla  | Aprovada                      |
+| D-37 | Os cinco atalhos (←, →, T, / e ?) fazem o mesmo que os botões e o campo de busca                    | Aprovada                      |
+| D-38 | Onde os atalhos não valem: campos, menu ⋯ ou diálogo aberto, Ctrl/Alt/Cmd, setas na faixa de dias   | Aprovada                      |
+| D-39 | WCAG 2.1.4: caixa para desligar os atalhos, lembrada no `localStorage`                              | Aprovada                      |
+| D-40 | Foco e anúncio depois de cada atalho, iguais aos dos botões                                         | Aprovada                      |
+| D-41 | Painel de ajuda (?) sobre o `ModalDialog` e botão "?" no cabeçalho                                  | Aprovada                      |
+| D-42 | Nova consulta: quatro campos, 30 minutos, nasce Aguardando, id gerado pela API; o que fica de fora  | Aprovada                      |
+| D-43 | Paciente em texto livre, normalizado, até 80 caracteres, sem cadastro nem sugestões                 | Aprovada                      |
+| D-44 | Profissional vem do filtro; data parte do dia selecionado e pula passado e dia fechado              | Aprovada                      |
+| D-45 | Validação em ordem, um erro por vez no campo; conflito conferido na tela com a semana em cache      | Aprovada                      |
+| D-46 | Criação otimista; falha e recusa tiram a linha e o alerta oferece "Revisar"                         | Aprovada                      |
+| D-47 | Depois de criar: filtros e tela não mudam, aviso com "Ver consulta" se ela não está na lista        | Aprovada                      |
+| D-48 | Botão "Nova consulta" no fim do cabeçalho, depois do "?"; no celular ao lado do intervalo (D-58)    | Aprovada                      |
+| D-49 | Visão do mês na URL com `visao=mes`; o mês vem do `dia`; trocar de mês vai ao dia 1 ou a hoje       | Aprovada                      |
+| D-50 | Cada dia da grade mostra a contagem da faixa (D-13), hoje, domingo e feriado; total do mês          | Aprovada                      |
+| D-51 | No mês saem faixa, lista, status e busca; fica o profissional; "Nova consulta" continua             | Aprovada                      |
+| D-52 | Grade no padrão WAI-ARIA (tabindex móvel, setas, PageUp/PageDown); ← e → são da grade com foco nela | Aprovada                      |
+| D-53 | Controle "Semana \| Mês" com dois botões `aria-pressed`, antes de ‹ Hoje ›                          | Aprovada                      |
+| D-54 | O mês busca cada semana com a chave de cache da semana, sem método novo na API                      | Aprovada                      |
 | D-55 | Abaixo de 760 px, lista dos dias com consultas no lugar da grade                                    | Substituída pela D-57         |
-| D-56 | Carregando ("…"), erro numa semana ("—" e "Tentar de novo"), mês vazio e anúncio do total           | Pendente                      |
-| D-57 | Celular: a mesma grade, em 7 colunas "S T Q Q S S D" sem vão; todo dia abre; feriados na legenda    | Pendente                      |
-| D-58 | Cabeçalho compacto no celular: sem sobretítulo, intervalo e "Nova consulta" na mesma linha          | Pendente                      |
-| D-59 | Seed sem consultas em domingo e feriado; dia útil com 3 ou 4 consultas                              | Pendente                      |
-| D-60 | Remarcar otimista: o modal fecha na hora; falha e recusa voltam atrás com "Revisar"                 | Pendente                      |
+| D-56 | Carregando ("…"), erro numa semana ("—" e "Tentar de novo"), mês vazio e anúncio do total           | Aprovada                      |
+| D-57 | Celular: a mesma grade, em 7 colunas "S T Q Q S S D" sem vão; todo dia abre; feriados na legenda    | Aprovada                      |
+| D-58 | Cabeçalho compacto no celular: sem sobretítulo, intervalo e "Nova consulta" na mesma linha          | Aprovada                      |
+| D-59 | Seed sem consultas em domingo e feriado; dia útil com 3 ou 4 consultas                              | Aprovada                      |
+| D-60 | Remarcar otimista: o modal fecha na hora; falha e recusa voltam atrás com "Revisar"                 | Aprovada                      |
 
 Decisões tomadas na implementação da fase 5, fora das D-xx:
 
@@ -373,7 +373,7 @@ PM (história e decisões) → planejador (tarefas) → designer (spec, se visua
   → testes (teste falhando) → engenheiro (teste passa) → QA (revisão da branch)
 ```
 
-Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto passam por revisão humana: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, e as demais estão listadas em [`docs/decisoes.md`](docs/decisoes.md) como pendentes de aval, valendo como padrão até lá.
+Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto passam por revisão humana: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, e as demais (D-04 a D-60) foram revistas e aprovadas em 2026-12-22, como está em [`docs/decisoes.md`](docs/decisoes.md).
 
 ## Próximos passos
 
@@ -393,4 +393,4 @@ Para conferir antes de enviar:
 - [ ] Repositório público ou compartilhado com o avaliador.
 - [x] Versão publicada na Vercel, com o link no começo deste README.
 - [x] Link do protótipo no Figma Make na seção [Design](#design), aberto para qualquer pessoa com o link.
-- [ ] Decisões pendentes em `docs/decisoes.md` revistas (aprovar, mudar ou deixar como padrão).
+- [x] Decisões em `docs/decisoes.md` revistas e aprovadas.
