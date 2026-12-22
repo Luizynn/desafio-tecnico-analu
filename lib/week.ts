@@ -127,6 +127,62 @@ export function addWeeks(weekStart: DayKey, amount: number): DayKey {
   return addDays(weekStart, amount * DAYS_PER_WEEK)
 }
 
+// --- Mês (visão do mês, D-49 e D-50) ----------------------------------------
+
+/** Dias de cada mês do ano (fevereiro conferido à parte, pelo ano bissexto). */
+function daysInMonth(year: number, month: number): number {
+  // Dia 0 do mês seguinte é o último dia deste mês.
+  return calendarDateAsUtc({ year, month: month + 1, day: 0 }).getUTCDate()
+}
+
+/** Dia 1 do mês do dia. */
+export function startOfMonth(day: DayKey): DayKey {
+  const { year, month } = parseDayKey(day)
+  return formatDayKey({ year, month, day: 1 })
+}
+
+/** Último dia do mês do dia. */
+export function endOfMonth(day: DayKey): DayKey {
+  const { year, month } = parseDayKey(day)
+  return formatDayKey({ year, month, day: daysInMonth(year, month) })
+}
+
+/** Os dois dias estão no mesmo mês do mesmo ano. */
+export function isSameMonth(a: DayKey, b: DayKey): boolean {
+  return a.slice(0, 7) === b.slice(0, 7)
+}
+
+/**
+ * O mesmo número de dia `amount` meses depois (negativo volta). Se o número
+ * não existe no mês novo, vale o último dia dele: 31 jan + 1 mês = 28 fev
+ * (ou 29, em ano bissexto).
+ */
+export function addMonths(day: DayKey, amount: number): DayKey {
+  const { year, month, day: dayOfMonth } = parseDayKey(day)
+  // Date.UTC normaliza o mês: mês 13 vira janeiro do ano seguinte.
+  const first = fromUtcCalendar(
+    calendarDateAsUtc({ year, month: month + amount, day: 1 }),
+  )
+  const lastDay = daysInMonth(first.year, first.month)
+  return formatDayKey({ ...first, day: Math.min(dayOfMonth, lastDay) })
+}
+
+/**
+ * Segundas-feiras das linhas da grade do mês do dia (D-50, item 1): uma linha
+ * por semana que tem algum dia do mês, de 4 a 6, sem linhas a mais.
+ */
+export function monthWeeks(day: DayKey): DayKey[] {
+  const last = startOfWeek(endOfMonth(day))
+  const weeks: DayKey[] = []
+  // `DayKey` em YYYY-MM-DD compara certo como texto.
+  let week = startOfWeek(startOfMonth(day))
+  while (week <= last) {
+    weeks.push(week)
+    week = addWeeks(week, 1)
+  }
+  return weeks
+}
+
 /**
  * Faixa de instantes do dia em São Paulo: de 00:00 (inclusivo) até 00:00 do dia
  * seguinte (exclusivo). Serve para filtrar consultas de um dia.

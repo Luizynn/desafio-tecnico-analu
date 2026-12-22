@@ -98,8 +98,11 @@ export function AppointmentList({
   )
 }
 
-/** Linhas-esqueleto. Não são uma lista: não há consultas para anunciar ainda. */
-function SkeletonRows() {
+/**
+ * Linhas-esqueleto. Não são uma lista: não há consultas para anunciar ainda.
+ * Também ficam no lugar da lista de dias do mês no celular (D-56, item 1).
+ */
+export function SkeletonRows() {
   return (
     <div aria-hidden="true">
       {Array.from({ length: SKELETON_ROWS }, (_, index) => (

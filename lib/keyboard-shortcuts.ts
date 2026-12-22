@@ -6,7 +6,10 @@
  * Quem resolve o contexto a partir do DOM é `hooks/useKeyboardShortcuts.ts`.
  */
 
-/** Os cinco atalhos (D-37). */
+/**
+ * Os cinco atalhos (D-37). Na visão do mês, `previousWeek`, `nextWeek` e
+ * `today` trocam de mês (D-52, item 3): quem decide é a tela.
+ */
 export type Shortcut =
   'previousWeek' | 'nextWeek' | 'today' | 'focusSearch' | 'openHelp'
 
@@ -33,6 +36,16 @@ export interface ShortcutContext {
   readonly dialogOpen: boolean
   /** Foco na faixa de dias (item 5): só as setas deixam de valer. */
   readonly inDayStrip: boolean
+  /**
+   * Foco na grade do mês (D-52, item 4): como na faixa, ← e → são da grade.
+   * Ausente vale `false`.
+   */
+  readonly inMonthGrid?: boolean
+  /**
+   * Visão do mês na tela: não há campo de busca, então / não faz nada e
+   * fica livre (D-52, item 3). Ausente vale `false`.
+   */
+  readonly monthView?: boolean
   /** Atalhos desligados pela pessoa (D-39). */
   readonly disabled: boolean
 }
@@ -73,7 +86,7 @@ export function shortcutFor(
       // AltGr; e na faixa de dias as setas ficam livres (item 5).
       const anyModifier =
         event.ctrlKey || event.altKey || event.metaKey || event.shiftKey
-      if (anyModifier || context.inDayStrip) return null
+      if (anyModifier || context.inDayStrip || context.inMonthGrid) return null
       return event.key === 'ArrowLeft' ? 'previousWeek' : 'nextWeek'
     }
     case 't':
@@ -83,7 +96,7 @@ export function shortcutFor(
     case '/':
       // Com ou sem Shift: no alemão, francês, espanhol e PT-PT a barra é
       // Shift + 7 (ou Shift + :), e ela continua sendo a barra (D-37, item 3).
-      return commandModifier ? null : 'focusSearch'
+      return commandModifier || context.monthView ? null : 'focusSearch'
     case '?':
       return commandModifier ? null : 'openHelp'
     default:

@@ -131,6 +131,66 @@ export function formatDayCountSpoken(count: DayCount): string {
   return count === 0 ? 'nenhuma consulta' : formatAppointmentCount(count)
 }
 
+// --- Visão do mês (D-50, D-56) ---------------------------------------------
+
+/** Dia da semana por extenso: "Segunda" (cabeçalho da grade, para leitor de tela). */
+export function weekdayLong(day: DayKey): string {
+  return WEEKDAY_LONG[dayOfWeek(day)]
+}
+
+/** Mês por extenso e ano, em minúsculas: "dezembro de 2026". */
+export function formatMonthLabel(day: DayKey): string {
+  return `${monthLong(day)} de ${day.slice(0, 4)}`
+}
+
+/** Título do card do mês: "Consultas · dezembro de 2026". */
+export function formatMonthTitle(day: DayKey): string {
+  return `Consultas · ${formatMonthLabel(day)}`
+}
+
+/** Total no cabeçalho do card: "1 consulta no mês", "5 consultas no mês". */
+export function formatMonthTotal(total: number): string {
+  return `${total === 1 ? '1 consulta' : `${total} consultas`} no mês`
+}
+
+/**
+ * Mês sem consultas (D-56, item 3): "Nenhuma consulta em janeiro de 2027." ou,
+ * com filtro de profissional, "Nenhuma consulta de {nome} em janeiro de 2027.".
+ */
+export function formatEmptyMonth(
+  day: DayKey,
+  professionalName?: string,
+): string {
+  const of = professionalName ? ` de ${professionalName}` : ''
+  return `Nenhuma consulta${of} em ${formatMonthLabel(day)}.`
+}
+
+/**
+ * Frase da região viva quando o mês fica pronto (D-56, item 4):
+ * "5 consultas em dezembro de 2026", "Nenhuma consulta em janeiro de 2027".
+ */
+export function monthAnnouncement(day: DayKey, total: number): string {
+  const count = total === 0 ? 'Nenhuma consulta' : formatAppointmentCount(total)
+  return `${count} em ${formatMonthLabel(day)}`
+}
+
+/**
+ * Nome falado de um dia do mês (D-50, item 7):
+ * "{Dia da semana}, {dia} de {mês}, {contagem}[, hoje][, feriado: {nome}]".
+ * Contém todo o texto visível da célula (número, contagem, "hoje", feriado).
+ */
+export function formatMonthDayName(
+  day: DayKey,
+  count: DayCount,
+  today: DayKey,
+): string {
+  const parts = [formatDayLong(day), formatDayCountSpoken(count)]
+  if (day === today) parts.push('hoje')
+  const holiday = holidayName(day)
+  if (holiday) parts.push(`feriado: ${holiday}`)
+  return parts.join(', ')
+}
+
 /** Iniciais do avatar: "Márcia Conceição" vira "MC". */
 export function patientInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean)

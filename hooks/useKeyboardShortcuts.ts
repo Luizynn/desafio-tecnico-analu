@@ -42,12 +42,18 @@ interface UseKeyboardShortcutsOptions {
   readonly enabled: boolean
   /** Faixa de dias: nela ← e → não trocam de semana (D-38, item 5). */
   readonly dayStripRef: RefObject<HTMLElement | null>
+  /** Grade do mês: nela ← e → andam entre os dias (D-52, item 4). */
+  readonly monthGridRef?: RefObject<HTMLElement | null>
+  /** Visão do mês na tela: / não vale, porque não há busca (D-52, item 3). */
+  readonly monthView?: boolean
   readonly onShortcut: (shortcut: Shortcut) => void
 }
 
 export function useKeyboardShortcuts({
   enabled,
   dayStripRef,
+  monthGridRef,
+  monthView = false,
   onShortcut,
 }: UseKeyboardShortcutsOptions): void {
   // O ouvinte é registrado uma vez; a função de agora (com os params de agora)
@@ -66,6 +72,9 @@ export function useKeyboardShortcuts({
         dialogOpen: document.querySelector(OPEN_DIALOG_SELECTOR) !== null,
         inDayStrip:
           target !== null && (dayStripRef.current?.contains(target) ?? false),
+        inMonthGrid:
+          target !== null && (monthGridRef?.current?.contains(target) ?? false),
+        monthView,
         disabled: !enabled,
       })
       if (!shortcut) return
@@ -75,7 +84,7 @@ export function useKeyboardShortcuts({
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [enabled, dayStripRef])
+  }, [enabled, dayStripRef, monthGridRef, monthView])
 }
 
 // A preferência não acompanha outras abas (D-39, consequências): nada a assinar.

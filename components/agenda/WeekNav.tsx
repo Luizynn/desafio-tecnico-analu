@@ -4,19 +4,35 @@ export const iconButtonClass =
   'inline-flex size-touch items-center justify-center rounded-control border border-line text-[18px] hover:bg-line-2 desktop:size-button'
 
 interface WeekNavProps {
-  /** "14 dez – 20 dez". */
+  /** "14 dez – 20 dez" na semana, "dezembro de 2026" no mês. */
   readonly rangeLabel: string
+  /** Na visão do mês, ‹ e › trocam de mês e mudam de nome (D-51, item 2). */
+  readonly unit?: 'week' | 'month'
   readonly onPrevious: () => void
   readonly onToday: () => void
   readonly onNext: () => void
 }
 
+const LABELS = {
+  week: {
+    group: 'Navegar entre semanas',
+    previous: 'Semana anterior',
+    next: 'Próxima semana',
+  },
+  month: {
+    group: 'Navegar entre meses',
+    previous: 'Mês anterior',
+    next: 'Próximo mês',
+  },
+} as const
+
 /**
- * Botões ‹ Hoje › e o intervalo da semana. Fica dentro do `<header>` da
- * agenda; no celular o intervalo desce para uma linha própria.
+ * Botões ‹ Hoje › e o intervalo da semana (ou do mês). Fica dentro do
+ * `<header>` da agenda; no celular o intervalo desce para uma linha própria.
  */
 export function WeekNav({
   rangeLabel,
+  unit = 'week',
   onPrevious,
   onToday,
   onNext,
@@ -25,12 +41,12 @@ export function WeekNav({
     <>
       <div
         role="group"
-        aria-label="Navegar entre semanas"
+        aria-label={LABELS[unit].group}
         className="ml-auto flex items-center gap-1.5"
       >
         <button
           type="button"
-          aria-label="Semana anterior"
+          aria-label={LABELS[unit].previous}
           className={iconButtonClass}
           onClick={onPrevious}
         >
@@ -45,7 +61,7 @@ export function WeekNav({
         </button>
         <button
           type="button"
-          aria-label="Próxima semana"
+          aria-label={LABELS[unit].next}
           className={iconButtonClass}
           onClick={onNext}
         >
@@ -56,8 +72,11 @@ export function WeekNav({
           "?" (atalhos) que vem a seguir no cabeçalho; só "Nova consulta" fica
           abaixo dele (D-48, item 4). Só a ordem visual muda: o intervalo não
           recebe foco. No desktop tem a altura dos botões e centraliza o texto,
-          para ficar na mesma linha que ‹ Hoje ›, "?" e "Nova consulta". */}
-      <p className="order-last basis-full font-mono text-caption text-ink-2 desktop:order-none desktop:ml-2 desktop:flex desktop:h-button desktop:basis-auto desktop:items-center">
+          para ficar na mesma linha que ‹ Hoje ›, "?" e "Nova consulta". A
+          largura mínima é a do texto mais longo das duas visões ("fevereiro de
+          2027", 17 caracteres na fonte mono), para os botões não pularem ao
+          trocar de visão ou de mês (D-53, item 4). */}
+      <p className="order-last basis-full font-mono text-caption text-ink-2 desktop:order-none desktop:ml-2 desktop:flex desktop:h-button desktop:min-w-[17ch] desktop:basis-auto desktop:items-center">
         {rangeLabel}
       </p>
     </>
