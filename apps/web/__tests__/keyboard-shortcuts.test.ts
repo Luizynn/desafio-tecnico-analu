@@ -16,6 +16,7 @@
  *     dialogOpen: boolean      // qualquer <dialog> aberto (item 3)
  *     inDayStrip: boolean      // foco na faixa de dias (item 5)
  *     disabled: boolean        // atalhos desligados (D-39)
+ *     dragging?: boolean       // consulta sendo arrastada (D-64 item 6)
  *   }
  *   shortcutFor(event, context): Shortcut | null
  *
@@ -197,6 +198,7 @@ describe('contexto (CA-184 a CA-188, D-38 e D-39)', () => {
     ['menu ⋯ aberto', { menuOpen: true }],
     ['diálogo aberto', { dialogOpen: true }],
     ['atalhos desligados', { disabled: true }],
+    ['consulta sendo arrastada', { dragging: true }],
   ] as const)('com %s nenhuma tecla é atalho', (_name, patch) => {
     for (const event of all) {
       expect(shortcutFor(event, { ...FREE, ...patch })).toBeNull()

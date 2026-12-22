@@ -82,6 +82,17 @@ export function rescheduleFailureMessage(appointment: Appointment): string {
 }
 
 /**
+ * Recusa antes de mudar a tela, ao soltar (D-63, item 4). Esqueleto: A-T3.
+ */
+export function rescheduleDropRefusedMessage(
+  _appointment: Appointment,
+  _start: Date,
+  _reason: string,
+): string {
+  throw new Error('não implementado')
+}
+
+/**
  * Aviso de sucesso (D-19), com a consulta já atualizada pela API:
  * "Consulta de Paula Reis confirmada." ou
  * "Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00.".

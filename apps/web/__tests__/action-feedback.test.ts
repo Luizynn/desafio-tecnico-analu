@@ -1,6 +1,17 @@
+/**
+ * Contrato novo do arraste (história 06, D-63, item 4), em
+ * `@/lib/action-feedback`:
+ *
+ *   rescheduleDropRefusedMessage(
+ *     appointment: Appointment,  // a consulta como está (só o nome é usado)
+ *     start: Date,               // o instante do alvo, que foi recusado
+ *     reason: string,            // `message` de `validateReschedule`, já com ponto
+ *   ): string
+ */
 import { describe, expect, it } from 'vitest'
 import {
   focusTargetAfterAction,
+  rescheduleDropRefusedMessage,
   rescheduleFailureMessage,
   rescheduleRefusalField,
   rescheduleRefusedMessage,
@@ -152,5 +163,30 @@ describe('remarcar otimista (D-60)', () => {
       accessibleName: 'Revisar remarcação de Paula Reis',
     })
     expect(review.accessibleName.startsWith(review.label)).toBe(true)
+  })
+})
+
+describe('recusa ao soltar (D-63, item 4)', () => {
+  const paula = {
+    id: 'a6',
+    patientName: 'Paula Reis',
+    start: '2026-12-18T18:00:00.000Z',
+  } as Appointment
+
+  it.each([
+    [
+      '2026-12-17T15:00:00-03:00',
+      'Escolha uma data e um horário no futuro.',
+      'A consulta de Paula Reis não foi remarcada para qui, 17 dez, 15:00. Escolha uma data e um horário no futuro.',
+    ],
+    [
+      '2026-12-20T15:00:00-03:00',
+      'A clínica não atende aos domingos. Escolha outro dia.',
+      'A consulta de Paula Reis não foi remarcada para dom, 20 dez, 15:00. A clínica não atende aos domingos. Escolha outro dia.',
+    ],
+  ])('diz o dia e o horário do alvo (%s) e o motivo', (start, reason, text) => {
+    expect(rescheduleDropRefusedMessage(paula, new Date(start), reason)).toBe(
+      text,
+    )
   })
 })

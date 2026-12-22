@@ -46,6 +46,11 @@ export interface ShortcutContext {
    * fica livre (D-52, item 3). Ausente vale `false`.
    */
   readonly monthView?: boolean
+  /**
+   * Uma consulta está sendo arrastada (D-64, item 6): nenhum atalho vale.
+   * Ausente vale `false`.
+   */
+  readonly dragging?: boolean
   /** Atalhos desligados pela pessoa (D-39). */
   readonly disabled: boolean
 }
