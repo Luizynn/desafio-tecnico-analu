@@ -41,6 +41,7 @@ import {
   menuButton,
   renderScreen,
   rowOf,
+  alertText,
 } from './helpers/agenda-harness'
 
 afterEach(cleanup)
@@ -214,19 +215,23 @@ describe('modal de remarcar (T)', () => {
     },
   )
 
-  it('salvar: "Salvando…" com o modal aberto; ao responder move a consulta e a contagem (CA-125)', async () => {
+  it('salvar: o modal fecha e a consulta muda na hora, com "Salvando…" até a resposta (D-60, itens 2 e 3)', async () => {
     const gate = gatedApi()
     const { user } = renderScreen(FRIDAY, gate.api)
+    await rowOf('Paula Reis')
     await openReschedule(user)
     pick('2026-12-22', '11:00')
     await user.click(save())
 
-    const saving = screen.getByRole('button', { name: 'Salvando…' })
-    expect(saving).toHaveAttribute('aria-disabled', 'true')
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(
-      within(await rowOf('Paula Reis')).getByText('15:00'),
-    ).toBeInTheDocument()
+    // Na hora: o modal fechou, a consulta saiu da sexta e o foco seguiu a D-19.
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
+    await waitFor(() =>
+      expect(screen.queryByText('Paula Reis')).not.toBeInTheDocument(),
+    )
+    expect(dayButton(/^Sex,.*nenhuma/i)).toHaveAttribute('aria-pressed', 'true')
+    await waitFor(() => expect(menuButton('Rui Teixeira')).toHaveFocus())
     expect(gate.calls).toHaveBeenCalledTimes(1)
     expect(gate.calls).toHaveBeenCalledWith(
       'a6',
@@ -236,15 +241,11 @@ describe('modal de remarcar (T)', () => {
         start: expect.any(Date),
       },
     )
+    // O aviso de sucesso só vem com a resposta.
+    expect(screen.getByRole('status')).not.toHaveTextContent('remarcada')
 
     await gate.succeed(0)
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    )
     await avisoCom('Consulta de Paula Reis remarcada para ter, 22 dez, 11:00.')
-    expect(screen.queryByText('Paula Reis')).not.toBeInTheDocument()
-    expect(dayButton(/^Sex,.*nenhuma/i)).toHaveAttribute('aria-pressed', 'true')
-    await waitFor(() => expect(menuButton('Rui Teixeira')).toHaveFocus())
 
     await user.click(screen.getByRole('button', { name: 'Próxima semana' }))
     await user.click(await screen.findByRole('button', { name: /^Ter, 22/ }))
@@ -252,6 +253,21 @@ describe('modal de remarcar (T)', () => {
     expect(row).toHaveTextContent('11:00')
     expect(within(row).getByText('Aguardando confirmação')).toBeInTheDocument()
     expect(dayButton(/^Ter, 22.*3 consultas/)).toBeInTheDocument()
+  })
+
+  it('outro horário do mesmo dia: a linha muda na hora e mostra "Salvando…" (D-60, item 2)', async () => {
+    const gate = gatedApi(makeBaseApi())
+    const { user } = renderScreen(FRIDAY, gate.api)
+    await openReschedule(user)
+    pick('2026-12-18', '17:00')
+    await user.click(save())
+    const row = await rowOf('Paula Reis')
+    await waitFor(() => expect(row).toHaveTextContent('17:00'))
+    expect(row).toHaveTextContent('Salvando…')
+    expect(menuButton('Paula Reis')).toHaveAttribute('aria-disabled', 'true')
+    await gate.succeed(0)
+    await avisoCom('Consulta de Paula Reis remarcada para sex, 18 dez, 17:00.')
+    expect(await rowOf('Paula Reis')).not.toHaveTextContent('Salvando…')
   })
 
   it('outro horário do mesmo dia: continua na lista, depois do Rui, com foco no ⋯ (CA-126)', async () => {
@@ -333,24 +349,54 @@ describe('modal de remarcar (T)', () => {
     expect(gate.calls).not.toHaveBeenCalled()
   })
 
-  it('conflito com o mesmo profissional: erro em Horário, modal aberto, nada muda (CA-131)', async () => {
+  it('conflito numa semana fora do cache: a consulta volta e o alerta oferece "Revisar" com o erro no campo (D-60, itens 5 e 6)', async () => {
     // A API fake de verdade confere o conflito (a semana de 21/12 nunca foi aberta).
     const gate = gatedApi(makeBaseApi())
     const { user } = renderScreen(FRIDAY, gate.api)
     await openReschedule(user)
     pick('2026-12-22', '10:30')
     await user.click(save())
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    )
     await gate.succeed(0)
+
     const message =
       'Dra. Ana Exemplo já tem uma consulta das 10:00 às 11:00 neste dia. Escolha outro horário.'
-    expect(await screen.findByText(message)).toBeInTheDocument()
-    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(await alertText()).toBe(
+      'A consulta de Paula Reis não foi remarcada. Revise a data e o horário.',
+    )
+    const row = await rowOf('Paula Reis')
+    expect(row).toHaveTextContent('15:00')
+    expect(within(row).getByText('Aguardando confirmação')).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Revisar remarcação de Paula Reis' }),
+    )
+    dialog('Remarcar consulta')
+    expect(screen.getByText(message)).toBeInTheDocument()
     expect(time()).toHaveFocus()
     expect(date().value).toBe('2026-12-22')
     expect(time().value).toBe('10:30')
+  })
+
+  it('conflito na semana de destino em cache: erro em Horário sem chamar a API (D-60, item 1)', async () => {
+    const gate = gatedApi(makeBaseApi())
+    const { user } = renderScreen(FRIDAY, gate.api)
+    // Abre a semana de 21/12, que entra no cache, e volta.
+    await user.click(screen.getByRole('button', { name: 'Próxima semana' }))
+    await screen.findByRole('button', { name: /^Ter, 22/ })
+    await user.click(screen.getByRole('button', { name: 'Semana anterior' }))
+    await openReschedule(user)
+    pick('2026-12-22', '10:30')
+    await user.click(save())
     expect(
-      within(await rowOf('Paula Reis')).getByText('15:00'),
+      screen.getByText(
+        'Dra. Ana Exemplo já tem uma consulta das 10:00 às 11:00 neste dia. Escolha outro horário.',
+      ),
     ).toBeInTheDocument()
+    expect(time()).toHaveFocus()
+    expect(gate.calls).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -393,30 +439,67 @@ describe('modal de remarcar (T)', () => {
     await avisoCom('Consulta de Paula Reis remarcada para ter, 22 dez, 11:00.')
   })
 
-  it('falha ao salvar: alerta no topo, modal aberto, tentar de novo funciona (CA-134)', async () => {
+  it('falha ao salvar: a consulta volta, o alerta oferece "Revisar" e salvar de novo funciona (D-60, itens 4 e 6)', async () => {
+    const gate = gatedApi()
+    const { user } = renderScreen(FRIDAY, gate.api)
+    await openReschedule(user)
+    pick('2026-12-22', '11:00')
+    await user.click(save())
+    await waitFor(() =>
+      expect(screen.queryByText('Paula Reis')).not.toBeInTheDocument(),
+    )
+    await gate.fail(0)
+
+    expect(await alertText()).toBe(
+      'Não foi possível remarcar. A consulta voltou para sex, 18 dez, 15:00.',
+    )
+    const row = await rowOf('Paula Reis')
+    expect(row).toHaveTextContent('15:00')
+    expect(dayButton(/^Sex,.*1 consulta/)).toBeInTheDocument()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Revisar remarcação de Paula Reis' }),
+    )
+    dialog('Remarcar consulta')
+    expect(save()).toHaveFocus()
+    expect(date().value).toBe('2026-12-22')
+    expect(time().value).toBe('11:00')
+
+    await user.click(save())
+    // Salvar de novo pelo "Revisar" tira o alerta na hora.
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    )
+    await gate.succeed(1)
+    await avisoCom('Consulta de Paula Reis remarcada para ter, 22 dez, 11:00.')
+  })
+
+  it('"Voltar" no modal do "Revisar" devolve o foco ao botão, e o alerta continua (D-60, item 6)', async () => {
     const gate = gatedApi()
     const { user } = renderScreen(FRIDAY, gate.api)
     await openReschedule(user)
     pick('2026-12-22', '11:00')
     await user.click(save())
     await gate.fail(0)
-
-    const alert = await within(screen.getByRole('dialog')).findByRole('alert')
-    expect(alert.textContent?.trim()).toBe(
-      'Não foi possível remarcar. A consulta continua em sex, 18 dez, 15:00.',
+    const review = await screen.findByRole('button', {
+      name: 'Revisar remarcação de Paula Reis',
+    })
+    await user.click(review)
+    await user.click(
+      within(dialog('Remarcar consulta')).getByRole('button', {
+        name: 'Voltar',
+      }),
     )
-    expect(save()).not.toHaveAttribute('aria-disabled', 'true')
-    expect(save()).toHaveFocus()
-    expect(date().value).toBe('2026-12-22')
-    expect(time().value).toBe('11:00')
-    expect(
-      within(await rowOf('Paula Reis')).getByText('15:00'),
-    ).toBeInTheDocument()
-
-    await user.click(save())
-    await gate.succeed(1)
-    await avisoCom('Consulta de Paula Reis remarcada para ter, 22 dez, 11:00.')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', {
+          name: 'Revisar remarcação de Paula Reis',
+        }),
+      ).toHaveFocus(),
+    )
+    expect(await alertText()).toBe(
+      'Não foi possível remarcar. A consulta voltou para sex, 18 dez, 15:00.',
+    )
   })
 
   it('consulta às 08:15: "Horário" vem sem escolha (CA-135)', async () => {

@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   focusTargetAfterAction,
+  rescheduleFailureMessage,
+  rescheduleRefusalField,
+  rescheduleRefusedMessage,
+  rescheduleReviewShortcut,
   successNoticeActions,
   undoSuccessMessage,
 } from '@/lib/action-feedback'
+import { ActionRefusedError } from '@/lib/api'
 import type { Action, Appointment } from '@/lib/types'
 
 const updated = { id: 'a2', patientName: 'Márcia Conceição' } as Appointment
@@ -103,5 +108,49 @@ describe('undoSuccessMessage (D-35, item 6)', () => {
     ).toBe(
       `Cancelamento desfeito. A consulta de Paula Reis voltou para ${label}.`,
     )
+  })
+})
+
+describe('remarcar otimista (D-60)', () => {
+  const paula = {
+    id: 'a6',
+    patientName: 'Paula Reis',
+    start: '2026-12-18T18:00:00.000Z',
+  } as Appointment
+
+  it('falha: diz para onde a consulta voltou (item 4)', () => {
+    expect(rescheduleFailureMessage(paula)).toBe(
+      'Não foi possível remarcar. A consulta voltou para sex, 18 dez, 15:00.',
+    )
+  })
+
+  it('recusa com campo: pede para revisar, com o nome do paciente (item 5)', () => {
+    expect(rescheduleRefusedMessage(paula)).toBe(
+      'A consulta de Paula Reis não foi remarcada. Revise a data e o horário.',
+    )
+  })
+
+  it('o campo da recusa vem só de ActionRefusedError com date ou time', () => {
+    expect(
+      rescheduleRefusalField(new ActionRefusedError('Conflito', 'time')),
+    ).toBe('time')
+    expect(rescheduleRefusalField(new ActionRefusedError('Data', 'date'))).toBe(
+      'date',
+    )
+    expect(rescheduleRefusalField(new ActionRefusedError('Já começou'))).toBe(
+      null,
+    )
+    expect(rescheduleRefusalField(new Error('Falha'))).toBe(null)
+  })
+
+  it('"Revisar" tem nome acessível que começa pelo texto visível (item 4)', () => {
+    const review = rescheduleReviewShortcut(paula)
+    expect(review).toEqual({
+      kind: 'review',
+      appointmentId: 'a6',
+      label: 'Revisar',
+      accessibleName: 'Revisar remarcação de Paula Reis',
+    })
+    expect(review.accessibleName.startsWith(review.label)).toBe(true)
   })
 })

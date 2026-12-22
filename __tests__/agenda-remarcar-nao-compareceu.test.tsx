@@ -273,20 +273,26 @@ describe('salvar pelo atalho (CA-155, CA-156)', () => {
     expect(within(await rowOf(MARCIA)).getByText('08:30')).toBeInTheDocument()
   })
 
-  it('falha ao salvar: o modal mostra o erro e "Voltar" devolve o foco ao botão, com o aviso intacto', async () => {
+  it('falha ao salvar: a consulta volta para Não compareceu e o alerta oferece "Revisar" (D-60, item 4)', async () => {
     const { gate, user, button } = await withNoShowNotice()
     await user.click(button)
     await user.click(screen.getByRole('button', { name: 'Salvar nova data' }))
-    await gate.fail(1)
-    const d = dialog('Remarcar consulta')
-    expect(await within(d).findByRole('alert')).toHaveTextContent(
-      'Não foi possível remarcar. A consulta continua em qua, 16 dez, 08:30.',
-    )
-    await user.click(within(d).getByRole('button', { name: 'Voltar' }))
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: NAME })).toHaveFocus(),
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     )
-    expect(screen.getByRole('status')).toHaveTextContent(NO_SHOW_MESSAGE)
+    await gate.fail(1)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível remarcar. A consulta voltou para qua, 16 dez, 08:30.',
+    )
+    expect(
+      within(await rowOf(MARCIA)).getByText('Não compareceu'),
+    ).toBeInTheDocument()
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Revisar remarcação de Márcia Conceição',
+      }),
+    )
+    expect(dialog('Remarcar consulta')).toBeInTheDocument()
   })
 })
 
