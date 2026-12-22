@@ -123,7 +123,7 @@ Quando clico em "Voltar" (e, em outros testes, aperto Esc ou clico no fundo),
 Então o modal fecha, o foco volta para o ⋯ da Paula Reis, ela continua na sexta às 15:00 com "Aguardando confirmação" e nenhuma chamada à API foi feita.
 E quando abro o modal de novo, a data volta a ser a sugerida (`2026-12-26`).
 
-**CA-125. Salvar muda o dia, o status e a contagem**
+**CA-125. Salvar muda o dia, o status e a contagem** (substituído pelo CA-257 da história 05, D-60)
 Dado o modal de remarcar da Paula Reis com `2026-12-22` e 11:00, e a API com `latencyMs: 1000`,
 Quando clico em "Salvar nova data",
 Então, até a resposta chegar, o botão mostra "Salvando…" com `aria-disabled="true"`, os campos não podem ser editados, o modal continua aberto e a Paula Reis continua na lista da sexta (remarcar não é otimista, D-23).
@@ -165,7 +165,7 @@ Então aparece "Escolha a nova data." abaixo de "Nova data".
 E quando preencho a data, deixo o horário sem escolha e salvo,
 Então aparece "Escolha o horário." abaixo de "Horário".
 
-**CA-131. Conflito com o mesmo profissional (D-26)**
+**CA-131. Conflito com o mesmo profissional (D-26)** (substituído pelos CA-258 e CA-259 da história 05, D-60)
 Dado o modal de remarcar da Paula Reis (prof-1) e a semana de `2026-12-21` nunca aberta na tela,
 Quando escolho `2026-12-22` e 10:30 e salvo,
 Então o modal continua aberto com os valores escolhidos, aparece "Dra. Ana Exemplo já tem uma consulta das 10:00 às 11:00 neste dia. Escolha outro horário." abaixo de "Horário", o foco vai para "Horário" e a Paula Reis continua na sexta às 15:00.
@@ -181,7 +181,7 @@ Dado o navegador em `TZ=UTC` (e, em outro teste, `TZ=Asia/Tokyo`),
 Quando remarco a Paula Reis para `2026-12-22` às 11:00,
 Então a API recebe `2026-12-22T14:00:00.000Z`, e a lista e a mensagem mostram 11:00 na terça 22.
 
-**CA-134. Falha ao salvar a remarcação**
+**CA-134. Falha ao salvar a remarcação** (substituído pelo CA-260 da história 05, D-60)
 Dado a API com `failureRate: 1`,
 Quando salvo a remarcação da Paula Reis para `2026-12-22` às 11:00,
 Então o modal continua aberto com os valores escolhidos, aparece no topo do modal, com `role="alert"`, "Não foi possível remarcar. A consulta continua em sex, 18 dez, 15:00.", o botão "Salvar nova data" volta a funcionar e recebe o foco, e a Paula Reis continua na sexta às 15:00.

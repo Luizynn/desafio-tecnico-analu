@@ -291,7 +291,7 @@ Termos usados aqui:
 ## D-23. Modal de remarcar com data e horário
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval. Substitui a D-17.
+- **Situação:** Pendente de aval. Substitui a D-17. O item 5 foi substituído pela D-60 (remarcar otimista, 2026-12-22), e o item 4 ganhou a conferência do conflito na tela (D-60, item 1).
 - **Decisão:**
   1. Escolher "Remarcar" abre um modal (`role="dialog"`, `aria-modal="true"`, mesmo foco preso da D-22) com título "Remarcar consulta" e o texto "Consulta de {paciente} com {profissional}, marcada para {dia da semana}, {dia} {mês}, {hora}.".
   2. Campos: "Nova data" (data, mínimo hoje em São Paulo) e "Horário" (lista com os horários da D-24). Os dois vêm preenchidos com `suggestRescheduleDate(appointment, now)` (D-09, D-12), em São Paulo. O foco inicial vai para "Nova data". Data e horário são sempre de São Paulo, seja qual for o fuso do navegador (D-01).
@@ -355,7 +355,7 @@ Termos usados aqui:
 - **Data:** 2026-12-19
 - **Situação:** Pendente de aval. Substitui os itens 1 e 2 da D-20; o item 3 dela continua aqui (item 6).
 - **Decisão:**
-  1. Vale para Confirmar, Cancelar (depois do "Cancelar consulta" da D-22), Realizada e Não compareceu. Remarcar não é otimista (D-23, item 5).
+  1. Vale para Confirmar, Cancelar (depois do "Cancelar consulta" da D-22), Realizada e Não compareceu. Remarcar também é otimista, com as regras da D-60.
   2. Antes de mudar a tela, a ação é conferida com `applyAction` e o `now` do clique (D-08). Se for recusada, nada muda, nenhuma chamada à API é feita e aparece o `reason` com `role="alert"` (a pílula nunca pisca).
   3. Se passar, o novo status aparece na hora: pílula, filtros e contagem da faixa (regras da D-13, D-15 e D-19), e a linha mostra "Salvando…". O foco segue a D-19 na hora, com a lista já mudada.
   4. O aviso de sucesso (D-19) só aparece quando a API confirma. Aí "Salvando…" some.
@@ -377,7 +377,7 @@ Termos usados aqui:
      - {verbo}: confirmar, cancelar, marcar como realizada, marcar como não compareceu.
      - {status anterior}, em forma curta como no enunciado: Aguardando (`awaiting_confirmation`), Confirmada (`confirmed`), Não compareceu (`no_show`). Pela D-07, só esses três podem ser o status de origem dessas ações.
      - Exemplos: "Não foi possível confirmar. A consulta voltou para Aguardando." "Não foi possível cancelar. A consulta voltou para Não compareceu." "Não foi possível marcar como realizada. A consulta voltou para Confirmada."
-  2. Falha ao remarcar (D-23), no topo do modal: "Não foi possível remarcar. A consulta continua em {dia da semana}, {dia} {mês}, {hora}." (data atual da consulta, em São Paulo).
+  2. Falha ao remarcar: substituído pela D-60, item 4 ("Não foi possível remarcar. A consulta voltou para {dia da semana}, {dia} {mês}, {hora}.", no alerta da agenda).
   3. Recusa pela regra: o `reason` com ponto final (por exemplo "A consulta já começou."), como já era na D-20.
   4. Os textos não dizem o nome do paciente, para manter o texto do enunciado igual.
 - **Motivo:** o enunciado dá o texto de confirmar; usar a mesma forma nas outras ações deixa tudo previsível. "Voltou para" com o status de antes diz o que a recepção está vendo na linha. No remarcar nada voltou (a consulta nunca saiu do lugar), então o texto diz onde ela continua.
@@ -902,3 +902,21 @@ Termos usados aqui:
 - **Motivo:** o Natal aparecia com consultas, o que contradiz a D-12. As três semanas têm 15 dias úteis, e no pior caso 3 deles são feriado: Sexta-feira Santa, Tiradentes e Dia do Trabalho, quando a Páscoa cai em meados de abril (as três semanas a partir de 14/04/2025, por exemplo). Os três feriados de novembro nunca caem todos em dia útil na mesma janela, e o Natal com o 1º de janeiro dá 2. Com 2 consultas no mínimo por dia útil, a garantia cairia para 24 (12 × 2), abaixo das 30; com 3, ficam 36 (12 × 3).
 - **Impacto no código:** só `data/seed.ts`, incluindo os comentários. A API fake e a regra de criar consulta não mudam.
 - **Impacto nos testes:** CA-256. Como a sequência do gerador muda, testes que dependem de um paciente, horário ou contagem do seed precisam trocar o valor esperado, sem afrouxar a asserção.
+
+## D-60. Remarcar com atualização otimista
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval. Substitui a D-23, item 5, e a D-28, item 2. Segue o modelo da nova consulta (D-46).
+- **Decisão:**
+  1. **Validação antes de fechar:** a do D-23, item 4, e também o conflito com o mesmo profissional (D-26), conferido na tela com as consultas que ela já tem da semana de destino, como na D-45, item 4. Se essa semana não está no cache, só a API confere.
+  2. **Na hora:** passou na validação, o modal fecha, e a consulta já aparece na nova data e no novo horário, com "Aguardando confirmação" (D-02). Ela sai da semana de origem e entra na de destino, se essa estiver no cache; a lista, a ordem (D-15), os filtros e a contagem da faixa (D-13) mudam junto. Antes de gravar, as buscas em andamento das duas semanas são canceladas (D-27). O foco segue a D-19 na hora, com a lista já mudada, e a tela não navega sozinha para a nova data.
+  3. **Enquanto salva:** se a consulta continua na lista (outro horário do mesmo dia), a linha mostra "Salvando…" e o ⋯ dela tem `aria-disabled="true"` (D-27, item 9).
+  4. **Falha simulada:** só aquela consulta volta para a data, o horário e o status de antes (D-27, item 5), e aparece, com `role="alert"`, "Não foi possível remarcar. A consulta voltou para {dia da semana}, {dia} {mês}, {hora}." (a data de antes). Na mesma caixa, fora da região `role="alert"`, fica o botão "Revisar" (nome acessível "Revisar remarcação de {paciente}").
+  5. **Recusa da API com campo** (conflito numa semana que a tela não tinha em cache, por exemplo): o mesmo do item 4, com o texto "A consulta de {paciente} não foi remarcada. Revise a data e o horário." e o mesmo botão. **Recusa sem campo** (o status mudou, D-08): a consulta volta, aparece só o motivo (D-28, item 3) e não há "Revisar", porque remarcar de novo daria a mesma recusa.
+  6. **"Revisar"** abre o modal de remarcar com a data e o horário enviados. Depois de uma falha, sem erro e com o foco em "Salvar nova data". Depois de uma recusa com campo, com a mensagem da API no campo e o foco nele. Fechar sem salvar devolve o foco ao "Revisar", e o alerta continua. Salvar de novo segue o item 2 e tira o alerta na hora. O modal nunca reabre sozinho. O "Revisar" vive o mesmo tempo que o alerta (D-46, item 8).
+  7. **Foco na volta atrás:** não se move (D-27, item 7). Se o elemento com foco deixou de existir, vai para o ⋯ da consulta que voltou ou, se ela não está na lista, para o "Revisar".
+  8. O aviso de sucesso (texto da D-17) só aparece quando a API confirma.
+- **Motivo:** pedido de produto: remarcar passa a responder na hora, como as outras ações e a nova consulta. Os dois riscos que a D-23 apontava ficam cobertos: o conflito mais comum (na semana que a recepção está vendo) é pego antes de fechar o modal, e o "Revisar" guarda a data escolhida para tentar de novo, sem redigitar.
+- **Consequência que aceitamos:** com conflito numa semana que a tela nunca abriu, a consulta muda de lugar, volta e pede revisão. É raro, porque a sugestão é a semana seguinte e a recepção costuma conferir a agenda antes.
+- **Impacto no código:** `useAppointmentAction` passa remarcar pelo mesmo caminho otimista das outras ações, mexendo no cache das duas semanas. `RescheduleDialog` deixa de esperar a API (sem "Salvando…" no modal), recebe as consultas em cache para o conflito e os valores e o erro do "Revisar". Textos novos em `lib/action-feedback.ts`.
+- **Impacto nos testes:** CA-125, CA-131 e CA-134 (história 04) mudam para os CA-257 a CA-260 (história 05).

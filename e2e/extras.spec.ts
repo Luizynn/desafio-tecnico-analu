@@ -64,21 +64,35 @@ test('só com teclado: ⋯ → Não compareceu → Tab até "Remarcar" → modal
   await page.keyboard.press('Space')
   await expect(dialog).toBeVisible()
   // O horário sugerido (o mesmo de antes, no dia sugerido) já está ocupado
-  // pelo mesmo profissional no seed: a API recusa, a mensagem de conflito
-  // aparece e o foco vai para "Horário" (D-23, item 4). Com o relógio fixo e o
-  // seed determinístico, o caminho é sempre o mesmo: 08:00 e 08:30 dão
-  // conflito, ↓ passa para o próximo horário da lista, e 09:00 salva.
+  // pelo mesmo profissional no seed. A semana de destino não está no cache,
+  // então quem recusa é a API: o modal já fechou (D-60), a consulta volta e o
+  // alerta oferece "Revisar", que reabre o modal com a mensagem de conflito e
+  // o foco em "Horário" (D-60, itens 5 e 6). Com o relógio fixo e o seed
+  // determinístico, o caminho é sempre o mesmo: 08:00 e 08:30 dão conflito,
+  // ↓ passa para o próximo horário da lista, e 09:00 salva.
   const time = dialog.getByLabel('Horário')
   const save = dialog.getByRole('button', { name: 'Salvar nova data' })
   const conflict = dialog.getByText(
     /já tem uma consulta das .+ neste dia\. Escolha outro horário\./,
   )
+  const alert = page.getByRole('alert').filter({ hasText: patient })
+  const review = page.getByRole('button', {
+    name: `Revisar remarcação de ${patient}`,
+  })
   await expect(time).toHaveValue('08:00')
   for (const next of ['08:30', '09:00']) {
     await save.focus()
     await page.keyboard.press('Enter')
+    await expect(dialog).toHaveCount(0)
+    await expect(alert).toHaveText(
+      `A consulta de ${patient} não foi remarcada. Revise a data e o horário.`,
+    )
+    // O "Revisar" fica entre a busca e o card, como o atalho.
+    await search.focus()
+    await page.keyboard.press('Tab')
+    await expect(review).toBeFocused()
+    await page.keyboard.press('Enter')
     await expect(conflict).toBeVisible()
-    await expect(dialog).toBeVisible()
     await expect(time).toBeFocused()
     await page.keyboard.press('ArrowDown')
     await expect(time).toHaveValue(next)
@@ -90,6 +104,7 @@ test('só com teclado: ⋯ → Não compareceu → Tab até "Remarcar" → modal
   await expect(status).toContainText(
     new RegExp(`Consulta de ${patient} remarcada para .+, 09:00\\.`),
   )
+  await expect(alert).toHaveCount(0)
   await expect(shortcut).toHaveCount(0)
 })
 
