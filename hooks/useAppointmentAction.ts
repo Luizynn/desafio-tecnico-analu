@@ -7,8 +7,9 @@
  *   regra é conferida com o `now` do clique (D-08) e, se passar, a versão nova
  *   entra no cache da semana antes da resposta. Se a API falhar, só aquela
  *   consulta volta para a versão de antes.
- * - Remarcar não é otimista (D-23): a tela espera a API e só então põe a
- *   consulta no cache da semana de origem e no da de destino.
+ * - Remarcar também é otimista (D-60): a consulta sai do cache da semana de
+ *   origem e entra no da de destino na hora; se a API falhar ou recusar, ela
+ *   volta para a data, o horário e o status de antes.
  * - Desfazer um cancelamento também espera a API (D-35, item 5), com o mesmo
  *   controle de pendentes: a pílula continua "Cancelada" até a resposta.
  * - Criar uma consulta é otimista (D-46): ela entra no cache da semana com um
@@ -157,8 +158,8 @@ export function useAppointmentAction(api: AgendaApi) {
   }
 
   /**
-   * Remarcar (D-23) e desfazer (D-35): espera a resposta e só então muda o
-   * cache. Enquanto isso a consulta fica pendente ("Salvando…").
+   * Desfazer (D-35): espera a resposta e só então muda o cache. Enquanto isso
+   * a consulta fica pendente ("Salvando…").
    */
   async function applyAndWait(
     appointment: Appointment,
@@ -174,7 +175,10 @@ export function useAppointmentAction(api: AgendaApi) {
     }
   }
 
-  /** Ações sem data (D-27): muda na hora e volta atrás se a API falhar. */
+  /**
+   * Muda na hora e volta atrás se a API falhar: ações sem data (D-27) e
+   * remarcar (D-60).
+   */
   async function applyOptimistically(
     variables: AppointmentActionVariables,
     callbacks: AppointmentActionCallbacks,
@@ -182,20 +186,28 @@ export function useAppointmentAction(api: AgendaApi) {
     const previous = currentVersion(variables.appointment)
     // D-27, item 2: a regra decide antes de a tela mudar. Recusada, a pílula
     // nunca pisca e nenhuma chamada é feita.
-    const result = applyAction(previous, variables.action, variables.now)
+    const result = applyAction(
+      previous,
+      variables.action,
+      variables.now,
+      variables.start,
+    )
     if (!result.ok) throw new ActionRefusedError(result.reason)
     setPending(previous.id, true)
 
     // Uma busca da semana em andamento traria a versão antiga por cima da
-    // otimista; cancelá-la devolve o cache ao que era antes dela.
-    const weekStart = weekOf(previous.start)
-    if (
-      weekStart !== null &&
-      queryClient.isFetching({ queryKey: agendaQueryKeys.week(weekStart) })
-    ) {
-      await queryClient.cancelQueries({
-        queryKey: agendaQueryKeys.week(weekStart),
-      })
+    // otimista; cancelá-la devolve o cache ao que era antes dela. Remarcar
+    // mexe em duas semanas: a de origem e a de destino (D-60, item 2).
+    const weeks = new Set([
+      weekOf(previous.start),
+      weekOf(result.appointment.start),
+    ])
+    for (const weekStart of weeks) {
+      if (weekStart === null) continue
+      const queryKey = agendaQueryKeys.week(weekStart)
+      if (queryClient.isFetching({ queryKey })) {
+        await queryClient.cancelQueries({ queryKey })
+      }
     }
 
     writeToCache(previous, result.appointment)
@@ -205,7 +217,8 @@ export function useAppointmentAction(api: AgendaApi) {
       writeToCache(result.appointment, saved)
       return saved
     } catch (error) {
-      // D-27, item 5: só esta consulta volta; as outras linhas ficam como estão.
+      // D-27, item 5, e D-60, item 4: só esta consulta volta; as outras
+      // linhas ficam como estão.
       writeToCache(result.appointment, previous)
       throw error
     } finally {
@@ -225,9 +238,7 @@ export function useAppointmentAction(api: AgendaApi) {
     if (pendingRef.current.has(variables.appointment.id)) {
       throw new ActionInProgressError()
     }
-    return variables.action === 'reschedule'
-      ? applyAndWait(variables.appointment, () => callApi(variables))
-      : applyOptimistically(variables, callbacks)
+    return applyOptimistically(variables, callbacks)
   }
 
   /**

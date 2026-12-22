@@ -6,17 +6,16 @@
  *
  * Abrir = montar: os campos começam na sugestão (D-09) e fechar desmonta, então
  * a próxima abertura recomeça da sugestão. A validação dos campos vem de
- * `validateReschedule` (lib/reschedule); o conflito com o mesmo profissional
- * (D-26) só a API confere e volta como `ActionRefusedError` com `field`.
+ * `validateReschedule` (lib/reschedule). O conflito com o mesmo profissional
+ * (D-26) é conferido aqui com a semana de destino, se ela estiver no cache, e
+ * sempre pela API (D-60, item 1).
  *
- * Remarcar não é otimista (D-23, item 5): enquanto salva, o modal continua
- * aberto, o botão mostra "Salvando…" e os campos ficam travados.
+ * Remarcar é otimista (D-60): passou na validação, o modal entrega a nova
+ * data e fecha. Falha e recusa aparecem na agenda, com o "Revisar", que
+ * reabre o modal com a data escolhida e o erro da API (item 6).
  */
 import { useId, useMemo, useRef, useState, type FormEvent } from 'react'
-import {
-  rescheduleFailureMessage,
-  rescheduleDialogSummary,
-} from '@/lib/action-feedback'
+import { rescheduleDialogSummary } from '@/lib/action-feedback'
 import { availableStartTimes } from '@/lib/clinic-hours'
 import {
   initialRescheduleValues,
@@ -42,28 +41,32 @@ interface RescheduleDialogProps {
   /** Relógio de quando o modal abriu: sugestão, mínimo da data e validação. */
   readonly now: Date
   /**
-   * Salva a nova data. Resolver = salvou (quem montou desmonta o modal).
-   * Rejeitar com `field` mostra a mensagem no campo; outro erro mostra a
-   * falha no topo.
+   * Data e horário enviados, quando reabre pelo "Revisar" (D-60, item 6).
+   * Sem eles, os campos começam na sugestão (D-23, item 2).
    */
-  readonly onSubmit: (start: Date) => Promise<void>
-  /** Esc, "Voltar" e clique no fundo (ignorados enquanto salva). */
+  readonly initialValues?: { readonly date: string; readonly time: string }
+  /** Recusa da API com campo: a mensagem aparece nele, com o foco. */
+  readonly initialFieldError?: RescheduleError | null
+  /** Consultas da semana da data que a tela já tem (conflito, D-60, item 1). */
+  readonly cachedAppointmentsFor?: (date: string) => readonly Appointment[]
+  /** Nova data validada: quem montou fecha o modal e salva (D-60, item 2). */
+  readonly onSubmit: (
+    start: Date,
+    values: { date: string; time: string },
+  ) => void
+  /** Esc, "Voltar" e clique no fundo. */
   readonly onClose: () => void
 }
 
-/** A recusa da API diz em qual campo a mensagem aparece (D-23, D-26). */
-function refusedField(error: unknown): RescheduleField | null {
-  if (!(error instanceof Error) || error.name !== 'ActionRefusedError') {
-    return null
-  }
-  const field = (error as { field?: unknown }).field
-  return field === 'date' || field === 'time' ? field : null
-}
+const NO_APPOINTMENTS: readonly Appointment[] = []
 
 export function RescheduleDialog({
   appointment,
   professionalName,
   now,
+  initialValues,
+  initialFieldError = null,
+  cachedAppointmentsFor = () => NO_APPOINTMENTS,
   onSubmit,
   onClose,
 }: RescheduleDialogProps) {
@@ -79,13 +82,25 @@ export function RescheduleDialog({
   const timeRef = useRef<HTMLSelectElement>(null)
   const saveRef = useRef<HTMLButtonElement>(null)
 
-  const [initial] = useState(() => initialRescheduleValues(appointment, now))
+  const [initial] = useState(
+    () => initialValues ?? initialRescheduleValues(appointment, now),
+  )
   const [date, setDate] = useState(initial.date)
   const [time, setTime] = useState(initial.time)
-  const [fieldError, setFieldError] = useState<RescheduleError | null>(null)
-  /** Falha ao salvar (não é erro de campo): texto do topo, em role="alert". */
-  const [submitError, setSubmitError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
+  const [fieldError, setFieldError] = useState<RescheduleError | null>(
+    initialFieldError,
+  )
+
+  // Foco inicial (D-60, item 6): no campo do erro da API; em "Salvar nova
+  // data" quando reabre pelo "Revisar" sem erro de campo; em "Nova data" na
+  // abertura normal (D-23, item 2).
+  const initialFocusRef = initialFieldError
+    ? initialFieldError.field === 'date'
+      ? dateRef
+      : timeRef
+    : initialValues
+      ? saveRef
+      : dateRef
 
   // A lista não muda com a data escolhida (D-24, item 3).
   const times = useMemo(
@@ -104,7 +119,6 @@ export function RescheduleDialog({
 
   /** A mensagem some quando o campo com erro muda (D-23, item 4). */
   function changeField(field: RescheduleField, value: string) {
-    if (saving) return
     if (field === 'date') setDate(value)
     else setTime(value)
     if (fieldError?.field === field) setFieldError(null)
@@ -112,36 +126,19 @@ export function RescheduleDialog({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (saving) return
     const error = validateReschedule({
       appointment,
       professionalName,
       date,
       time,
       now,
+      others: cachedAppointmentsFor(date),
     })
     if (error) {
       showFieldError(error)
       return
     }
-    setFieldError(null)
-    setSubmitError(null)
-    setSaving(true)
-    onSubmit(rescheduleStart(date, time)).catch((reason: unknown) => {
-      setSaving(false)
-      const field = refusedField(reason)
-      if (field) {
-        showFieldError({ field, message: (reason as Error).message })
-        return
-      }
-      // Recusa da regra sem campo (o status mudou, D-08): mostra o motivo.
-      const message =
-        reason instanceof Error && reason.name === 'ActionRefusedError'
-          ? `${reason.message.replace(/\.$/, '')}.`
-          : rescheduleFailureMessage(appointment)
-      setSubmitError(message)
-      saveRef.current?.focus()
-    })
+    onSubmit(rescheduleStart(date, time), { date, time })
   }
 
   const dateInvalid = fieldError?.field === 'date'
@@ -151,21 +148,12 @@ export function RescheduleDialog({
     <ModalDialog
       labelledBy={ids.title}
       describedBy={ids.summary}
-      initialFocusRef={dateRef}
+      initialFocusRef={initialFocusRef}
       onDismiss={onClose}
-      canDismiss={!saving}
     >
       <h2 id={ids.title} className="text-title-sm font-semibold">
         Remarcar consulta
       </h2>
-      {submitError && (
-        <p
-          role="alert"
-          className="rounded-control border border-red/30 bg-red-soft px-3.5 py-2.5 text-red"
-        >
-          {submitError}
-        </p>
-      )}
       <p id={ids.summary} className="text-body text-ink-2">
         {rescheduleDialogSummary(appointment, professionalName)}
       </p>
@@ -182,7 +170,6 @@ export function RescheduleDialog({
             className={fieldClass}
             min={todayKey(now)}
             value={date}
-            readOnly={saving}
             aria-invalid={dateInvalid || undefined}
             aria-describedby={dateInvalid ? ids.dateError : undefined}
             onChange={(event) => changeField('date', event.target.value)}
@@ -197,13 +184,11 @@ export function RescheduleDialog({
           <label htmlFor={ids.time} className={eyebrowClass}>
             Horário
           </label>
-          {/* <select> não tem readonly: enquanto salva, a troca é ignorada. */}
           <select
             ref={timeRef}
             id={ids.time}
             className={fieldClass}
             value={time}
-            aria-disabled={saving || undefined}
             aria-invalid={timeInvalid || undefined}
             aria-describedby={timeInvalid ? ids.timeError : undefined}
             onChange={(event) => changeField('time', event.target.value)}
@@ -229,19 +214,12 @@ export function RescheduleDialog({
           <button
             type="button"
             className={secondaryButtonClass}
-            onClick={() => {
-              if (!saving) onClose()
-            }}
+            onClick={onClose}
           >
             Voltar
           </button>
-          <button
-            ref={saveRef}
-            type="submit"
-            className={primaryButtonClass}
-            aria-disabled={saving || undefined}
-          >
-            {saving ? 'Salvando…' : 'Salvar nova data'}
+          <button ref={saveRef} type="submit" className={primaryButtonClass}>
+            Salvar nova data
           </button>
         </div>
       </form>

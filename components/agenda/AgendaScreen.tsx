@@ -36,6 +36,11 @@ import {
   undoSuccessMessage,
   viewShortcut,
   type NoticeShortcut,
+  isActionRefusal,
+  rescheduleFailureMessage,
+  rescheduleRefusalField,
+  rescheduleRefusedMessage,
+  rescheduleReviewShortcut,
 } from '@/lib/action-feedback'
 import {
   clearFilters,
@@ -56,6 +61,7 @@ import {
 import type { AgendaApi } from '@/lib/api'
 import { countByDayForStrip, filterAppointments } from '@/lib/filters'
 import type { Clock } from '@/lib/clock'
+import type { RescheduleError } from '@/lib/reschedule'
 import type { Shortcut } from '@/lib/keyboard-shortcuts'
 import {
   dayCountsForMonth,
@@ -162,10 +168,28 @@ interface ActionFeedback {
    * alerta (D-46, item 8).
    */
   readonly review?: ReviewDraft
+  /**
+   * Alerta de remarcação que falhou: os dados do "Revisar" (D-60, item 6).
+   * Somem junto com o alerta.
+   */
+  readonly rescheduleReview?: RescheduleReviewDraft
+}
+
+/** O que foi enviado numa remarcação que falhou, guardado para o "Revisar" (D-60, item 6). */
+interface RescheduleReviewDraft {
+  /** A consulta como era antes da remarcação (a versão que voltou). */
+  readonly appointment: Appointment
+  /** Data e horário escolhidos no modal. */
+  readonly values: { readonly date: string; readonly time: string }
+  /** Recusa da API com campo: a mensagem aparece nele. */
+  readonly fieldError: RescheduleError | null
 }
 
 /** O que o aviso guarda além do texto e dos botões. */
-type FeedbackExtras = Pick<ActionFeedback, 'created' | 'review'>
+type FeedbackExtras = Pick<
+  ActionFeedback,
+  'created' | 'review' | 'rescheduleReview'
+>
 
 /**
  * Foco decidido agora e aplicado depois de a tela desenhar o resultado: a
@@ -197,6 +221,12 @@ type OpenDialog =
        * sem salvar devolve o foco a ele (D-32, item 6).
        */
       readonly openedFrom: 'menu' | 'notice'
+      /**
+       * Aberto pelo "Revisar" (D-60, item 6): a data enviada, o erro da API e
+       * o botão que recebe o foco de volta. `null` nas outras aberturas.
+       */
+      readonly review:
+        (RescheduleReviewDraft & { readonly actionId: string }) | null
     }
   | {
       readonly kind: 'shortcuts'
@@ -532,6 +562,7 @@ export function AgendaScreen({
         appointment,
         now: getNow(),
         openedFrom: 'menu',
+        review: null,
       })
       return
     }
@@ -561,6 +592,7 @@ export function AgendaScreen({
       appointment,
       now: getNow(),
       openedFrom: 'notice',
+      review: null,
     })
   }
 
@@ -582,6 +614,8 @@ export function AgendaScreen({
             showCreatedAppointment(feedback.created)
           } else if (action.kind === 'review' && feedback.review) {
             openReview(feedback.review, id)
+          } else if (action.kind === 'review' && feedback.rescheduleReview) {
+            openRescheduleReview(feedback.rescheduleReview, id)
           }
         },
       }
@@ -732,21 +766,95 @@ export function AgendaScreen({
   })
 
   /**
-   * Salva a remarcação do modal (D-23, item 5). Sem atualização otimista: a
-   * tela espera a API. Se ela falhar, a promessa rejeita e o modal (que
-   * continua aberto) mostra o erro.
+   * Remarcação otimista (D-60): o modal fecha, a consulta já aparece na nova
+   * data (o hook mexe no cache das duas semanas) e o foco segue a D-19 com a
+   * lista nova. O aviso de sucesso só vem com a resposta; falha e recusa
+   * devolvem a consulta à data de antes e mostram o alerta com "Revisar".
    */
-  async function saveReschedule(appointment: Appointment, start: Date) {
+  function saveReschedule(
+    appointment: Appointment,
+    start: Date,
+    values: { date: string; time: string },
+    reviewing: boolean,
+  ) {
+    // Remarcar de novo pelo "Revisar" tira o alerta na hora (D-60, item 6).
+    if (reviewing) setFeedback(null)
     const previousIds = (visible ?? []).map((a) => a.id)
-    const updated = await applyAppointmentAction({
-      appointment,
-      action: 'reschedule',
-      now: getNow(),
-      start,
+    closeDialog(() => {
+      // Como no Cancelar: o foco volta ao ⋯ (ou ao título, se a consulta não
+      // está na lista) antes da ação, que decide o foco seguinte (D-19).
+      focusMenuButton(appointment.id)
+      applyAppointmentAction(
+        { appointment, action: 'reschedule', now: getNow(), start },
+        {
+          onOptimisticUpdate: () =>
+            moveFocusAfterAction(appointment.id, previousIds),
+        },
+      ).then(
+        (saved) =>
+          showFeedback('success', actionSuccessMessage(saved, 'reschedule')),
+        (error: unknown) => {
+          if (error instanceof ActionInProgressError) return
+          const field = rescheduleRefusalField(error)
+          // Recusa sem campo (o status mudou, D-08): só o motivo, sem
+          // "Revisar", porque remarcar de novo daria a mesma recusa.
+          if (isActionRefusal(error) && field === null) {
+            showFeedback(
+              'error',
+              actionFailureMessage(appointment, 'reschedule', error),
+            )
+            keepFocusAfterRollback(appointment.id)
+            return
+          }
+          const review = rescheduleReviewShortcut(appointment)
+          showFeedback(
+            'error',
+            field
+              ? rescheduleRefusedMessage(appointment)
+              : rescheduleFailureMessage(appointment),
+            [review],
+            {
+              rescheduleReview: {
+                appointment,
+                values,
+                fieldError: field
+                  ? { field, message: (error as Error).message }
+                  : null,
+              },
+            },
+          )
+          // D-60, item 7: o foco não se move. Se se perdeu, vai para o ⋯ da
+          // consulta que voltou ou, se ela não está na lista, para o "Revisar".
+          setTimeout(() => {
+            const active = document.activeElement
+            if (active && active !== document.body && active.isConnected) return
+            const card = titleRef.current?.closest('section')
+            const button =
+              findMenuButton(card, appointment.id) ??
+              findNoticeButton(noticeActionId(review))
+            if (button) button.focus()
+            else titleRef.current?.focus()
+          }, 0)
+        },
+      )
     })
-    showFeedback('success', actionSuccessMessage(updated, 'reschedule'))
-    // A tela não navega para a nova data; o foco segue a D-19.
-    closeDialog(() => moveFocusAfterAction(appointment.id, previousIds))
+  }
+
+  /** "Revisar" da remarcação: reabre com a data enviada e o erro da API (D-60, item 6). */
+  function openRescheduleReview(
+    review: RescheduleReviewDraft,
+    actionId: string,
+  ) {
+    if (isPending(review.appointment.id)) return
+    setDialog({
+      kind: 'reschedule',
+      // A versão do cache é a que voltou; fora do cache, a de antes da ação.
+      appointment:
+        cachedAppointment(review.appointment.id) ?? review.appointment,
+      now: getNow(),
+      openedFrom: 'notice',
+      review: { ...review, actionId },
+    })
   }
 
   /**
@@ -1373,13 +1481,26 @@ export function AgendaScreen({
           appointment={dialog.appointment}
           professionalName={professionalNameOf(dialog.appointment)}
           now={dialog.now}
-          onSubmit={(start) => saveReschedule(dialog.appointment, start)}
-          onClose={() =>
-            closeDialog(() =>
-              dialog.openedFrom === 'notice'
-                ? focusNoticeAction(dialog.appointment.id)
-                : focusMenuButton(dialog.appointment.id),
+          initialValues={dialog.review?.values}
+          initialFieldError={dialog.review?.fieldError ?? null}
+          cachedAppointmentsFor={cachedAppointmentsFor}
+          onSubmit={(start, values) =>
+            saveReschedule(
+              dialog.appointment,
+              start,
+              values,
+              dialog.review !== null,
             )
+          }
+          onClose={() =>
+            closeDialog(() => {
+              const review =
+                dialog.review && findNoticeButton(dialog.review.actionId)
+              if (review) review.focus()
+              else if (dialog.openedFrom === 'notice')
+                focusNoticeAction(dialog.appointment.id)
+              else focusMenuButton(dialog.appointment.id)
+            })
           }
         />
       )}

@@ -73,9 +73,12 @@ export function rescheduleDialogSummary(
   return `Consulta de ${appointment.patientName} com ${professionalName}, marcada para ${formatRescheduledDate(appointment.start)}.`
 }
 
-/** Falha ao salvar a remarcação, no topo do modal (D-28, item 2). */
+/**
+ * Falha ao salvar a remarcação (D-60, item 4; substitui a D-28, item 2): a
+ * consulta já tinha mudado de lugar na tela e voltou para a data de antes.
+ */
 export function rescheduleFailureMessage(appointment: Appointment): string {
-  return `Não foi possível remarcar. A consulta continua em ${formatRescheduledDate(appointment.start)}.`
+  return `Não foi possível remarcar. A consulta voltou para ${formatRescheduledDate(appointment.start)}.`
 }
 
 /**
@@ -112,7 +115,8 @@ interface NoticeShortcutBase {
  * - `view`: leva à semana e ao dia da consulta criada (D-47, item 5); `start`
  *   diz para onde, porque ela pode estar numa semana fora do cache.
  * - `review`: reabre o modal "Nova consulta" com o que foi enviado (D-46,
- *   item 5). `appointmentId` é o id provisório da criação que falhou.
+ *   item 5; `appointmentId` é o id provisório da criação que falhou) ou o
+ *   modal de remarcar com a data escolhida (D-60, item 6).
  */
 export type NoticeShortcut =
   | (NoticeShortcutBase & { readonly kind: 'reschedule' | 'undo' | 'review' })
@@ -178,6 +182,9 @@ function isRefusal(error: unknown): error is Error {
   return error instanceof Error && error.name === ACTION_REFUSED_ERROR_NAME
 }
 
+/** A API recusou pela regra (`ActionRefusedError`), e não falhou. */
+export const isActionRefusal = isRefusal
+
 /** O motivo da recusa, com ponto final ("A consulta já começou."). */
 function refusalMessage(error: Error): string {
   const reason = error.message.trim()
@@ -208,7 +215,7 @@ export function undoFailureNotice(
 /**
  * Aviso de falha, com a consulta como era antes da ação:
  * - a regra recusou: o motivo dela com ponto final ("A consulta já começou.");
- * - remarcar falhou: onde a consulta continua (D-28, item 2);
+ * - remarcar falhou: para onde a consulta voltou (D-60, item 4);
  * - as outras voltaram atrás (D-27): "Não foi possível confirmar. A consulta
  *   voltou para Aguardando." (D-28, item 1).
  */
@@ -326,5 +333,36 @@ export function reviewShortcut(
     appointmentId: provisionalId,
     label: 'Revisar',
     accessibleName: `Revisar consulta de ${patientName}`,
+  }
+}
+
+/**
+ * Alerta quando a remarcação foi recusada pela API com um campo (D-60,
+ * item 5), por exemplo conflito numa semana que a tela não tinha em cache. O
+ * motivo aparece no campo do modal reaberto pelo "Revisar".
+ */
+export function rescheduleRefusedMessage(appointment: Appointment): string {
+  return `A consulta de ${appointment.patientName} não foi remarcada. Revise a data e o horário.`
+}
+
+/**
+ * Campo da recusa da remarcação (D-60, item 5), ou `null` se não foi recusa
+ * ou se a recusa não diz o campo (o status mudou, D-08).
+ */
+export function rescheduleRefusalField(error: unknown): 'date' | 'time' | null {
+  if (!isRefusal(error)) return null
+  const field = (error as { field?: unknown }).field
+  return field === 'date' || field === 'time' ? field : null
+}
+
+/** "Revisar" no alerta de falha ou de recusa da remarcação (D-60, item 4). */
+export function rescheduleReviewShortcut(
+  appointment: Appointment,
+): NoticeShortcut {
+  return {
+    kind: 'review',
+    appointmentId: appointment.id,
+    label: 'Revisar',
+    accessibleName: `Revisar remarcação de ${appointment.patientName}`,
   }
 }
