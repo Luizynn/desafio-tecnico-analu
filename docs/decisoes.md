@@ -1,11 +1,12 @@
 # Decisões de produto
 
-Este arquivo guarda as decisões sobre o que o enunciado (`desafios/agenda-dropdown.md`) não diz.
+Este arquivo guarda as decisões sobre o que o enunciado (`desafios/agenda-dragndrop.md`, "Agenda com drag n drop") não diz. Até 2026-12-22 o enunciado se chamava `desafios/agenda-dropdown.md`; a versão nova é igual, mais o entregável "drag n drop se possivel com um calendario" (D-61 a D-67).
 Cada decisão tem data, o que foi decidido, o motivo e o que muda no código e nos testes.
 
 Situação de cada decisão:
 
 - **Aprovada**: revista e aprovada. As D-01 a D-03 e a D-12 já estavam no plano de entrega; as D-04 a D-60 foram aprovadas em 2026-12-22.
+- **Pendente de aval**: escrita, mas ainda sem aprovação da dona do projeto. As D-61 a D-67 (arrastar e soltar, história 06).
 - **Substituída**: deixou de valer porque uma decisão mais nova tomou o lugar dela (indicada na própria decisão). O texto fica para histórico.
 
 Termos usados aqui:
@@ -919,3 +920,118 @@ Termos usados aqui:
 - **Consequência que aceitamos:** com conflito numa semana que a tela nunca abriu, a consulta muda de lugar, volta e pede revisão. É raro, porque a sugestão é a semana seguinte e a recepção costuma conferir a agenda antes.
 - **Impacto no código:** `useAppointmentAction` passa remarcar pelo mesmo caminho otimista das outras ações, mexendo no cache das duas semanas. `RescheduleDialog` deixa de esperar a API (sem "Salvando…" no modal), recebe as consultas em cache para o conflito e os valores e o erro do "Revisar". Textos novos em `lib/action-feedback.ts`.
 - **Impacto nos testes:** CA-125, CA-131 e CA-134 (história 04) mudam para os CA-257 a CA-260 (história 05).
+
+## D-61. Arrastar uma consulta é remarcar, pelo caminho da D-60
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval. Direção combinada com a dona do projeto; os detalhes estão aqui e nas D-62 a D-67.
+- **Decisão:**
+  1. Soltar uma consulta num dia é a ação Remarcar (`reschedule`) para aquele dia, no horário da D-63. Não é uma ação nova: não entra em `ACTIONS`, em `getAvailableActions` nem na tabela da D-07.
+  2. **O que arrasta:** só as linhas da lista do dia cuja ação Remarcar está habilitada por `getAvailableActions` com o `now` do começo do arraste (D-07): Aguardando confirmação, Confirmada e Não compareceu, no passado e no futuro (D-03, D-06). Canceladas, Realizadas e consultas com data inválida (D-11) não arrastam. Uma consulta com ação salvando (D-27, item 9), inclusive a linha provisória de uma criação (D-46), também não arrasta.
+  3. **O mesmo caminho da D-60**, sem nenhuma variação:
+     - validação com `validateReschedule` (D-23, item 4, e conflito com as consultas da semana em cache, D-60, item 1), feita com o `now` de quando a recepção solta (D-08);
+     - se passa, a consulta muda de lugar na hora, com "Aguardando confirmação" (D-02); a lista, os filtros e a contagem da faixa mudam junto (D-13, D-15, D-19); as buscas em andamento das semanas são canceladas (D-27); a tela não navega;
+     - "Salvando…" e o ⋯ com `aria-disabled="true"` na linha dela, onde ela aparecer (D-60, item 3). Como o destino é sempre outro dia, a linha sai da lista; ao abrir o dia de destino antes da resposta, ela aparece lá com "Salvando…";
+     - aviso de sucesso só com a resposta, com o texto da D-17 ("Consulta de Paula Reis remarcada para sáb, 19 dez, 15:00.");
+     - falha simulada e recusa da API: volta atrás, alerta e "Revisar" da D-60, itens 4 a 7, sem mudança. O "Revisar" abre o modal de remarcar com a data e o horário enviados.
+  4. A recusa da validação antes de mudar a tela (passado, domingo, feriado, horário fora da lista, conflito) está na D-63, item 4.
+  5. Várias consultas podem ser arrastadas uma depois da outra enquanto as anteriores salvam; cada uma volta atrás sozinha (D-27, item 5).
+  6. Nenhum método novo na `AgendaApi`, e a API fake não muda.
+- **Motivo:** o enunciado pede arrastar e soltar sem dizer o que acontece ao soltar. Numa agenda, mover uma consulta de dia é remarcar. Usar o mesmo caminho do menu garante uma regra só (D-07, D-08, D-23 a D-26), os mesmos textos e os mesmos testes, e nada que o arraste faça pode furar uma regra que o menu respeita. Deixar arrastar só quem o menu deixa remarcar mantém a tabela da D-07 como única fonte da verdade.
+- **Impacto no código:** a tela chama, no soltar, a mesma função que salva o modal de remarcar (hoje `saveReschedule` em `AgendaScreen`), com o início calculado pela D-63. `useAppointmentAction` não muda.
+- **Impacto nos testes:** CA-261, CA-262, CA-265, CA-272 e CA-273 (história 06).
+
+## D-62. Onde se solta: os dias da faixa da semana
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval.
+- **Decisão:**
+  1. **O "calendário" do enunciado é a faixa dos 7 dias da semana** (`DayStrip`). Os 7 botões de dia são os únicos alvos de soltar, inclusive domingo, feriado e dias que já passaram (que recusam, D-63).
+  2. **Soltar no dia de origem** (o dia selecionado, que é o da lista) não faz nada: nenhuma validação, nenhuma chamada, nenhum aviso.
+  3. **Outra semana fica fora.** ‹, "Hoje" e › não são alvos, e segurar o ponteiro sobre eles não troca de semana. Soltar sobre eles, sobre a lista, sobre o cabeçalho ou fora da janela cancela o arraste sem fazer nada (D-64, item 5). Para outra semana, a recepção usa "Remarcar" no menu ⋯.
+  4. **Visão do mês:** não tem arraste. Lá não há lista de consultas para pegar (D-51, item 1), e a grade não recebe soltar. A D-51, item 6 (abrir um dia nunca cria consulta), continua valendo, e clicar num dia continua abrindo a semana dele.
+- **Motivo:** a faixa já é um calendário da semana na tela da lista, ao alcance do mesmo gesto: a consulta sai da lista e cai num dia visível. Na visão do mês não existe o que arrastar; criar uma lista ao lado da grade só para isso seria uma tela nova. Trocar de semana segurando sobre ‹ › pede temporizador, busca da semana nova no meio do arraste, alvos que mudam debaixo do ponteiro e convivência com os atalhos (D-37); é o tipo de escopo que atrasa e arrisca o que já funciona, e o menu ⋯ já resolve o caso.
+- **Consequência que aceitamos:** o caso de remarcação mais comum (mesma hora, semana seguinte, D-09) não sai pelo arraste; sai pelo menu, que já abre com essa sugestão.
+- **Impacto no código:** os botões de `DayStrip` passam a ser alvos durante o arraste; `MonthView` não muda.
+- **Impacto nos testes:** CA-263 (história 06).
+
+## D-63. Horário ao soltar: o mesmo horário de parede, e recusa antes de mudar
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval.
+- **Decisão:**
+  1. **Novo início:** o dia do alvo com o mesmo horário de parede de São Paulo do início atual (por exemplo, 15:00 de sexta vira 15:00 de sábado), calculado com `rescheduleStart` (D-01), seja qual for o fuso do navegador. A duração e o profissional não mudam (D-24, item 2).
+  2. **Validação:** `validateReschedule` com esse dia e esse horário, o `now` do soltar e as consultas da semana em cache (é a mesma semana da faixa, então ela sempre está no cache). Valem todas as regras da D-23, item 4: passado (D-04, D-09), domingo e feriado (D-25), horário fora da lista da duração (D-24), conflito com o mesmo profissional (D-26). A regra "mesma data e mesmo horário" não chega a valer, porque soltar no mesmo dia não faz nada (D-62, item 2).
+  3. **Antes de soltar,** a aparência de cada dia (D-65) usa a mesma validação com o `now` do começo do arraste. Se o resultado mudar até o soltar (o horário passou no meio do arraste), vale o do soltar.
+  4. **Recusa antes de mudar a tela:** nada muda (a consulta não pisca), nenhuma chamada é feita e aparece, com `role="alert"`, na região de avisos da D-19, "A consulta de {paciente} não foi remarcada para {dia da semana}, {dia} {mês}, {hora}. {motivo}", com o motivo de `validateReschedule` (por exemplo "A consulta de Paula Reis não foi remarcada para dom, 20 dez, 15:00. A clínica não atende aos domingos. Escolha outro dia."). Na mesma caixa, fora da região `role="alert"`, fica o botão "Revisar" (nome acessível "Revisar remarcação de {paciente}"), o mesmo da D-60, item 4.
+  5. **"Revisar" depois dessa recusa** abre o modal de remarcar com o dia do alvo em "Nova data" e o mesmo horário em "Horário" (sem escolha, se o horário não está na lista, D-24, item 4), com a mensagem da recusa no campo que a validação indicou, `aria-invalid="true"` e o foco nele (como na D-60, item 6, recusa com campo). Fechar sem salvar devolve o foco ao "Revisar" e o alerta continua. Salvar segue a D-60. O "Revisar" vive o mesmo tempo que o alerta (D-46, item 8).
+  6. **Foco na recusa:** não se move (D-27, item 7).
+- **Motivo:** manter o horário é o que a recepção espera ao mover um cartão de dia num calendário, e cabe no gesto sem perguntar nada. Perguntar o horário ao soltar seria abrir o modal, e aí o arraste não pouparia nenhum passo. A recusa diz o dia e o horário porque a recepção não vê um campo com o valor errado, e o motivo é o mesmo texto do modal, já testado. O "Revisar" já abre no dia que ela escolheu, para trocar só o horário.
+- **Consequência que aceitamos:** o texto da recusa é longo (frase da recusa mais o motivo), porque o motivo do modal já termina com o que fazer ("Escolha outro dia.").
+- **Impacto no código:** uma função pura em `lib/` que, para a consulta e um dia, devolve o início e o erro de `validateReschedule` (e, para os 7 dias, o estado da D-65). Texto novo da recusa em `lib/action-feedback.ts`. O alerta reaproveita o `rescheduleReview` da D-60, com os valores do alvo e o erro no campo.
+- **Impacto nos testes:** CA-261 e CA-266 a CA-271, CA-277 (história 06).
+
+## D-64. Como o arraste começa, segue e termina
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval. Amplia a D-38: pelo item 6 daqui, os atalhos também não valem durante o arraste.
+- **Decisão:**
+  1. **Onde pegar:** a linha inteira da consulta, menos o botão ⋯. A linha não ganha alça, ícone nem controle novo, e o layout dela não muda em nenhuma largura.
+  2. **Mouse e caneta:** só o botão principal. O arraste começa quando o ponteiro, com o botão apertado, se afasta 5 px ou mais do ponto inicial. Menos que isso é um clique comum e não faz nada (a linha não tem ação de clique). Apertar no ⋯ nunca começa arraste.
+  3. **Toque:** tocar e segurar parado por 400 ms começa o arraste. Se o dedo se mexer 8 px ou mais antes disso, é rolagem: a página ou a faixa rolam como sempre e não há arraste. Com o arraste começado, a página não rola com o dedo (só pela rolagem automática do item 7). Linhas arrastáveis não selecionam texto nem abrem o menu de contexto do sistema com o toque segurado. Um segundo dedo cancela o arraste.
+  4. **Soltar** (botão do mouse ou dedo levantado) sobre um dia da faixa segue a D-62 e a D-63.
+  5. **Cancelar sem mudar nada:** Esc (com `preventDefault`), soltar fora dos dias da faixa (D-62, item 3), `pointercancel`, a janela perder o foco, a largura da janela mudar, ou a linha arrastada sumir da lista (por exemplo, uma busca da semana que a tirou). Nada é anunciado, e o foco fica onde estava.
+  6. **Durante o arraste,** só Esc faz algo pelo teclado. Os atalhos da D-37 não valem (←, →, T, / e ? não fazem nada), para a lista e a faixa não mudarem debaixo do ponteiro. Começar a arrastar com um menu ⋯ aberto fecha o menu, como qualquer clique numa área que não recebe foco (D-21, item 5), e o arraste segue.
+  7. **Rolagem automática:** com o ponteiro a até 48 px da borda de cima ou de baixo da janela, a página rola naquela direção; no celular, com o ponteiro sobre a faixa a até 48 px da borda esquerda ou direita dela, a faixa rola na horizontal. A rolagem para quando o ponteiro sai da borda, ao soltar e ao cancelar.
+  8. Durante o arraste nenhum texto da página fica selecionado.
+- **Motivo:** pegar pela linha inteira é o que "arrastar a consulta" quer dizer, e não muda o layout do celular, já medido nos critérios da D-30, da D-48 e da D-58. A distância mínima separa clique de arraste, e o ⋯ fica de fora para o menu (o centro do desafio) nunca disputar o gesto. No toque, segurar antes de arrastar é o jeito comum de não roubar a rolagem da lista; 400 ms é curto para não cansar e longo para não disparar numa rolagem. Esc é o cancelar que a issue pede e o que todo arraste de sistema faz. Os atalhos ficam parados porque mudar de semana no meio do arraste tiraria a linha e os alvos de baixo do ponteiro. A rolagem automática é o que deixa chegar à faixa quando a lista é longa ou quando a faixa rola na horizontal no celular.
+- **Consequência que aceitamos:** no toque, quem não conhece o "segurar" não descobre o arraste; o caminho principal continua sendo o menu ⋯ (D-66). No toque, as linhas arrastáveis deixam de permitir selecionar o nome do paciente com o dedo.
+- **Impacto no código:** a lógica do gesto (limiar, espera do toque, cancelamentos) fica num hook próprio, e o cálculo de qual dia está sob o ponteiro e da rolagem automática em funções puras testáveis (nomes a cargo do planejamento). O contexto dos atalhos (D-38) ganha "arrastando".
+- **Impacto nos testes:** CA-263, CA-264, CA-275 e CA-278 a CA-280 (história 06).
+
+## D-65. Aparência durante o arraste
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval. A spec visual fica em `docs/design/arrastar.md`, a escrever a partir daqui, com os tokens que já existem.
+- **Decisão:**
+  1. **Fantasma:** um cartão pequeno com "{hora} · {paciente}" (por exemplo "15:00 · Paula Reis") segue o ponteiro, com posição fixa e preso dentro da janela (nunca alarga a página). No toque, ele fica um pouco acima do dedo, para o dedo não cobrir o texto. É `aria-hidden="true"`.
+  2. **Linha de origem:** continua no lugar, esmaecida, até soltar ou cancelar.
+  3. **Alvos, durante todo o arraste** (estado da D-63, item 3):
+     - origem (o dia selecionado): sem mudança;
+     - válido: borda de destaque discreta, sem texto;
+     - inválido: esmaecido, com o texto "Indisponível".
+  4. **Dia sob o ponteiro:** válido ganha borda de destaque forte e o texto "Soltar aqui"; inválido continua com "Indisponível". A diferença nunca depende só da cor (WCAG 1.4.1): há texto.
+  5. **Cursor:** `grab` ao passar o mouse sobre uma linha arrastável, `grabbing` durante o arraste e `not-allowed` sobre um dia inválido. Linhas que não arrastam ficam com o cursor normal.
+  6. Os textos "Indisponível" e "Soltar aqui" são `aria-hidden`, para o nome acessível dos dias (que vem do conteúdo, `DayStrip`) não mudar durante o arraste.
+  7. Sem animação: o fantasma some na hora ao soltar ou cancelar, e a linha não "volta voando" para o lugar. Nada a reduzir com `prefers-reduced-motion`.
+- **Motivo:** marcar os dias inválidos desde o começo do arraste mostra antes de soltar onde a consulta não pode ir, em vez de só recusar depois. O motivo completo vem no alerta da D-63, porque não cabe num dia da faixa a 320 px; "Indisponível" é curto e serve para todos os motivos. Sem animação é menos código e nada para desligar.
+- **Impacto no código:** `DayStrip` recebe o estado de cada dia durante o arraste; `AppointmentRow` recebe se pode ser arrastada e se está sendo arrastada. O fantasma é um componente pequeno com posição fixa.
+- **Impacto nos testes:** CA-274 e CA-277 (história 06).
+
+## D-66. Acessibilidade do arraste
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval.
+- **Decisão:**
+  1. **WCAG 2.5.7 (Dragging Movements):** atendida porque o "Remarcar" do menu ⋯ faz o mesmo sem arrastar (modal com data e horário, D-23 e D-60). O arraste é um atalho para mouse e toque.
+  2. **Sem arraste pelo teclado** e nada novo no Tab: as linhas não ganham `tabindex`, papel, `aria-roledescription`, `aria-grabbed` (obsoleto) nem dica escondida. Quem usa teclado ou leitor de tela remarca pelo menu ⋯, que já é acessível.
+  3. **Sem anúncio novo:** começar, passar sobre os dias e cancelar não falam nada. O resultado é anunciado pelo que já existe: o aviso de sucesso (`role="status"`, D-19), o alerta de recusa, falha ou volta atrás (`role="alert"`, D-27, D-60, D-63) e a região `aria-live` da lista, que já muda com a contagem (D-40, item 2). Nenhuma região nova.
+  4. **Foco depois de soltar:** o da D-19 e da D-60, item 2, com a lista já mudada: o ⋯ da consulta que ficou no lugar, senão o da anterior, senão o título do card do dia. O foco vai sem rolar a página, para o toque não fazer a tela pular. Na recusa da D-63 e ao cancelar, o foco não se move.
+  5. **Alvos de toque:** os dias da faixa já têm 44 px (D-30); a linha inteira é a área de pegar.
+- **Motivo:** o arraste é um gesto de ponteiro; repetir para o teclado um caminho que o menu já faz criaria um segundo padrão para testar, sem ganho. Anunciar cada passo do arraste competiria com o leitor lendo o que está sob o dedo (VoiceOver e TalkBack) e falaria de algo que pode ser cancelado; o resultado é o que importa, e ele já é anunciado. Seguir a D-19 no foco mantém uma regra só para "a consulta saiu da lista".
+- **Impacto no código:** nenhum atributo novo de acessibilidade nas linhas. O foco depois de soltar reaproveita `moveFocusAfterAction`, com a opção de não rolar.
+- **Impacto nos testes:** CA-261, CA-276 e CA-279 (história 06).
+
+## D-67. Pointer Events, sem biblioteca e sem a API HTML5 de drag and drop
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval.
+- **Decisão:**
+  1. O arraste é feito com Pointer Events (`pointerdown`, `pointermove`, `pointerup`, `pointercancel`) e captura do ponteiro (`setPointerCapture`), que funcionam igual para mouse, caneta e toque. Para o toque, um ouvinte de `touchmove` não passivo impede a rolagem só enquanto o arraste está ativo (D-64, item 3).
+  2. **Sem a API HTML5 de drag and drop** (`draggable`, `dragstart`, `drop`): ela não funciona com toque nos navegadores móveis que importam aqui e não deixa controlar a imagem do arraste nem o cancelar com Esc de forma igual entre navegadores.
+  3. **Sem biblioteca** (dnd-kit, react-dnd e outras). Um alvo só (os 7 dias), sem reordenar listas e sem soltar entre listas: o código próprio é curto. É a mesma linha do menu feito do zero.
+  4. Qual dia está sob o ponteiro e a rolagem automática são funções puras (posição do ponteiro e retângulos dos dias), testadas sem navegador.
+- **Motivo:** o enunciado pede arrastar "se possível" e o projeto já mostra que sabe fazer interação do zero com acessibilidade (o menu). Pointer Events cobrem mouse e toque com um só código. Uma biblioteca traria peso, uma API a aprender e a manter, e opções de teclado e anúncio que contradizem a D-66.
+- **Consequência que aceitamos:** detalhes de toque que uma biblioteca já resolve (bloquear a rolagem, menu de contexto, segundo dedo) ficam por nossa conta e precisam do E2E com toque (CA-279, CA-280).
+- **Impacto no código:** nenhuma dependência nova em `package.json`. Um hook de arraste em `apps/web/hooks/` ou em `components/agenda/` (a cargo do planejamento).
+- **Impacto nos testes:** CA-278 e CA-279 (história 06). O E2E de toque usa um contexto com `hasTouch` e eventos de toque do Chromium.

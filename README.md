@@ -48,7 +48,7 @@ Ao editar qualquer arquivo, rode `npm run format` antes do commit. Edições fei
 
 ## Checklist do enunciado
 
-Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do desafio) estão feitos. Testes em `__tests__/` (Vitest) e `e2e/` (Playwright).
+Itens do enunciado (`desafios/agenda-dragndrop.md`, "Agenda com drag n drop", no repositório do desafio; antes `desafios/agenda-dropdown.md`). Todos estão feitos, menos o entregável novo de arrastar e soltar, que está em construção ([história 06](docs/historias/06-arrastar.md)). Testes em `__tests__/` (Vitest) e `e2e/` (Playwright).
 
 | Item do enunciado                                        | Onde está                                                                                          | Testes                                                                                      |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -63,6 +63,7 @@ Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do d
 | Testes das regras do menu                                | Tabela D-07 com `it.each`, fronteiras de "já passou", `applyAction`                                | `appointment-rules.test.ts`                                                                 |
 | Ação desabilitada aparece mas não pode ser escolhida     | `components/menu/ActionMenu.tsx` (motivo escrito no item)                                          | `action-menu.test.tsx`                                                                      |
 | Escolher uma ação muda o status na tela                  | `hooks/useAppointmentAction.ts`                                                                    | `agenda-actions.test.tsx`, `e2e/menu-acoes.spec.ts`                                         |
+| Drag n drop, se possível com um calendário               | Em construção: [história 06](docs/historias/06-arrastar.md), D-61 a D-67                           | Em construção                                                                               |
 | **Regra principal**                                      |                                                                                                    |                                                                                             |
 | Menu feito do zero, sem biblioteca de dropdown           | `components/menu/useMenuButton.ts` (nenhuma lib de UI em `package.json`)                           | `action-menu.test.tsx`                                                                      |
 | Abre e fecha com clique, Enter, Espaço e Esc             | `components/menu/useMenuButton.ts`                                                                 | `action-menu.test.tsx`, `e2e/menu-acoes.spec.ts`                                            |
