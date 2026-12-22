@@ -10,8 +10,9 @@
  *   Cada dia é um botão dentro de um `gridcell`, com o nome da D-50, item 7.
  * - Dia de outro mês: botão com `data-outside-month`. Dia sem atendimento
  *   (domingo ou feriado): botão com `data-closed`.
- * - No jsdom não há CSS: a lista do celular pode coexistir com a grade, por
- *   isso os dias são sempre buscados dentro da grade.
+ * - A grade é uma só nas duas larguras; não há lista de dias (D-57). A
+ *   legenda `<ul aria-label="Feriados do mês">` é só do celular, mas no jsdom,
+ *   sem CSS, aparece sempre.
  */
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -1174,7 +1175,8 @@ describe('mês sem consultas (CA-245)', () => {
       setup({ ...JANUARY, professionalId })
       await monthReady('janeiro de 2027')
       await waitFor(() =>
-        expect(within(card()).getAllByText(text).length).toBeGreaterThan(0),
+        // Uma vez só: não há mais um bloco à parte para o celular (D-57).
+        expect(within(card()).getAllByText(text)).toHaveLength(1),
       )
       expect(daysWithVisibleCount()).toHaveLength(0)
       expect(within(card()).getAllByRole('button')).toHaveLength(cells().length)
@@ -1186,5 +1188,50 @@ describe('mês sem consultas (CA-245)', () => {
     await monthReady('janeiro de 2027')
     await user.click(cell(/^Quarta, 6 de janeiro/))
     expect(lastUrl()).toBe('semana=2027-01-04&dia=2027-01-06')
+  })
+})
+
+describe('grade única e legenda de feriados (CA-250, CA-251; D-57)', () => {
+  const legend = () => screen.queryByRole('list', { name: 'Feriados do mês' })
+
+  it('não há lista de dias ao lado da grade', async () => {
+    setup(MONTH)
+    await monthReady()
+    expect(
+      screen.queryByRole('list', { name: 'Consultas · dezembro de 2026' }),
+    ).not.toBeInTheDocument()
+    // Cada dia existe uma vez só na tela.
+    expect(screen.getAllByRole('button', { name: WED16 })).toHaveLength(1)
+  })
+
+  it('a legenda traz só os feriados dos dias do mês', async () => {
+    setup(MONTH)
+    await monthReady()
+    expect(legend()).toBeInTheDocument()
+    const items = within(legend()!).getAllByRole('listitem')
+    expect(items).toHaveLength(1)
+    expect(items[0]).toHaveTextContent(/^25 · Natal$/)
+  })
+
+  it('mês sem feriado não tem legenda', async () => {
+    setup(FEBRUARY)
+    await monthReady('fevereiro de 2027')
+    expect(legend()).not.toBeInTheDocument()
+    expect(within(card()).queryByRole('list')).not.toBeInTheDocument()
+  })
+
+  it('o bloco de erro vem antes da grade (CA-253)', async () => {
+    const base = baseApi()
+    setup(MONTH, {
+      ...base,
+      listAppointments: (week) =>
+        week === '2026-12-14'
+          ? Promise.reject(new Error('falhou'))
+          : base.listAppointments(week),
+    })
+    const alert = await screen.findByRole('alert')
+    expect(
+      alert.compareDocumentPosition(grid()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 })

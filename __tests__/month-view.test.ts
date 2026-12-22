@@ -17,8 +17,6 @@
  *  - dayCountsForMonth(day, weekData, professionalId): Record<DayKey, DayCount>
  *      A contagem de `countByDayForMonth` nas semanas que chegaram; 'loading'
  *      e 'unavailable' nos dias das semanas que carregam ou falharam.
- *  - monthDaysWithAppointments(month, countOf): DayKey[]
- *      Dias do mês (sem as pontas) com contagem maior que zero (D-55).
  *  - monthGridTarget(month, focused, event): MonthGridTarget | null
  *      `month` é qualquer dia do mês mostrado; `event` é
  *      { key, ctrlKey, altKey, metaKey }.
@@ -40,11 +38,9 @@
  * A URL e os textos estão em month-url.test.ts.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { DayCount } from '@/lib/agenda-view'
 import {
   countByDayForMonth,
   dayCountsForMonth,
-  monthDaysWithAppointments,
   monthGridTarget,
   monthTotal,
   type MonthWeekData,
@@ -237,42 +233,6 @@ describe('contagem com o estado de cada semana (CA-243, CA-244; D-56)', () => {
       expect(counts['2026-12-24']).toBe(day24)
     },
   )
-})
-
-describe('dias da lista do celular (CA-246; D-55, item 1)', () => {
-  const counts: Record<string, DayCount> = {
-    '2026-11-30': 3,
-    '2026-12-16': 4,
-    '2026-12-17': 0,
-    '2026-12-18': 1,
-    '2026-12-22': 'loading',
-    '2026-12-23': 'unavailable',
-    '2026-12-31': 2,
-    '2027-01-02': 5,
-  }
-  const countOf = (day: string): DayCount => counts[day] ?? 0
-
-  it('só os dias do mês com contagem maior que zero, em ordem de data', () => {
-    expect(monthDaysWithAppointments('2026-12-18', countOf)).toEqual([
-      '2026-12-16',
-      '2026-12-18',
-      '2026-12-31',
-    ])
-  })
-
-  it('as pontas da grade entram no mês delas', () => {
-    expect(monthDaysWithAppointments('2027-01-10', countOf)).toEqual([
-      '2027-01-02',
-    ])
-  })
-
-  it('mês sem consultas, ou ainda sem números, dá lista vazia', () => {
-    expect(monthDaysWithAppointments('2027-03-01', countOf)).toEqual([])
-    expect(monthDaysWithAppointments('2026-12-18', () => 'loading')).toEqual([])
-    expect(
-      monthDaysWithAppointments('2026-12-18', () => 'unavailable'),
-    ).toEqual([])
-  })
 })
 
 describe('teclado da grade (CA-235, CA-236, CA-247; D-52)', () => {

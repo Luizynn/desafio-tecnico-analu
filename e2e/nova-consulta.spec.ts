@@ -153,21 +153,27 @@ for (const width of [320, 375]) {
   test.describe(`celular ${width} px (CA-224)`, () => {
     test.use({ viewport: { width, height: 667 } })
 
-    test('botão em linha própria e modal com alvos de 44 px, sem rolagem horizontal', async ({
+    test('botão à direita do intervalo e modal com alvos de 44 px, sem rolagem horizontal', async ({
       page,
     }) => {
       await load(page)
       await expectNoHorizontalScroll(page)
       await expectTouchTarget(newButton(page), 'Nova consulta')
 
+      // D-58: na mesma linha do intervalo, encostado na borda direita.
       const button = (await newButton(page).boundingBox())!
       const header = (await page
         .getByRole('main')
         .locator('header')
         .boundingBox())!
       const range = (await page.getByText('14 dez – 20 dez').boundingBox())!
-      expect(button.width).toBeGreaterThanOrEqual(header.width - 1)
-      expect(button.y).toBeGreaterThanOrEqual(range.y + range.height)
+      expect(
+        Math.abs(button.x + button.width - (header.x + header.width)),
+      ).toBeLessThanOrEqual(1)
+      expect(
+        Math.abs(button.y + button.height / 2 - (range.y + range.height / 2)),
+      ).toBeLessThanOrEqual(1)
+      expect(button.x).toBeGreaterThanOrEqual(range.x + range.width)
 
       await newButton(page).click()
       const dialog = modal(page)
