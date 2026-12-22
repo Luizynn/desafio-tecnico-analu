@@ -16,13 +16,23 @@ interface FiltersProps {
   readonly onQueryChange: (query: string) => void
   /** Campo "Buscar paciente", para o atalho / levar o foco a ele (D-37). */
   readonly searchInputRef?: Ref<HTMLInputElement>
+  /**
+   * Na visão do mês só o profissional muda a contagem (D-13): status e busca
+   * não aparecem, e os valores ficam guardados na URL (D-51, item 3).
+   */
+  readonly onlyProfessional?: boolean
+  /** Classes a mais na caixa dos filtros (margem). */
+  readonly className?: string
 }
 
 function isStatusFilter(value: string): value is AgendaParams['status'] {
   return value === 'all' || (STATUSES as readonly string[]).includes(value)
 }
 
-/** Profissional, status e busca por paciente (spec, seção 4). Só `<select>` nativo. */
+/**
+ * Profissional, status e busca por paciente (spec, seção 4). Só `<select>`
+ * nativo. Na visão do mês, só o profissional.
+ */
 export function Filters({
   professionals,
   professionalId,
@@ -32,10 +42,17 @@ export function Filters({
   onStatusChange,
   onQueryChange,
   searchInputRef,
+  onlyProfessional = false,
+  className = '',
 }: FiltersProps) {
   return (
-    <div className="mb-4 grid grid-cols-2 gap-2.5 desktop:flex desktop:flex-wrap desktop:items-end">
-      <label className="flex min-w-0 flex-col gap-1 desktop:min-w-45">
+    <div
+      className={`mb-4 grid grid-cols-2 gap-2.5 desktop:flex desktop:flex-wrap desktop:items-end ${className}`}
+    >
+      {/* Sozinho (visão do mês), ocupa a largura toda no celular. */}
+      <label
+        className={`flex min-w-0 flex-col gap-1 desktop:min-w-45 ${onlyProfessional ? 'col-span-2' : ''}`}
+      >
         <span className={eyebrowClass}>Profissional</span>
         <select
           className={fieldClass}
@@ -51,6 +68,31 @@ export function Filters({
         </select>
       </label>
 
+      {!onlyProfessional && (
+        <StatusAndSearch
+          status={status}
+          query={query}
+          onStatusChange={onStatusChange}
+          onQueryChange={onQueryChange}
+          searchInputRef={searchInputRef}
+        />
+      )}
+    </div>
+  )
+}
+
+function StatusAndSearch({
+  status,
+  query,
+  onStatusChange,
+  onQueryChange,
+  searchInputRef,
+}: Pick<
+  FiltersProps,
+  'status' | 'query' | 'onStatusChange' | 'onQueryChange' | 'searchInputRef'
+>) {
+  return (
+    <>
       <label className="flex min-w-0 flex-col gap-1 desktop:min-w-45">
         <span className={eyebrowClass}>Status</span>
         <select
@@ -76,7 +118,7 @@ export function Filters({
         onQueryChange={onQueryChange}
         inputRef={searchInputRef}
       />
-    </div>
+    </>
   )
 }
 

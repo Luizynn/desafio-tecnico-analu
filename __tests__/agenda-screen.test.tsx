@@ -653,4 +653,26 @@ describe('carregando e erro', () => {
     // Tentar de novo não mexe na URL.
     expect(onChange).not.toHaveBeenCalled()
   })
+
+  it('"Tentar de novo" leva o foco ao título do card, sem cair no corpo da página', async () => {
+    const working = fakeApi()
+    const api: AgendaApi = {
+      ...working,
+      listAppointments: vi
+        .fn<AgendaApi['listAppointments']>()
+        .mockRejectedValueOnce(new Error('Não foi possível carregar a agenda.'))
+        .mockImplementation((week) => working.listAppointments(week)),
+    }
+    const { user } = renderScreen({}, api)
+
+    const alert = await screen.findByRole('alert')
+    await user.click(
+      within(alert).getByRole('button', { name: 'Tentar de novo' }),
+    )
+
+    const title = within(listCard()).getByRole('heading', { level: 2 })
+    expect(title).toHaveFocus()
+    await findRows()
+    expect(title).toHaveFocus()
+  })
 })

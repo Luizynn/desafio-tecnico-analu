@@ -1,0 +1,198 @@
+# Visão do mês (extra)
+
+- **Issue:** #50 (história 05, seção 5).
+- **Decisões:** D-49 (URL), D-50 (o que cada dia mostra), D-51 (o que fica e o que sai), D-52 (teclado), D-53 (controle "Semana | Mês"), D-54 (dados), D-55 (celular), D-56 (carregando, erro, vazio e anúncio). Também D-12 (domingo e feriado), D-13 (contagem), D-30 (celular) e D-48 (cabeçalho).
+- **Referências:** `docs/design/agenda.md` (faixa de dias, card, vazio, erro, cabeçalho), `docs/design/identidade.md` (tokens e contraste), `docs/design/aviso-com-acao.md` (aviso, que não muda), `components/agenda/DayStrip.tsx` (dia da faixa, que a célula segue), `components/agenda/WeekNav.tsx`, `components/agenda/styles.ts`.
+- **Tokens:** só os que já existem. Nada novo.
+
+## Onde fica
+
+- **Cabeçalho:** ganha o grupo "Semana | Mês" como primeiro item do bloco de controles, antes de ‹ Hoje › (D-53). Na visão do mês o `h1` é "Agenda do mês", o intervalo é "dezembro de 2026" e ‹ › se chamam "Mês anterior" e "Próximo mês".
+- **Filtros:** na visão do mês, só "Profissional", no mesmo lugar e com o mesmo campo de hoje. "Status", "Buscar paciente" e "Limpar filtros" não aparecem (D-51, item 3).
+- **Aviso:** no mesmo lugar de sempre, entre os filtros e o card (`aviso-com-acao.md`).
+- **Card do mês:** no lugar da faixa de dias e do card da lista do dia, que não existem na visão do mês. Mesma largura e mesma caixa do card do dia.
+
+## Anatomia
+
+Desktop, linha larga:
+
+```
+Agenda do mês        [Semana|Mês]  [‹][Hoje][›]  dezembro de 2026  [?]  [Nova consulta]
+
+PROFISSIONAL
+[ Todos            ▾ ]
+
+┌ Consultas · dezembro de 2026 ───────────────────────────────── 5 consultas no mês ┐
+│  SEG        TER        QUA        QUI        SEX        SÁB        DOM            │
+│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌╌╌╌╌╌╌╌╌┐      │
+│ │30      │ │1       │ │2       │ │3       │ │4       │ │5       │ ╎6       ╎      │
+│ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘ └────────┘ └╌╌╌╌╌╌╌╌┘      │
+│   ...                                                                             │
+│ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┏━━━━━━━━┓ ┌────────┐ ┌╌╌╌╌╌╌╌╌┐      │
+│ │14      │ │15      │ │16      │ │17      │ ┃18 HOJE ┃ │19      │ ╎20      ╎      │
+│ │        │ │        │ │4       │ │        │ ┃1       ┃ │        │ ╎        ╎      │
+│ │        │ │        │ │consult…│ │        │ ┃consulta┃ │        │ ╎        ╎      │
+│ └────────┘ └────────┘ └────────┘ └────────┘ ┗━━━━━━━━┛ └────────┘ └╌╌╌╌╌╌╌╌┘      │
+│   ...                                     ┌╌╌╌╌╌╌╌╌┐                              │
+│                                           ╎25      ╎                              │
+│                                           ╎Natal   ╎                              │
+│                                           └╌╌╌╌╌╌╌╌┘                              │
+└───────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- "consult…" só abrevia o desenho: na tela o texto é "4 consultas", quebrando em duas linhas quando não cabe, nunca cortado. Na célula estreita (conteúdo com menos de 60 px, de 760 a uns 880 px de janela) aparece só o número, "4", e a palavra continua no nome acessível (ver "Célula (dia)").
+- 30 nov e 1 a 3 jan: esmaecidos (outro mês).
+- Domingos e 25 dez: borda tracejada (sem atendimento); o feriado mostra o nome.
+- Sexta 18: hoje, com "HOJE" e borda `ink`.
+
+Desktop estreito (o bloco não cabe nem na linha de baixo do título): o grupo "Semana | Mês" sobe para uma linha própria, acima da navegação, as duas alinhadas à direita. A navegação (‹ Hoje ›, intervalo, "?", "Nova consulta") nunca se quebra por dentro (D-48, item 3).
+
+```
+Agenda do mês
+                                                              [Semana|Mês]
+                       [‹][Hoje][›]  dezembro de 2026  [?]  [Nova consulta]
+```
+
+Celular (abaixo de 760 px):
+
+```
+Agenda do mês
+[      Semana      |       Mês       ]
+[‹][Hoje][›]                      [?]
+dezembro de 2026
+[            Nova consulta            ]
+
+PROFISSIONAL
+[ Todos                            ▾ ]
+
+┌ Consultas · dezembro de 2026 ───────┐
+│ 5 consultas no mês                   │
+├──────────────────────────────────────┤
+│ Quarta, 16                4 consultas│
+├──────────────────────────────────────┤
+│ Sexta, 18  HOJE            1 consulta│
+└──────────────────────────────────────┘
+```
+
+## Controle "Semana | Mês"
+
+- **Estrutura:** `role="group"` com `aria-label="Visão da agenda"` e dois `<button type="button">` com `aria-pressed`. Texto visível "Semana" e "Mês", sem `aria-label` (o texto é o nome).
+- **Aparência:** os dois botões encostados, formando um controle só (segmentado): o da esquerda com o canto arredondado só à esquerda, o da direita só à direita, a borda do meio compartilhada.
+  - Pressionado: `bg-ink text-white border-ink` (o mesmo par do dia selecionado da faixa, 16,95:1).
+  - Não pressionado: `bg-card border-line text-ink`, hover `bg-line-2`.
+  - A diferença entre os dois estados não é só de matiz: é preenchimento escuro contra fundo claro, e o estado vai para o leitor de tela pelo `aria-pressed`.
+- **Medidas:** altura `h-touch` no celular e `desktop:h-button`, `px-3.5`, `font-medium`, como `secondaryButtonClass`. No celular, o grupo ocupa a largura toda e cada botão `flex-1`.
+- **Foco:** anel global `:focus-visible`. Num botão pressionado, o anel (`ink`, com offset de 2 px) fica fora do botão e continua visível sobre o fundo da página.
+- **Clique no pressionado:** nada acontece; sem estilo de desabilitado (ele continua um botão normal, só que já ativo).
+
+## Intervalo de datas
+
+- Mesma classe de hoje (`font-mono text-caption text-ink-2`, altura dos botões no desktop).
+- Texto na visão do mês: mês por extenso e ano, em minúsculas: "dezembro de 2026".
+- No desktop, largura mínima do texto mais longo das duas visões ("fevereiro de 2027", 17 caracteres na fonte mono), por exemplo `desktop:min-w-[17ch]`, para os botões não pularem ao trocar de visão ou de mês.
+
+## Card do mês
+
+- **Caixa:** a do card do dia (`rounded-card border border-line bg-card`), `<section>` com `aria-labelledby` no título.
+- **Cabeçalho do card:** o mesmo do card do dia (`flex flex-col gap-2 border-b border-line px-4 py-3.5 desktop:flex-row desktop:items-center desktop:justify-between`).
+  - Título `h2` "Consultas · dezembro de 2026", `text-title-sm font-semibold`, `tabIndex={-1}` (destino do foco quando ele se perde, D-52, item 5).
+  - À direita no desktop (abaixo no celular): o total, "5 consultas no mês", em `text-caption text-muted`. Sem pílulas de status.
+  - Mês sem consultas: no lugar do total, "Nenhuma consulta em janeiro de 2027." (ou "… de {profissional} …"), em `text-caption text-muted` (D-56, item 3).
+  - Carregando ou com erro: sem total.
+- **Corpo:** a grade (desktop) ou a lista (celular), com `p-3` no desktop.
+
+## Grade (desktop)
+
+- **Estrutura:**
+  - `role="grid"` com `aria-labelledby` no título do card; `aria-busy="true"` enquanto alguma semana carrega.
+  - Uma linha (`role="row"`) com 7 `role="columnheader"`: texto visível "Seg" a "Dom" (`font-mono text-eyebrow uppercase text-muted`, como a faixa), nome por extenso para o leitor de tela ("Segunda" a "Domingo").
+  - Uma linha (`role="row"`) por semana, de 4 a 6, cada uma com 7 `role="gridcell"`. Dentro de cada `gridcell`, um `<button type="button">` que ocupa a célula inteira.
+- **Layout:** cada linha é `grid grid-cols-7 gap-1.5`; as linhas ficam em coluna com `gap-1.5`. As colunas dividem a largura por igual, sem largura mínima maior que a do card (a 760 px dá uns 60 px por dia, 44 px de conteúdo, e a contagem mostra só o número).
+- **Ordem do Tab:** uma parada só para a grade inteira (tabindex móvel: `tabindex="0"` num dia, `-1` nos outros). Ver "Foco e teclado".
+
+## Célula (dia)
+
+- **Classes base do botão:** `@container relative grid min-h-20 w-full grid-cols-[auto_minmax(0,1fr)] content-start items-baseline gap-x-1.5 gap-y-0.5 rounded-control border px-2 py-1.5 text-left`. O `relative` segura os pedaços `sr-only`, como na faixa; o `@container` deixa a contagem saber a largura da célula; a grade põe "HOJE" ao lado do número sem mudar a ordem do DOM.
+- **Conteúdo, de cima para baixo:**
+  1. Número do dia (`text-body font-semibold`) e, se for hoje, o rótulo "HOJE" ao lado (`font-mono text-micro uppercase text-accent-ink`).
+  2. Contagem (`text-caption font-medium text-ink-2`): "1 consulta", "4 consultas". Pode quebrar em duas linhas ("12" e "consultas"), nunca é cortada nem passa da borda. "consultas" tem 55 px nessa fonte: quando o conteúdo da célula tem menos de 60 px (`@max-[3.75rem]:hidden` na palavra), só o número aparece ("4"). A palavra sai da vista, não da leitura: o nome continua "…, 4 consultas", que contém o número visível. Zero: nada. Carregando: "…". Sem dados: "—" (os dois em `text-muted`).
+  3. Nome do feriado, se houver (`text-caption text-muted truncate`, uma linha).
+- **Nome acessível:** "{Dia da semana}, {dia} de {mês}, {contagem falada}[, hoje][, feriado: {nome}]" (D-50, item 7). Pode ser montado com o texto visível mais pedaços `sr-only`, como na faixa, desde que contenha todo o texto visível (WCAG 2.5.3). "…" e "—" ficam fora da leitura e entram "carregando" e "contagem indisponível".
+- **Estados, que se somam:**
+  - **Padrão** (dia do mês, com atendimento): `bg-card border-line`; hover `border-faint` (igual à faixa).
+  - **Hoje:** rótulo "HOJE" e `border-ink`; `aria-current="date"`. O rótulo é o que identifica o dia; a borda só reforça.
+  - **Sem atendimento** (domingo ou feriado, D-12): `bg-surface border-dashed`. O feriado mostra o nome; o domingo é identificado pela coluna "Dom". A borda tracejada é reforço, não a única pista.
+  - **Outro mês** (pontas da grade): número e contagem em `text-muted` e sem `font-semibold`; fundo e borda de um dia normal ou sem atendimento. Não usar `opacity` no texto: o esmaecido tem de continuar com pelo menos 4,5:1.
+  - **Foco:** anel global `:focus-visible` (`ink`, 2 px, offset 2 px). Não remover o outline. Em "hoje", o anel fica fora da borda `ink`, separado pelo offset.
+  - **Carregando:** "…" na contagem; nenhum esqueleto animado na célula.
+  - **Sem dados** (semana com erro): "—" na contagem; a célula continua clicável.
+- **Sem:** nomes, horários, pílulas de status, pontos coloridos ou barras de ocupação.
+
+## Lista (celular, abaixo de 760 px)
+
+- **Estrutura:** `<ul>` com `aria-labelledby` no título do card. Só os dias do mês com contagem maior que zero, em ordem de data (D-55). Cada `<li>` tem um `<button type="button">` na largura toda.
+- **Botão:** `flex min-h-touch w-full items-center justify-between gap-3 border-b border-line-2 px-4 py-3 text-left last:border-b-0`, hover `bg-line-2`.
+  - À esquerda: o dia da semana por extenso e o número, "Quarta, 16" (`font-medium`; o mês já está no título do card), o rótulo "HOJE" ao lado quando for hoje (mesmas classes da célula) e, embaixo, o nome do feriado (`text-caption text-muted`). O texto mais longo, "Segunda, 21", com "HOJE" e "12 consultas", cabe numa linha a 320 px.
+  - À direita: a contagem (`text-caption font-medium text-ink-2 whitespace-nowrap`).
+- **Nome acessível:** o mesmo da célula ("Quarta, 16 de dezembro, 4 consultas"). Começa pelo texto visível, "Quarta, 16", e um pedaço `sr-only` completa "de dezembro" (WCAG 2.5.3).
+- **Sem setas:** Tab passa de um item para o outro (D-55, item 3).
+- Grade e lista: só uma das duas existe em cada largura (`hidden desktop:block` e `desktop:hidden`, que tiram a escondida da árvore de acessibilidade).
+
+## Carregando, erro e vazio
+
+- **Carregando:**
+  - Desktop: a grade com "…" em cada dia que falta; `aria-busy="true"`; sem total.
+  - Celular: as linhas-esqueleto do card do dia (`SkeletonRows`, `aria-hidden`) no lugar da lista.
+- **Erro** (alguma semana falhou, D-56, item 2):
+  - Bloco dentro do card, acima da grade, com `role="alert"`: "!" em `text-red` (`aria-hidden`), título "Não foi possível carregar todas as consultas do mês" (`font-medium text-red`), texto "Verifique a conexão e tente de novo." (`text-muted`) e o botão "Tentar de novo" (`secondaryButtonClass`). Mesmas classes do erro do card do dia, com `py-6` em vez de `py-12`, porque a grade continua embaixo.
+  - Os dias da semana que falhou mostram "—"; os outros, a contagem.
+  - Celular: o mesmo bloco, com `py-12`, no lugar da lista.
+  - **Foco:** se "Tentar de novo" tinha o foco e a busca dá certo, o bloco some e o foco vai para o título do card do mês (D-52, item 5), em vez de cair no corpo da página. Se a busca falha de novo, o bloco e o foco ficam no botão.
+- **Mês sem consultas:**
+  - Desktop: a grade sem nenhuma contagem e o texto no lugar do total (ver "Card do mês"). Sem botão.
+  - Celular: o bloco de vazio do card do dia (`py-12 text-center`, "○" em `text-faint`, `aria-hidden`) com o título "Nenhuma consulta em janeiro de 2027" (ou "… de {profissional} …"). Sem texto secundário e sem botão.
+
+## Foco e teclado
+
+- **Entrar na grade:** Tab leva ao dia do `dia` da URL. Depois de andar com as setas, a parada de Tab fica no último dia focado, até o mês mudar.
+- **Setas:** → e ← andam pela data (de domingo vai para a segunda de baixo); ↓ e ↑ andam 7 dias. Home e End vão para a segunda e o domingo da linha. Fora da grade, o foco não se move.
+- **PageUp e PageDown:** trocam de mês (como ‹ ›) e o foco vai para o mesmo número de dia no mês novo, ou para o último dia (31 jan dá 28 fev).
+- **Enter, Espaço e clique:** abrem o dia na visão da semana; o foco vai para o título do card do dia.
+- **Atalhos:** com o foco na grade, ← e → são da grade; T, / e ? continuam valendo. T leva o foco para o dia de hoje.
+- **Trocar de mês pelos botões:** o foco fica no botão. Se o elemento com foco sumir, o foco vai para o título do card do mês. O mesmo vale para "Tentar de novo" quando o bloco de erro some.
+- **Trocar de visão:** o foco fica no botão "Semana" ou "Mês" usado.
+
+## Textos
+
+- Título da página: "Agenda do mês" (semana: "Agenda da semana").
+- Intervalo: "dezembro de 2026".
+- Botões de navegação: "Mês anterior", "Hoje", "Próximo mês" (nomes acessíveis; os símbolos ‹ e › não mudam).
+- Grupo: "Visão da agenda"; botões "Semana" e "Mês".
+- Título do card: "Consultas · dezembro de 2026".
+- Total: "5 consultas no mês", "1 consulta no mês".
+- Vazio: "Nenhuma consulta em janeiro de 2027." e "Nenhuma consulta de Dr. Bruno Fictício em janeiro de 2027.".
+- Erro: "Não foi possível carregar todas as consultas do mês" / "Verifique a conexão e tente de novo." / "Tentar de novo".
+- Contagem na célula: "1 consulta", "4 consultas" (só "1" e "4" na célula estreita); zero sem texto; "…" e "—".
+- Dia na lista do celular: "Quarta, 16".
+- Rótulo de hoje: "HOJE" (no DOM em minúsculas e em maiúsculas pelo CSS, como na faixa).
+- Região viva: "5 consultas em dezembro de 2026", "Nenhuma consulta em janeiro de 2027", "Carregando consultas…".
+- Ajuda na visão do mês: ← "Mês anterior", → "Próximo mês", T "Ir para hoje", / "Buscar paciente, na visão da semana", ? "Abrir esta ajuda".
+
+## Contraste
+
+Valores de `identidade.md`:
+
+- `ink` sobre `card` (número do dia, botão "Semana | Mês" não pressionado): 16,95:1.
+- Branco sobre `ink` (botão pressionado): 16,95:1.
+- `ink-2` sobre `card` (contagem): 9,50:1.
+- `muted` sobre `card` (dia de outro mês, feriado, total): 5,36:1. Sobre `surface` (dia sem atendimento): 5,13:1.
+- `accent-ink` sobre `card` ("HOJE"): 5,31:1.
+- Anel de foco `ink` sobre `card` e sobre `bg`: acima de 3:1.
+- A conferir antes de fechar: `accent-ink` sobre `surface` (hoje num domingo ou feriado) e `ink-2` sobre `surface` (contagem num dia sem atendimento). Os dois precisam de pelo menos 4,5:1; se `accent-ink` sobre `surface` ficar abaixo, o rótulo "HOJE" usa `ink` nesse caso.
+- Bordas `line` e o tracejado são decoração: nenhum estado depende só delas.
+
+## O que não muda
+
+- A visão da semana inteira: faixa, filtros, lista, menu ⋯, diálogos e avisos.
+- O aviso com ação (`aviso-com-acao.md`), o modal "Nova consulta" e o painel de ajuda (só os textos da lista mudam na visão do mês).
+- Sem animação ao trocar de visão ou de mês. Sem tokens novos.

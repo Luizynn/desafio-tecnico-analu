@@ -98,16 +98,29 @@ export function formatListTitle(day: DayKey): string {
   return `Consultas · ${formatDayShort(day)}`
 }
 
+/**
+ * Dia da semana por extenso e número do dia: "Quarta, 16". Item da lista do
+ * mês no celular, onde o mês já está no título do card (D-55, item 2).
+ */
+export function formatWeekdayAndDay(day: DayKey): string {
+  return `${WEEKDAY_LONG[dayOfWeek(day)]}, ${dayParts(day).dayOfMonth}`
+}
+
 /** Dia por extenso para leitor de tela: "Quarta, 16 de dezembro". */
 export function formatDayLong(day: DayKey): string {
   const { dayOfMonth, monthIndex } = dayParts(day)
   return `${WEEKDAY_LONG[dayOfWeek(day)]}, ${dayOfMonth} de ${MONTH_LONG[monthIndex]}`
 }
 
+/** A palavra da contagem, no singular ou no plural: "consulta", "consultas". */
+export function appointmentNoun(count: number): 'consulta' | 'consultas' {
+  return count === 1 ? 'consulta' : 'consultas'
+}
+
 /** Contagem da faixa: "Nenhuma", "1 consulta", "8 consultas". */
 export function formatAppointmentCount(count: number): string {
   if (count === 0) return 'Nenhuma'
-  return count === 1 ? '1 consulta' : `${count} consultas`
+  return `${count} ${appointmentNoun(count)}`
 }
 
 /** Estado da contagem de um dia: o número, ou ainda carregando, ou sem dados (erro). */
@@ -129,6 +142,66 @@ export function formatDayCountSpoken(count: DayCount): string {
   if (count === 'loading') return 'carregando'
   if (count === 'unavailable') return 'contagem indisponível'
   return count === 0 ? 'nenhuma consulta' : formatAppointmentCount(count)
+}
+
+// --- Visão do mês (D-50, D-56) ---------------------------------------------
+
+/** Dia da semana por extenso: "Segunda" (cabeçalho da grade, para leitor de tela). */
+export function weekdayLong(day: DayKey): string {
+  return WEEKDAY_LONG[dayOfWeek(day)]
+}
+
+/** Mês por extenso e ano, em minúsculas: "dezembro de 2026". */
+export function formatMonthLabel(day: DayKey): string {
+  return `${monthLong(day)} de ${day.slice(0, 4)}`
+}
+
+/** Título do card do mês: "Consultas · dezembro de 2026". */
+export function formatMonthTitle(day: DayKey): string {
+  return `Consultas · ${formatMonthLabel(day)}`
+}
+
+/** Total no cabeçalho do card: "1 consulta no mês", "5 consultas no mês". */
+export function formatMonthTotal(total: number): string {
+  return `${total === 1 ? '1 consulta' : `${total} consultas`} no mês`
+}
+
+/**
+ * Mês sem consultas (D-56, item 3): "Nenhuma consulta em janeiro de 2027." ou,
+ * com filtro de profissional, "Nenhuma consulta de {nome} em janeiro de 2027.".
+ */
+export function formatEmptyMonth(
+  day: DayKey,
+  professionalName?: string,
+): string {
+  const of = professionalName ? ` de ${professionalName}` : ''
+  return `Nenhuma consulta${of} em ${formatMonthLabel(day)}.`
+}
+
+/**
+ * Frase da região viva quando o mês fica pronto (D-56, item 4):
+ * "5 consultas em dezembro de 2026", "Nenhuma consulta em janeiro de 2027".
+ */
+export function monthAnnouncement(day: DayKey, total: number): string {
+  const count = total === 0 ? 'Nenhuma consulta' : formatAppointmentCount(total)
+  return `${count} em ${formatMonthLabel(day)}`
+}
+
+/**
+ * Nome falado de um dia do mês (D-50, item 7):
+ * "{Dia da semana}, {dia} de {mês}, {contagem}[, hoje][, feriado: {nome}]".
+ * Contém todo o texto visível da célula (número, contagem, "hoje", feriado).
+ */
+export function formatMonthDayName(
+  day: DayKey,
+  count: DayCount,
+  today: DayKey,
+): string {
+  const parts = [formatDayLong(day), formatDayCountSpoken(count)]
+  if (day === today) parts.push('hoje')
+  const holiday = holidayName(day)
+  if (holiday) parts.push(`feriado: ${holiday}`)
+  return parts.join(', ')
 }
 
 /** Iniciais do avatar: "Márcia Conceição" vira "MC". */

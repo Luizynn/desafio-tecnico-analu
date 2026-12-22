@@ -18,6 +18,7 @@ import {
 } from '@/hooks/useKeyboardShortcuts'
 import {
   agendaQueryKeys,
+  useMonthAppointments,
   useProfessionals,
   useWeekAppointments,
 } from '@/hooks/useAppointments'
@@ -39,9 +40,14 @@ import {
 import {
   clearFilters,
   emptyStateFor,
+  formatEmptyMonth,
   formatListTitle,
+  formatMonthLabel,
+  formatMonthTitle,
+  formatMonthTotal,
   formatWeekRange,
   listAnnouncement,
+  monthAnnouncement,
   showAppointmentParams,
   showsPastTag,
   summarizeDay,
@@ -52,13 +58,29 @@ import { countByDayForStrip, filterAppointments } from '@/lib/filters'
 import type { Clock } from '@/lib/clock'
 import type { Shortcut } from '@/lib/keyboard-shortcuts'
 import {
+  dayCountsForMonth,
+  monthDaysWithAppointments,
+  monthTotal,
+  type MonthWeekData,
+} from '@/lib/month-view'
+import {
   initialNewAppointmentValues,
   type NewAppointmentInput,
 } from '@/lib/new-appointment'
 import type { Action, Appointment, Professional } from '@/lib/types'
-import { changeWeek, toAgendaSearch, type AgendaParams } from '@/lib/url-state'
+import {
+  changeMonth,
+  changeView,
+  changeWeek,
+  openDayFromMonth,
+  toAgendaSearch,
+  viewOf,
+  type AgendaParams,
+  type AgendaView,
+} from '@/lib/url-state'
 import {
   isValidDayKey,
+  monthWeeks,
   startOfWeek,
   todayKey,
   weekDays,
@@ -79,8 +101,10 @@ import {
 import { RescheduleDialog } from './RescheduleDialog'
 import { DayStrip } from './DayStrip'
 import { Filters } from './Filters'
+import { MonthCard, type MonthStatus } from './MonthView'
 import { ShortcutsHelpDialog } from './ShortcutsHelpDialog'
 import { eyebrowClass, primaryButtonClass } from './styles'
+import { ViewSwitch } from './ViewSwitch'
 import { WeekNav, iconButtonClass } from './WeekNav'
 
 /** Espera depois da última tecla antes de anunciar o resultado da busca. */
@@ -192,8 +216,11 @@ type OpenDialog =
       readonly review: (ReviewDraft & { readonly actionId: string }) | null
     }
 
-/** Uma troca de semana: a anterior, a próxima ou a de hoje (D-14, D-37). */
-type WeekStep = Parameters<typeof changeWeek>[1]
+/**
+ * Uma troca de semana ou, na visão do mês, de mês: a anterior, a próxima ou a
+ * de hoje (D-14, D-37, D-49).
+ */
+type PeriodStep = Parameters<typeof changeWeek>[1]
 
 /**
  * Mudança de tela (semana, dia, filtro ou busca) pedida e ainda não aplicada.
@@ -214,9 +241,13 @@ interface PendingParamsChange {
   readonly focused: HTMLElement | null
 }
 
-/** Identifica o que está na tela: trocar dia, semana ou filtro some com o aviso. */
+/**
+ * Identifica o que está na tela: trocar dia, semana, filtro ou visão some com
+ * o aviso (D-19; D-51, item 5).
+ */
 function viewKeyOf(params: AgendaParams): string {
   return [
+    viewOf(params),
     params.week,
     params.day,
     params.professionalId,
@@ -322,7 +353,82 @@ export function AgendaScreen({
     pendingIds,
     isPending,
   } = useAppointmentAction(api)
+
+  // --- Visão do mês (D-49 a D-56) -------------------------------------------
+  const view = viewOf(params)
+  const isMonthView = view === 'month'
+  // Na visão da semana a lista fica vazia e nenhuma semana a mais é buscada.
+  const gridWeeks = useMemo(
+    () => (isMonthView ? monthWeeks(params.day) : []),
+    [isMonthView, params.day],
+  )
+  const monthQueries = useMonthAppointments(api, gridWeeks, isPending)
+  // Cada semana: chegou (tem dados), falhou sem dados, ou ainda carrega.
+  const monthLoading = monthQueries.some(
+    (query) => query.data === undefined && !query.isError,
+  )
+  const monthFailed = monthQueries.some(
+    (query) => query.data === undefined && query.isError,
+  )
+  const monthStatus: MonthStatus = monthFailed
+    ? 'error'
+    : monthLoading
+      ? 'loading'
+      : 'ready'
+  // Contagem de cada dia da grade (D-50, item 2): "…" na semana que carrega e
+  // "—" na que falhou. A regra está em `dayCountsForMonth`.
+  const monthWeekData = new Map<DayKey, MonthWeekData>(
+    gridWeeks.map((week, index) => {
+      const query = monthQueries[index]
+      return [week, query?.data ?? (query?.isError ? 'unavailable' : 'loading')]
+    }),
+  )
+  const monthCounts = isMonthView
+    ? dayCountsForMonth(
+        params.day,
+        (week) => monthWeekData.get(week) ?? 'loading',
+        params.professionalId,
+      )
+    : {}
+  const monthCountOf = (day: DayKey): DayCount => monthCounts[day] ?? 'loading'
+  // O total só aparece com todas as semanas (D-50, item 5).
+  const monthTotalCount =
+    isMonthView && monthStatus === 'ready'
+      ? monthTotal(
+          monthQueries.flatMap((query) => query.data ?? []),
+          params.day,
+          params.professionalId,
+        )
+      : null
+  const monthGridRef = useRef<HTMLDivElement>(null)
+  // Dia da grade que recebe o foco quando o mês dele aparecer (PageUp,
+  // PageDown e T com o foco na grade, D-52, itens 2 e 5).
+  const [gridFocusRequest, setGridFocusRequest] = useState<DayKey | null>(null)
+
   const titleRef = useRef<HTMLHeadingElement>(null)
+
+  // "Tentar de novo" com o foco: o botão some quando a busca volta a andar
+  // (semana: o card passa a carregar) ou dá certo (mês: o alerta sai). O foco
+  // estava nele e cairia no corpo da página; vai para o título do card, o
+  // destino de sempre quando o foco se perde (D-40, item 1; D-52, item 5).
+  // Se a busca falha de novo no mês, o botão fica e o foco também.
+  const retryButton = useRef<HTMLElement | null>(null)
+  function watchRetryButton(button: HTMLElement) {
+    retryButton.current = document.activeElement === button ? button : null
+  }
+  useEffect(() => {
+    const button = retryButton.current
+    if (!button) return
+    if (button.isConnected) {
+      // Quem tirou o foco do botão já escolheu outro lugar.
+      if (document.activeElement !== button) retryButton.current = null
+      return
+    }
+    retryButton.current = null
+    const active = document.activeElement
+    if (!active || active === document.body) titleRef.current?.focus()
+  })
+
   const [feedback, setFeedback] = useState<ActionFeedback | null>(null)
   const feedbackCount = useRef(0)
   const viewKey = viewKeyOf(params)
@@ -599,6 +705,12 @@ export function AgendaScreen({
       if (!pendingChange.current) pendingFocus.current = null
       return
     }
+    // Na visão do mês não há linhas: a resposta de uma ação pedida na semana
+    // chegou depois da troca, e o foco fica onde está.
+    if (viewOf(latestParams.current) === 'month') {
+      pendingFocus.current = null
+      return
+    }
     const card = titleRef.current?.closest('section')
     const button = findMenuButton(card, target.id)
     if (button) {
@@ -738,6 +850,8 @@ export function AgendaScreen({
   /** A consulta está na lista que a tela mostra agora (pelo cache). */
   function isInCurrentList(appointmentId: string): boolean {
     const current = latestParams.current
+    // Na visão do mês não há lista (D-51, item 4).
+    if (viewOf(current) === 'month') return false
     const week = queryClient.getQueryData<Appointment[]>(
       agendaQueryKeys.week(current.week),
     )
@@ -869,7 +983,7 @@ export function AgendaScreen({
     params.query,
     ANNOUNCE_SEARCH_DELAY_MS,
   )
-  const announcement = useMemo(() => {
+  const weekAnnouncement = useMemo(() => {
     if (!appointments) {
       return appointmentsQuery.isError ? '' : 'Carregando consultas…'
     }
@@ -879,6 +993,17 @@ export function AgendaScreen({
       filterAppointments(appointments, announced).length,
     )
   }, [appointments, appointmentsQuery.isError, params, announcedQuery])
+  // Na visão do mês (D-56, item 4): carregando, nada com erro (o alerta já é
+  // anunciado), ou o total do mês.
+  let announcement = weekAnnouncement
+  if (isMonthView) {
+    announcement =
+      monthStatus === 'loading'
+        ? 'Carregando consultas…'
+        : monthTotalCount === null
+          ? ''
+          : monthAnnouncement(params.day, monthTotalCount)
+  }
 
   /**
    * Toda mudança de semana, dia, filtro ou busca passa por aqui. `update`
@@ -914,15 +1039,52 @@ export function AgendaScreen({
 
   /**
    * O mesmo para os botões ‹ Hoje › e para os atalhos ←, → e T (D-37, item 1).
-   * `focused` é quem tinha o foco, conferido depois da troca.
+   * Troca de semana, ou de mês na visão do mês (D-49, item 4). `focused` é
+   * quem tinha o foco, conferido depois da troca.
    */
-  function goToWeek(step: WeekStep, focused: HTMLElement | null = null) {
+  function goToPeriod(step: PeriodStep, focused: HTMLElement | null = null) {
     const pending = pendingChange.current
-    change((base) => changeWeek(base, step, now), {
-      // Em ← ← rápido vale o foco da primeira tecla: na segunda ele pode já
-      // ter se perdido numa tela de passagem.
-      focused: pending ? pending.focused : focused,
-    })
+    change(
+      (base) =>
+        viewOf(base) === 'month'
+          ? changeMonth(base, step, now)
+          : changeWeek(base, step, now),
+      {
+        // Em ← ← rápido vale o foco da primeira tecla: na segunda ele pode
+        // já ter se perdido numa tela de passagem.
+        focused: pending ? pending.focused : focused,
+      },
+    )
+  }
+
+  /**
+   * "Semana | Mês" (D-49, item 3; D-53): só põe ou tira a visão. A visão que
+   * já está na tela (ou já pedida) não faz nada, nem entrada no histórico.
+   * O foco fica no botão usado.
+   */
+  function switchView(next: AgendaView) {
+    const base = pendingChange.current?.target ?? params
+    if (viewOf(base) === next) return
+    change((latest) => changeView(latest, next))
+  }
+
+  /**
+   * Abre um dia da grade ou da lista do mês na visão da semana (D-49, item
+   * 5). O botão do dia some com a troca, então o foco vai para o título do
+   * card do dia (D-52, item 7), pelo mesmo caminho da D-40, item 1.
+   */
+  function openDay(day: DayKey, button: HTMLElement) {
+    change((base) => openDayFromMonth(base, day), { focused: button })
+  }
+
+  /**
+   * PageUp e PageDown na grade (D-52, item 2), e T com o foco nela (item 5):
+   * troca de mês e leva o foco para `focusDay` quando a grade mostrar o mês
+   * novo. Sem `focused`: quem cuida do foco é a grade, não o título.
+   */
+  function goToMonthFromGrid(step: PeriodStep, focusDay: DayKey) {
+    setGridFocusRequest(focusDay)
+    change((base) => changeMonth(base, step, now))
   }
 
   // --- Atalhos de teclado (D-37 a D-41) -------------------------------------
@@ -934,17 +1096,20 @@ export function AgendaScreen({
   useKeyboardShortcuts({
     enabled: shortcutsEnabled,
     dayStripRef,
+    monthGridRef,
+    monthView: isMonthView,
     onShortcut: handleShortcut,
   })
 
   function handleShortcut(shortcut: Shortcut) {
     switch (shortcut) {
+      // Na visão do mês, os três trocam de mês (D-52, item 3).
       case 'previousWeek':
-        return goToWeekByShortcut(-1)
+        return goToPeriodByShortcut(-1)
       case 'nextWeek':
-        return goToWeekByShortcut(1)
+        return goToPeriodByShortcut(1)
       case 'today':
-        return goToWeekByShortcut('today')
+        return goToPeriodByShortcut('today')
       case 'focusSearch':
         return focusSearch()
       case 'openHelp':
@@ -954,13 +1119,24 @@ export function AgendaScreen({
 
   /**
    * ←, → e T: a mesma troca dos botões, e o foco não se move (D-40, item 1).
-   * Foco no corpo da página continua no corpo.
+   * Foco no corpo da página continua no corpo. Exceção: T com o foco na grade
+   * do mês leva o foco para o dia de hoje (D-52, item 5); ← e → nunca chegam
+   * aqui com o foco na grade, porque são dela (D-52, item 4).
    */
-  function goToWeekByShortcut(step: WeekStep) {
+  function goToPeriodByShortcut(step: PeriodStep) {
     const active = document.activeElement
+    if (
+      step === 'today' &&
+      active &&
+      monthGridRef.current?.contains(active) &&
+      viewOf(pendingChange.current?.target ?? params) === 'month'
+    ) {
+      goToMonthFromGrid('today', todayKey(now))
+      return
+    }
     const focused =
       active instanceof HTMLElement && active !== document.body ? active : null
-    goToWeek(step, focused)
+    goToPeriod(step, focused)
   }
 
   /** /: foco na busca, cursor no fim e nada selecionado (D-37, item 3). */
@@ -1018,65 +1194,85 @@ export function AgendaScreen({
             Painel · Agenda
           </p>
           <h1 className="text-title-mobile font-bold desktop:text-title">
-            Agenda da semana
+            {isMonthView ? 'Agenda do mês' : 'Agenda da semana'}
           </h1>
         </div>
-        {/* Os controles ficam juntos: no desktop estreito (760 a ~1000 px) eles
-            descem em bloco para a linha de baixo, em vez de se separarem
-            (D-48, item 3). No celular, o intervalo e "Nova consulta" vão para
-            linhas próprias dentro deste bloco. */}
-        <div className="flex basis-full flex-wrap items-center justify-end gap-x-4 gap-y-2 desktop:ml-auto desktop:basis-auto desktop:flex-nowrap">
-          <WeekNav
-            rangeLabel={formatWeekRange(days)}
-            onPrevious={() => goToWeek(-1)}
-            onToday={() => goToWeek('today')}
-            onNext={() => goToWeek(1)}
-          />
-          {/* Depois de ‹ Hoje › e antes da faixa na ordem do Tab (D-41, item 1).
-            Abre a ajuda mesmo com os atalhos desligados: é o caminho para religar. */}
-          <button
-            ref={shortcutsButtonRef}
-            type="button"
-            aria-label="Atalhos de teclado"
-            aria-haspopup="dialog"
-            title="Atalhos de teclado"
-            className={`${iconButtonClass} bg-card font-medium`}
-            onClick={openShortcutsHelp}
-          >
-            ?
-          </button>
-          {/* Depois do "?" (D-48, item 1). No celular vai para uma linha própria,
-            de largura toda, abaixo do intervalo de datas (que também é
-            `order-last` e vem antes no DOM); no desktop fica na linha dos
-            botões. Só a ordem visual muda: o intervalo não recebe foco. */}
-          {canCreateAppointment && (
+        {/* Bloco de controles com duas partes, o grupo "Semana | Mês" e a
+            navegação, que nunca se quebram por dentro (D-53, item 4). Quando
+            não cabem ao lado do título, descem juntas para a linha de baixo;
+            se nem assim couberem (desktop estreito), o grupo fica numa linha
+            acima da navegação, as duas alinhadas à direita. No celular, cada
+            parte ocupa a largura toda (D-53, item 5). */}
+        <div className="flex basis-full flex-wrap items-center justify-end gap-x-4 gap-y-2 desktop:ml-auto desktop:basis-auto">
+          {/* Primeiro do bloco, antes de ‹ Hoje ›: decide o que eles fazem. */}
+          <ViewSwitch view={view} onChange={switchView} />
+          {/* A navegação fica junta (D-48, item 3). No celular, o intervalo e
+              "Nova consulta" vão para linhas próprias dentro deste bloco. */}
+          <div className="flex basis-full flex-wrap items-center justify-end gap-x-4 gap-y-2 desktop:basis-auto desktop:flex-nowrap">
+            <WeekNav
+              unit={view}
+              rangeLabel={
+                isMonthView
+                  ? formatMonthLabel(params.day)
+                  : formatWeekRange(days)
+              }
+              onPrevious={() => goToPeriod(-1)}
+              onToday={() => goToPeriod('today')}
+              onNext={() => goToPeriod(1)}
+            />
+            {/* Depois de ‹ Hoje › e antes da faixa na ordem do Tab (D-41, item 1).
+              Abre a ajuda mesmo com os atalhos desligados: é o caminho para religar. */}
             <button
-              ref={newAppointmentButtonRef}
+              ref={shortcutsButtonRef}
               type="button"
+              aria-label="Atalhos de teclado"
               aria-haspopup="dialog"
-              aria-disabled={!canOpenNewAppointment || undefined}
-              className={`${primaryButtonClass} order-last basis-full desktop:order-none desktop:basis-auto`}
-              onClick={openNewAppointment}
+              title="Atalhos de teclado"
+              className={`${iconButtonClass} bg-card font-medium`}
+              onClick={openShortcutsHelp}
             >
-              Nova consulta
+              ?
             </button>
-          )}
+            {/* Depois do "?" (D-48, item 1). No celular vai para uma linha própria,
+              de largura toda, abaixo do intervalo de datas (que também é
+              `order-last` e vem antes no DOM); no desktop fica na linha dos
+              botões. Só a ordem visual muda: o intervalo não recebe foco. */}
+            {canCreateAppointment && (
+              <button
+                ref={newAppointmentButtonRef}
+                type="button"
+                aria-haspopup="dialog"
+                aria-disabled={!canOpenNewAppointment || undefined}
+                className={`${primaryButtonClass} order-last basis-full desktop:order-none desktop:basis-auto`}
+                onClick={openNewAppointment}
+              >
+                Nova consulta
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
-      <DayStrip
-        ref={dayStripRef}
-        days={days}
-        selectedDay={params.day}
-        today={today}
-        countOf={countOf}
-        // O dia é da semana desenhada na faixa; os filtros, os mais novos.
-        onSelectDay={(day) =>
-          change((base) => ({ ...base, week: params.week, day }))
-        }
-      />
+      {/* Na visão do mês, a faixa e a lista do dia dão lugar ao card do mês
+          (D-51, item 1). */}
+      {!isMonthView && (
+        <DayStrip
+          ref={dayStripRef}
+          days={days}
+          selectedDay={params.day}
+          today={today}
+          countOf={countOf}
+          // O dia é da semana desenhada na faixa; os filtros, os mais novos.
+          onSelectDay={(day) =>
+            change((base) => ({ ...base, week: params.week, day }))
+          }
+        />
+      )}
 
       <Filters
+        onlyProfessional={isMonthView}
+        // Sem a faixa, o mesmo espaço que ela deixa acima dos filtros.
+        className={isMonthView ? 'mt-5' : undefined}
         professionals={professionals}
         professionalId={params.professionalId}
         status={params.status}
@@ -1115,19 +1311,59 @@ export function AgendaScreen({
         />
       )}
 
-      <AppointmentList
-        title={formatListTitle(params.day)}
-        state={listState}
-        summary={summary}
-        professionalsById={professionalsById}
-        isPastTagShown={(appointment) => showsPastTag(appointment, now)}
-        onClearFilters={() => change(clearFilters)}
-        onRetry={() => void appointmentsQuery.refetch()}
-        titleRef={titleRef}
-        getNow={getNow}
-        isPending={(appointment) => pendingIds.has(appointment.id)}
-        onAction={handleMenuAction}
-      />
+      {isMonthView ? (
+        <MonthCard
+          month={params.day}
+          weeks={gridWeeks}
+          today={today}
+          title={formatMonthTitle(params.day)}
+          status={monthStatus}
+          busy={monthLoading}
+          countOf={monthCountOf}
+          listDays={monthDaysWithAppointments(params.day, monthCountOf)}
+          totalText={monthTotalCount ? formatMonthTotal(monthTotalCount) : null}
+          emptyText={
+            monthTotalCount === 0
+              ? formatEmptyMonth(
+                  params.day,
+                  professionalsById.get(params.professionalId)?.name,
+                )
+              : null
+          }
+          titleRef={titleRef}
+          gridRef={monthGridRef}
+          focusRequest={gridFocusRequest}
+          onFocusRequestDone={() => setGridFocusRequest(null)}
+          onOpenDay={openDay}
+          onMonthStep={goToMonthFromGrid}
+          onRetry={(button) => {
+            watchRetryButton(button)
+            // Só as semanas que falharam (D-56, item 2).
+            for (const query of monthQueries) {
+              if (query.data === undefined && query.isError) {
+                void query.refetch()
+              }
+            }
+          }}
+        />
+      ) : (
+        <AppointmentList
+          title={formatListTitle(params.day)}
+          state={listState}
+          summary={summary}
+          professionalsById={professionalsById}
+          isPastTagShown={(appointment) => showsPastTag(appointment, now)}
+          onClearFilters={() => change(clearFilters)}
+          onRetry={(button) => {
+            watchRetryButton(button)
+            void appointmentsQuery.refetch()
+          }}
+          titleRef={titleRef}
+          getNow={getNow}
+          isPending={(appointment) => pendingIds.has(appointment.id)}
+          onAction={handleMenuAction}
+        />
+      )}
 
       {dialog?.kind === 'reschedule' && (
         <RescheduleDialog
@@ -1162,6 +1398,7 @@ export function AgendaScreen({
         <ShortcutsHelpDialog
           shortcutsEnabled={shortcutsEnabled}
           onShortcutsEnabledChange={setShortcutsEnabled}
+          view={view}
           onClose={() => closeShortcutsHelp(dialog.returnFocusTo)}
         />
       )}

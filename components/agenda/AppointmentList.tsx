@@ -23,7 +23,8 @@ interface AppointmentListProps {
   readonly professionalsById: ReadonlyMap<string, Professional>
   readonly isPastTagShown: (appointment: Appointment) => boolean
   readonly onClearFilters: () => void
-  readonly onRetry: () => void
+  /** "Tentar de novo"; recebe o botão, para a tela cuidar do foco quando ele sumir. */
+  readonly onRetry: (button: HTMLElement) => void
   /** Título do card; recebe o foco quando a lista fica vazia após uma ação (D-19). */
   readonly titleRef?: Ref<HTMLHeadingElement>
   readonly getNow: Clock
@@ -98,8 +99,11 @@ export function AppointmentList({
   )
 }
 
-/** Linhas-esqueleto. Não são uma lista: não há consultas para anunciar ainda. */
-function SkeletonRows() {
+/**
+ * Linhas-esqueleto. Não são uma lista: não há consultas para anunciar ainda.
+ * Também ficam no lugar da lista de dias do mês no celular (D-56, item 1).
+ */
+export function SkeletonRows() {
   return (
     <div aria-hidden="true">
       {Array.from({ length: SKELETON_ROWS }, (_, index) => (
@@ -173,7 +177,11 @@ function EmptyBlock({
   )
 }
 
-function ErrorBlock({ onRetry }: { onRetry: () => void }) {
+function ErrorBlock({
+  onRetry,
+}: {
+  readonly onRetry: (button: HTMLElement) => void
+}) {
   return (
     <div
       role="alert"
@@ -187,7 +195,7 @@ function ErrorBlock({ onRetry }: { onRetry: () => void }) {
       <button
         type="button"
         className={`${secondaryButtonClass} mt-3`}
-        onClick={onRetry}
+        onClick={(event) => onRetry(event.currentTarget)}
       >
         Tentar de novo
       </button>

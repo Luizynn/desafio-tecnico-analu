@@ -20,26 +20,36 @@ interface ShortcutItem {
   readonly description: string
 }
 
-/** Lista na ordem da D-41, item 3. */
-const SHORTCUT_ITEMS: readonly ShortcutItem[] = [
-  {
-    keyLabel: '←',
-    spokenKey: 'Seta para a esquerda',
-    description: 'Semana anterior',
-  },
-  {
-    keyLabel: '→',
-    spokenKey: 'Seta para a direita',
-    description: 'Próxima semana',
-  },
-  { keyLabel: 'T', description: 'Ir para hoje' },
-  { keyLabel: '/', description: 'Buscar paciente' },
-  { keyLabel: '?', description: 'Abrir esta ajuda' },
-]
+/** Lista na ordem da D-41, item 3, com os textos de cada visão (D-52, item 6). */
+function shortcutItems(view: 'week' | 'month'): readonly ShortcutItem[] {
+  const month = view === 'month'
+  return [
+    {
+      keyLabel: '←',
+      spokenKey: 'Seta para a esquerda',
+      description: month ? 'Mês anterior' : 'Semana anterior',
+    },
+    {
+      keyLabel: '→',
+      spokenKey: 'Seta para a direita',
+      description: month ? 'Próximo mês' : 'Próxima semana',
+    },
+    { keyLabel: 'T', description: 'Ir para hoje' },
+    {
+      keyLabel: '/',
+      description: month
+        ? 'Buscar paciente, na visão da semana'
+        : 'Buscar paciente',
+    },
+    { keyLabel: '?', description: 'Abrir esta ajuda' },
+  ]
+}
 
 interface ShortcutsHelpDialogProps {
   readonly shortcutsEnabled: boolean
   readonly onShortcutsEnabledChange: (enabled: boolean) => void
+  /** Visão da tela: muda o texto de ←, → e / (D-52, item 6). */
+  readonly view?: 'week' | 'month'
   /** "Fechar", Esc ou clique no fundo. */
   readonly onClose: () => void
 }
@@ -47,6 +57,7 @@ interface ShortcutsHelpDialogProps {
 export function ShortcutsHelpDialog({
   shortcutsEnabled,
   onShortcutsEnabledChange,
+  view = 'week',
   onClose,
 }: ShortcutsHelpDialogProps) {
   const titleId = useId()
@@ -70,7 +81,7 @@ export function ShortcutsHelpDialog({
       </p>
 
       <dl className="flex flex-col gap-2">
-        {SHORTCUT_ITEMS.map((item) => (
+        {shortcutItems(view).map((item) => (
           <div key={item.description} className="flex items-center gap-3">
             <dt className="w-10 shrink-0">
               {item.spokenKey ? (

@@ -179,7 +179,7 @@ Termos usados aqui:
 ## D-14. Estado na URL: valores padrão, validação e histórico
 
 - **Data:** 2026-12-19
-- **Situação:** Pendente de aval
+- **Situação:** Pendente de aval. Ampliada pela D-49 (parâmetro `visao`, 2026-12-22); nada do que está aqui muda.
 - **Decisão:** a URL é a fonte da verdade da tela. Parâmetros: `semana`, `dia`, `prof`, `status` e `q`.
   1. **Padrões:** `semana` = semana de hoje em São Paulo. `dia` = hoje, se hoje estiver na semana; senão, a segunda da semana. `prof=all`, `status=all`, `q` vazio.
   2. **Validação:** valor inválido cai para o padrão, sem mensagem de erro.
@@ -531,7 +531,7 @@ Termos usados aqui:
 ## D-38. Onde os atalhos não valem
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval
+- **Situação:** Pendente de aval. O item 5 vale também para a grade do mês (D-52, item 4, 2026-12-22).
 - **Decisão:** nenhum atalho vale, e a tecla faz o que faria sem eles, nestes casos:
   1. **Foco num campo de texto ou de escolha:** `input` de qualquer tipo, `textarea`, `select`, elemento editável (`contenteditable`) e elementos com papel `textbox`, `combobox`, `listbox`, `spinbutton` ou `slider`. Assim T, / e ? são escritos na busca e as setas andam o cursor.
   2. **Menu ⋯ aberto:** existe na página um botão com `aria-haspopup="menu"` e `aria-expanded="true"`, esteja o foco onde estiver. As teclas do menu (D-21) continuam iguais, e ← e → não fazem nada dentro dele.
@@ -563,7 +563,7 @@ Termos usados aqui:
 ## D-40. Foco e anúncio depois de cada atalho
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval
+- **Situação:** Pendente de aval. Na visão do mês, o destino do foco perdido é o título do card do mês, e o anúncio é o da D-56 (D-52, item 5, 2026-12-22).
 - **Decisão:**
   1. **←, → e T:** o foco não se move, como no clique dos botões. Se o elemento com foco deixou de existir com a troca (o ⋯ de uma consulta que não está na nova lista, o botão do aviso que sumiu, "Limpar filtros"), o foco vai para o título do card do dia, o mesmo destino da D-19 com lista vazia. Se o foco estava no corpo da página, continua lá.
   2. **Anúncio:** a região `aria-live="polite"` que a tela já tem anuncia o resultado, igual ao clique nos botões (por exemplo "Nenhuma consulta em segunda, 21 de dezembro"). Nenhuma região nova, nenhum `role="alert"`. Se nada muda (T com hoje já selecionado), nada novo é anunciado.
@@ -576,7 +576,7 @@ Termos usados aqui:
 ## D-41. Painel de ajuda (?) e botão "?"
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval
+- **Situação:** Pendente de aval. Na visão do mês, os textos da lista do item 3 seguem a D-52, item 6 (2026-12-22).
 - **Decisão:**
   1. **Botão visível:** "?", quadrado como ‹ e ›, logo depois do intervalo de datas, no cabeçalho da agenda, logo depois do grupo ‹ Hoje › na ordem do Tab e antes da faixa de dias, em todas as larguras (44×44 px no celular, D-30). Nome acessível "Atalhos de teclado" e dica (`title`) com o mesmo texto, para quem usa mouse; o "?" é um símbolo, como ‹ e ›, e não um rótulo de texto para a WCAG 2.5.3. Tem `aria-haspopup="dialog"`. O intervalo de datas tem a altura dos botões, para ficar alinhado com ‹ Hoje › e "?". Clique, Enter ou Espaço abrem o painel, com os atalhos ligados ou desligados.
   2. **Casco:** o painel usa o `ModalDialog` da D-22, sem mudanças nele: foco preso, resto da página inerte, Esc e clique no fundo fecham, regras de celular da D-30.
@@ -690,7 +690,7 @@ Termos usados aqui:
 ## D-47. Depois de criar: filtros, tela, aviso e foco
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Pendente de aval. Na visão do mês, o item 6 também tira `visao` da URL (D-49, item 7; D-51, item 4, 2026-12-22).
 - **Decisão:**
   1. **Filtros valem:** se a consulta nova não passa pelo profissional, pelo status ou pela busca atuais, ela não aparece na lista (D-19, item 1), e os filtros não mudam sozinhos. A contagem da faixa segue a D-13: sobe no dia dela quando o filtro de profissional deixa, mesmo que o filtro de status ou a busca a escondam da lista.
   2. **Tela:** não navega sozinha para o dia ou a semana da consulta nova, como no remarcar (D-23, item 5).
@@ -705,7 +705,7 @@ Termos usados aqui:
 ## D-48. Botão "Nova consulta" no cabeçalho
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Pendente de aval. Os itens 1, 3 e 4 foram ampliados pela D-53 (controle "Semana | Mês" antes de ‹ Hoje ›, 2026-12-22); "Nova consulta" continua o último.
 - **Decisão:**
   1. **Ordem:** último item do cabeçalho, depois do botão "?" no DOM e na ordem do Tab: ‹, Hoje, ›, "?", "Nova consulta" e, depois, a faixa de dias.
   2. **Nome e papel:** texto visível e nome acessível "Nova consulta" (o mesmo texto, WCAG 2.5.3), sem ícone, com `aria-haspopup="dialog"`. Estilo de botão principal (`primaryButtonClass`); é o único botão principal da tela fora dos diálogos.
@@ -716,3 +716,144 @@ Termos usados aqui:
 - **Motivo:** no fim do cabeçalho, o botão fica onde se procura a ação principal de uma tela e não se mete entre ‹ Hoje › e o "?", que andam juntos. A 320 px não cabem ‹ Hoje ›, "?" e um botão com texto na mesma linha, e um ícone sozinho ("+") pediria um nome que não aparece; uma linha própria resolve sem esconder o texto. Abrir sem a lista de profissionais daria um campo obrigatório sem opções. Um atalho novo pediria mais uma tecla na ajuda e mais um caso na WCAG 2.1.4, sem ganho claro: o botão fica a um Tab do "?".
 - **Impacto no código:** um botão no cabeçalho de `AgendaScreen`, depois do "?". Os testes que contam Tabs desde o topo (`e2e/teclado.spec.ts`) precisam de um Tab a mais.
 - **Impacto nos testes:** CA-199, CA-220, CA-221 e CA-224 (história 05).
+
+## D-49. Visão do mês na URL: `visao=mes`, o mês vem do `dia`
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval. Amplia a D-14 (parâmetro novo) sem mudar nada do que ela já diz.
+- **Decisão:**
+  1. **Parâmetro:** `visao`. Só o valor `mes` liga a visão do mês. Sem o parâmetro, a tela é a visão da semana (padrão, nunca gravado). Qualquer outro valor (`semana`, `abc`, vazio) vale como semana, e a URL é corrigida sem `visao`, substituindo a entrada atual (D-14, itens 2 e 6).
+  2. **Qual mês:** não há parâmetro de mês. O mês mostrado é o mês do `dia` (dia de São Paulo, D-05). `semana` e `dia` continuam lidos, validados e gravados como na D-14 também na visão do mês. Ordem na URL: `semana`, `dia`, `visao`, `prof`, `status`, `q`, `falhas`. Exemplo: `semana=2026-12-14&dia=2026-12-18&visao=mes`.
+  3. **Trocar de visão:** de Semana para Mês só acrescenta `visao=mes`; de Mês para Semana só tira. Semana, dia, profissional, status, busca e `falhas` não mudam, então ir e voltar leva exatamente à mesma semana e ao mesmo dia. Escolher a visão que já está na tela não faz nada (nenhuma entrada nova no histórico).
+  4. **Trocar de mês** (‹ e ›, atalhos ← e →, PageUp e PageDown na grade): o `dia` passa a ser hoje, se hoje está no mês novo; senão, o dia 1 do mês novo. A `semana` passa a ser a desse dia (`startOfWeek`). Profissional, status e busca continuam. "Hoje" (botão e atalho T) vai para o mês atual com `dia` = hoje e continua na visão do mês. É a regra da D-14, item 3, trocando "segunda" por "dia 1". Exemplos com `agora` = sexta 18 dez 2026: › dá `semana=2026-12-28&dia=2027-01-01&visao=mes`; ‹ dá `semana=2026-10-26&dia=2026-11-01&visao=mes`.
+  5. **Abrir um dia** (clique, Enter ou Espaço num dia da grade ou da lista do celular): sai da visão do mês. Tira `visao`, o `dia` passa a ser o escolhido e a `semana` a dele. Profissional, status e busca continuam. Vale também para os dias de outro mês que aparecem nas pontas da grade.
+  6. **Histórico:** trocar de visão, trocar de mês, trocar de profissional e abrir um dia criam uma entrada nova (D-14, item 6). Voltar desfaz um passo, inclusive da semana aberta pela grade de volta ao mês.
+  7. **"Ver consulta"** (D-47, item 6) sempre leva à visão da semana: tira `visao`.
+- **Motivo:** tirar o mês do `dia` evita um parâmetro a mais, que teria de concordar com `semana` e `dia` e teria de ser validado contra eles. Também faz a ida e volta entre as visões nunca perder o lugar. Dia 1 ou hoje é a regra já testada da semana (segunda ou hoje), aplicada ao mês. Não gravar o padrão deixa iguais todas as URLs dos critérios já escritos (CA-39 a CA-44, CA-73 a CA-83, CA-178).
+- **Impacto no código:** `AgendaParams` ganha a visão (por exemplo `view: 'week' | 'month'`). `parseAgendaParams` e `toAgendaSearch` leem e gravam `visao`. Uma função pura para trocar de mês ao lado de `changeWeek` (nome sugerido `changeMonth(params, step, now)`) e uma para as semanas da grade em `lib/week.ts` (nome sugerido `monthWeeks(day)`). `viewKeyOf` passa a incluir a visão, então trocar de visão tira o aviso (D-51, item 5). `showAppointmentParams` volta para a visão da semana.
+- **Impacto nos testes:** CA-227, CA-228, CA-232, CA-233 e CA-247 (história 05).
+
+## D-50. O que cada dia da grade do mês mostra
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **Grade:** de segunda a domingo (D-05), uma linha por semana que tem algum dia do mês: 4, 5 ou 6 linhas (fevereiro de 2027 tem 4, dezembro de 2026 tem 5, novembro de 2026 tem 6). Não há linhas a mais para completar 6. Os dias de outro mês que aparecem nas pontas ficam esmaecidos, mas mostram a contagem e podem ser abertos (D-49, item 5).
+  2. **Contagem:** a mesma da faixa (D-13). Entram as consultas do dia em São Paulo que passam pelo filtro de profissional, sem as canceladas. O filtro de status e a busca não mudam o número. Consulta com `start` inválido não conta (D-11). A conta é a mesma da faixa, aplicada a cada semana da grade.
+  3. **Texto visível da contagem:** "1 consulta", "4 consultas" (pode quebrar em duas linhas, nunca cortado nem passando da borda). Na célula estreita, em que "consultas" não cabe (de 760 a uns 880 px de janela), só o número aparece, e a palavra continua no nome acessível (2026-12-22, revisão de QA). Na mesma célula estreita o rótulo "HOJE" também some da vista, porque não cabe ao lado do número; hoje continua marcado pela borda escura e por `aria-current="date"`, e o leitor de tela continua ouvindo "hoje" (2026-12-22, falha do E2E no CI). Zero não mostra texto, e o leitor de tela ouve "nenhuma consulta". Carregando mostra "…" (ouve "carregando"). Sem dados mostra "—" (ouve "contagem indisponível"), como na faixa.
+  4. **Marcações:** hoje tem o rótulo "HOJE" ao lado do número e `aria-current="date"`. Domingo e feriado aparecem como dia sem atendimento (D-12), com borda tracejada; o feriado mostra o nome (`holidayName`), cortado com reticências se não couber. O domingo é identificado pela coluna "Dom", e o feriado pelo nome escrito, então a marcação não depende só da cor.
+  5. **Total do mês**, no cabeçalho do card: "5 consultas no mês" ou "1 consulta no mês", somando só os dias do mês (não os das pontas) com as regras do item 2. Aparece quando todas as semanas da grade chegaram. Com zero, o lugar do total mostra o vazio da D-56, item 3.
+  6. **Sem detalhes de consulta:** as células não mostram nomes de pacientes, horários nem status. A visão é para ver quanto cada dia está cheio e abrir o dia; a lista do dia continua sendo o lugar das consultas.
+  7. **Nome acessível de cada dia:** "{Dia da semana}, {dia} de {mês}, {contagem falada}[, hoje][, feriado: {nome}]". Exemplos: "Sexta, 18 de dezembro, 1 consulta, hoje"; "Sexta, 25 de dezembro, nenhuma consulta, feriado: Natal"; "Segunda, 30 de novembro, nenhuma consulta". O nome contém todo o texto visível da célula (WCAG 2.5.3). Dia de outro mês não ganha palavra a mais, porque o nome do mês já está no nome.
+- **Motivo:** com a mesma contagem da faixa, o número que a recepção vê no mês é o mesmo que ela vai ver na faixa depois de abrir o dia. Duas regras diferentes para "quantas consultas tem o dia" seriam um erro óbvio. Linhas variáveis evitam buscar semanas inteiras de outro mês só para preencher a grade. Escrever "Nenhuma" em 25 dias deixaria o mês ilegível e esconderia os dias cheios, que é o que o quadro geral precisa mostrar. Nomes de pacientes não cabem numa célula a 760 px e repetiriam a lista do dia.
+- **Consequência que aceitamos:** com um filtro de status escolhido, a contagem do mês não muda (a mesma consequência da D-13, item 5).
+- **Impacto no código:** componente novo da grade. Os textos ficam em funções puras em `lib/agenda-view.ts` (nomes sugeridos: `formatMonthLabel`, "dezembro de 2026"; `formatMonthTotal`; nome falado da célula). A contagem reaproveita `countByDayForStrip`.
+- **Impacto nos testes:** CA-229 a CA-231, CA-245 e CA-247 (história 05).
+
+## D-51. O que fica e o que sai na visão do mês
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **Saem** a faixa de dias e o card da lista do dia (pílulas de resumo, linhas e menu ⋯). **Entra** no lugar deles o card do mês, com o título `h2` "Consultas · dezembro de 2026" (recebe foco por programa, como o título do card do dia), o total (D-50, item 5) e a grade.
+  2. **Cabeçalho:** o `h1` passa a ser "Agenda do mês" (na semana continua "Agenda da semana"). O intervalo mostra o mês por extenso e o ano, em minúsculas: "dezembro de 2026". Os botões ‹ e › passam a se chamar "Mês anterior" e "Próximo mês" (D-52, item 6).
+  3. **Filtros:** só "Profissional" aparece, e ele vale, porque muda a contagem (D-13). "Status", "Buscar paciente" e "Limpar filtros" não aparecem na visão do mês: status e busca não mudam a contagem (D-13; a busca é do dia selecionado, D-16), e um controle que não muda nada na tela parece quebrado. Os valores de status e busca ficam na URL como estavam e voltam a valer, visíveis, quando a recepção vai para a semana.
+  4. **"Nova consulta"** continua no cabeçalho e faz o mesmo de sempre (D-42 a D-48), com estas leituras na visão do mês:
+     - a data inicial parte do `dia` da URL (D-44, item 2);
+     - a conferência de conflito na tela usa o cache da semana da data (D-45, item 4), que está carregado quando a data cai na grade;
+     - a consulta criada entra na contagem da grade na hora, se a semana dela está na grade (D-46, item 1);
+     - não há lista, então o foco depois de criar vai para "Nova consulta" (D-47, item 3) e o aviso de sucesso sempre tem "Ver consulta" (D-47, item 5), que leva à visão da semana (D-49, item 7);
+     - falha, recusa e "Revisar" seguem a D-46 sem mudança.
+  5. **Avisos (D-19):** trocar de visão, de mês ou de profissional tira o aviso, como trocar de semana. Na visão do mês só nascem os avisos da nova consulta, mas a resposta de uma ação pedida na semana pode chegar depois da troca e aparece na visão do mês (D-27, item 8). O lugar é o mesmo: entre os filtros e o card.
+  6. **Abrir um dia** nunca abre "Nova consulta". Criar consulta pela grade está fora do escopo.
+- **Motivo:** a visão do mês responde "como está o mês" e leva ao dia; as ações continuam na lista do dia, que já tem todas as regras testadas. Esconder status e busca é mais honesto do que mostrá-los sem efeito. Guardar os valores na URL evita perder a escolha da recepção ao ir e voltar.
+- **Consequência que aceitamos:** quem volta para a semana encontra o status e a busca que tinha deixado, e a lista pode vir filtrada. Ali os filtros estão visíveis, e o vazio "Nenhuma consulta com esses filtros" explica a lista vazia.
+- **Divergência da issue #50:** a issue fala em "filtros de profissional, status e busca valendo" na contagem do mês. Esta decisão mantém a D-13 (só o profissional muda a contagem), pela mesma razão da D-50. Precisa de aval explícito.
+- **Impacto no código:** `Filters` passa a poder mostrar só o campo Profissional. `AgendaScreen` escolhe, pela visão, entre faixa e lista do dia ou card do mês. O cálculo do foco depois de criar (D-47, item 3) já cai em "Nova consulta" quando não há lista.
+- **Impacto nos testes:** CA-239 a CA-242 (história 05).
+
+## D-52. Teclado da grade do mês e convivência com os atalhos
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval. Amplia a D-38 (item 5), a D-40 (item 1) e a D-41 (item 3) para a visão do mês.
+- **Decisão:**
+  1. **Estrutura:** padrão de grade do WAI-ARIA (APG, "Grid" e "Date Picker Dialog"). `role="grid"` com o nome vindo do título do card ("Consultas · dezembro de 2026"). Uma linha de cabeçalho com "Seg" a "Dom" (`columnheader`, com o nome do dia por extenso para o leitor de tela). Cada dia é um `gridcell` com um botão dentro. A grade tem uma única parada de Tab (tabindex móvel): ao entrar, o foco vai para o dia do `dia` da URL; depois, para o último dia focado, enquanto o mês não muda. Tab de novo sai da grade.
+  2. **Teclas com o foco na grade:**
+     - → dia seguinte e ← dia anterior, na ordem das datas (de domingo, → vai para a segunda da linha de baixo).
+     - ↓ e ↑: a mesma coluna na linha de baixo ou de cima (7 dias).
+     - Home: segunda da linha. End: domingo da linha.
+     - Se o destino fica fora da grade (antes do primeiro dia ou depois do último que aparecem), o foco não se move.
+     - PageUp e PageDown: mês anterior e próximo, igual a ‹ e › (D-49, item 4, com entrada no histórico). O foco vai para o mesmo número de dia no mês novo, ou para o último dia do mês se esse número não existe (31 jan dá 28 fev).
+     - Enter, Espaço e clique abrem o dia (D-49, item 5).
+     - Setas, Home e End só movem o foco: a URL não muda e nada é anunciado pela região viva (o leitor lê o nome da célula).
+     - A grade chama `preventDefault` nessas teclas, para a página não rolar. Com Ctrl, Alt ou Meta a grade não trata a tecla (Ctrl+PageDown troca de aba no navegador). Ctrl+Home e Ctrl+End ficam fora.
+  3. **Atalhos na visão do mês** (D-37), fora da grade: ← e → trocam de mês, como ‹ e ›. T vai para o mês atual com hoje, como "Hoje". / não faz nada, porque não há campo de busca na tela, e não chama `preventDefault`. ? abre a ajuda.
+  4. **Conflito:** com o foco na grade, ← e → são da grade e não trocam de mês (a mesma regra da faixa, D-38, item 5); T, / e ? continuam valendo. PageUp e PageDown só valem com o foco na grade; fora dela, a página rola como sempre. Desligar os atalhos (D-39) não desliga as teclas da grade, que só funcionam com o foco nela (a WCAG 2.1.4 não pede isso).
+  5. **Foco ao trocar de mês:** pelos botões, ou pelos atalhos com o foco fora da grade, o foco não se move (D-40, item 1). Se o elemento com foco deixou de existir (um item da lista do celular), o foco vai para o título do card do mês. Com o foco na grade, PageUp e PageDown seguem o item 2, e T leva o foco para o dia de hoje na grade.
+  6. **Nomes que mudam com a visão:** na visão do mês, ‹ e › se chamam "Mês anterior" e "Próximo mês". A ajuda (D-41) mostra os mesmos 5 itens, com os textos da visão do mês: ← "Mês anterior", → "Próximo mês", T "Ir para hoje", / "Buscar paciente, na visão da semana", ? "Abrir esta ajuda". Na visão da semana nada muda (CA-192, CA-194).
+  7. **Abrir um dia:** o foco vai para o título do card do dia da semana aberta (por exemplo "Consultas · qua, 16 dez"), o mesmo destino da D-19 e da D-40 quando o foco se perde. A região viva anuncia o dia como hoje (D-40, item 2).
+  8. **Trocar de visão:** o foco fica no botão "Semana" ou "Mês" que foi usado.
+- **Motivo:** uma grade de datas é um componente composto conhecido. O padrão do APG é o que o leitor de tela anuncia como tabela navegável, e evita 35 paradas de Tab. Setas pela data e PageUp e PageDown são o padrão de calendário do próprio APG. Parar na borda, em vez de trocar de mês com a seta, deixa uma só maneira de trocar de mês por dentro da grade e garante que uma seta nunca cria entrada no histórico nem busca semanas. A regra de "as setas ficam com o componente" já existe na D-38.
+- **Impacto no código:** o contexto dos atalhos ganha "foco na grade do mês", como `inDayStrip`. Os atalhos de semana anterior, próxima e hoje passam a seguir a visão da tela. A navegação da grade (próxima célula para cada tecla, borda, ajuste do último dia) é uma função pura em `lib/`, testada à parte do componente.
+- **Impacto nos testes:** CA-232 e CA-235 a CA-238 (história 05).
+
+## D-53. Controle "Semana | Mês" no cabeçalho
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval. Amplia a D-48, itens 1, 3 e 4 (o controle entra antes de ‹ Hoje ›).
+- **Decisão:**
+  1. **Padrão:** um grupo (`role="group"`, nome "Visão da agenda") com dois botões, "Semana" e "Mês", com `aria-pressed` (`true` no da visão atual). O texto visível é o nome acessível. São duas paradas de Tab. Clique, Enter ou Espaço no outro botão trocam a visão (D-49, item 3); no botão já pressionado, nada acontece. O foco fica no botão usado.
+  2. **Por que não `radiogroup` nem abas:** um rádio nativo é um `input`, e com o foco nele os atalhos deixam de valer (D-38, item 1). Num grupo de rádios, as setas trocam a escolha, então cada seta trocaria a visão (com busca e entrada no histórico) e disputaria ← e → com os atalhos. Abas pedem um painel de conteúdo e as mesmas setas. Botões com `aria-pressed` são o padrão que a faixa de dias já usa (`docs/design/agenda.md`) e não disputam nenhuma tecla.
+  3. **Posição e ordem:** primeiro item do bloco de controles, antes de ‹ Hoje ›, no DOM, na ordem visual e no Tab: "Semana", "Mês", ‹, "Hoje", ›, "?", "Nova consulta". Vem primeiro porque decide o que ‹ Hoje › fazem.
+  4. **Desktop** (760 px ou mais): o bloco de controles passa a ter duas partes, e nenhuma delas se quebra por dentro: o grupo "Semana | Mês" e a navegação (‹ Hoje ›, intervalo, "?", "Nova consulta", como na D-48, item 3). Quando cabem ao lado do título, ficam numa linha. Quando não cabem, descem juntas para a linha de baixo, como hoje. Se nem assim couberem (desktop estreito), o grupo fica numa linha acima da navegação, as duas alinhadas à direita. Mesma altura dos outros botões. O intervalo de datas reserva a largura do texto mais longo das duas visões, para os botões não pularem ao trocar de visão.
+  5. **Celular** (menos de 760 px, D-30): linhas, de cima para baixo: título; "Semana | Mês" na largura toda, com metades iguais e 44 px de altura; ‹ Hoje › e "?"; intervalo; "Nova consulta". A ordem visual é a mesma do Tab. A 320 px nada rola na horizontal.
+  6. **Sem atalho de teclado** para trocar de visão: o controle fica a dois Tabs do topo do cabeçalho, e uma tecla a mais pediria mais um item na ajuda e mais um caso na WCAG 2.1.4.
+- **Motivo:** o controle muda o que a tela inteira mostra, então fica no cabeçalho, junto com a navegação que ele altera. Separar o grupo da navegação no desktop estreito mantém a garantia da D-48 (‹ Hoje ›, intervalo, "?" e "Nova consulta" nunca se separam) sem obrigar a linha a caber em 760 px.
+- **Impacto no código:** um grupo novo no cabeçalho de `AgendaScreen`, antes de `WeekNav`. Os testes que contam Tabs desde o topo (`e2e/teclado.spec.ts`) precisam de dois Tabs a mais.
+- **Impacto nos testes:** CA-226, CA-227 e CA-246 (história 05).
+
+## D-54. A visão do mês busca as semanas, sem método novo na API
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. A grade busca cada semana que mostra com `listAppointments(weekStart)`, usando a mesma chave de cache da visão da semana (`agendaQueryKeys.week`), em paralelo: de 4 a 6 chamadas. Uma semana que já está no cache segue as mesmas regras de reuso e de nova busca do TanStack Query da visão da semana.
+  2. A `AgendaApi` e a API fake não mudam.
+  3. A contagem e o total saem dessas semanas (D-50).
+- **Motivo:**
+  1. Com a mesma chave, toda mudança que já atualiza o cache da semana aparece na grade sem código novo: atualização otimista e volta atrás (D-27), remarcar (D-23), desfazer (D-35) e criar (D-46).
+  2. Abrir um dia a partir do mês já encontra a semana no cache.
+  3. Um método por intervalo guardaria as mesmas consultas num segundo cache, que cada mutação teria de atualizar junto; se alguma esquecesse, o mês mostraria um número diferente da faixa.
+  4. Na API fake, 6 chamadas em paralelo custam a espera de uma.
+  5. Para um servidor real, um método opcional por intervalo pode vir depois, gravando o resultado nas chaves das semanas, sem mudar a tela.
+- **Consequência que aceitamos:** até 6 requisições ao abrir um mês, e uma delas pode falhar sozinha (D-56, item 2).
+- **Impacto no código:** várias consultas em paralelo (por exemplo `useQueries`) com as semanas da grade. Nenhuma mudança em `lib/api.ts`.
+- **Impacto nos testes:** CA-229, CA-242 e CA-244 (história 05).
+
+## D-55. Celular abaixo de 760 px: lista dos dias com consultas
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. Abaixo de 760 px (D-30), no lugar da grade aparece uma lista (`ul`) só com os dias **do mês** (não os das pontas) que têm contagem maior que zero (D-50, item 2), em ordem de data.
+  2. Cada item é um botão na largura toda, com pelo menos 44 px de altura: à esquerda o dia da semana por extenso e o número ("Quarta, 16"; o mês está no título do card), com "HOJE" quando for hoje e o nome do feriado abaixo, quando houver; à direita a contagem ("4 consultas"). O nome acessível é o da célula (D-50, item 7): começa pelo texto visível e um pedaço só para leitor de tela completa o mês ("Quarta, 16 de dezembro, 4 consultas", WCAG 2.5.3). O efeito é o mesmo (D-49, item 5). Antes o item mostrava "qua, 16 dez", que não estava no nome (revisão de QA, 2026-12-22).
+  3. A lista não tem navegação por setas: Tab passa de um item para o outro, como na lista de consultas. ← e → valem como atalhos e trocam de mês. Se o item com foco sumir, o foco vai para o título do card (D-52, item 5).
+  4. O título do card e o total são os mesmos da grade. Mês sem consultas, carregando e erro seguem a D-56.
+  5. Em cada largura só uma das duas (grade ou lista) existe para o leitor de tela e para o Tab.
+- **Motivo:** 7 colunas a 320 px dão uns 40 px por dia, abaixo do alvo de toque (D-30) e sem lugar para a contagem, e rolar na horizontal está proibido (D-30, WCAG 1.4.10). Numa tela pequena, a lista dos dias com consulta mostra o que importa; dias vazios e fechados só ocupariam espaço.
+- **Consequência que aceitamos:** no celular, um dia sem consulta não pode ser aberto pela visão do mês. A recepção usa a visão da semana para chegar nele.
+- **Impacto no código:** a escolha entre grade e lista pode ser feita só por CSS (`display: none`), o que tira a escondida da árvore de acessibilidade. Nesse caso, os critérios de celular rodam no navegador (Playwright).
+- **Impacto nos testes:** CA-246 (história 05).
+
+## D-56. Carregando, erro, mês sem consultas e anúncio
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **Carregando:** cada dia de uma semana que ainda não chegou mostra "…" (D-50, item 3). A grade fica com `aria-busy="true"` até todas as semanas chegarem, e o total não aparece. As semanas que chegam primeiro já mostram as contagens. No celular, linhas-esqueleto no lugar da lista até todas chegarem.
+  2. **Erro:** se alguma semana falhar, os dias dela mostram "—". Acima da grade, dentro do card, aparece um bloco com `role="alert"`, com o título "Não foi possível carregar todas as consultas do mês", o texto "Verifique a conexão e tente de novo." e o botão "Tentar de novo", que busca de novo só as semanas que falharam. As outras semanas continuam com as contagens, o total não aparece e os dias continuam podendo ser abertos. Se todas falharem, o bloco é o mesmo. No celular, o bloco fica no lugar da lista. Se "Tentar de novo" tinha o foco e a busca dá certo, o bloco some e o foco vai para o título do card (D-52, item 5); se falha de novo, o foco fica no botão. O "Tentar de novo" da lista do dia segue a mesma regra: o foco vai para o título do card do dia quando o bloco dá lugar às linhas-esqueleto.
+  3. **Mês sem consultas** (com o filtro de profissional atual): a grade aparece sem nenhuma contagem visível, e no lugar do total aparece "Nenhuma consulta em janeiro de 2027." (sem filtro de profissional) ou "Nenhuma consulta de {profissional} em janeiro de 2027." (com filtro). Não há botão. No celular, o mesmo texto aparece no bloco de vazio da lista (o "○" de `docs/design/agenda.md`).
+  4. **Anúncio:** a região `aria-live="polite"` que já existe (D-40, item 2) fala quando o mês fica pronto depois de trocar de visão, de mês ou de profissional: "5 consultas em dezembro de 2026", "1 consulta em dezembro de 2026", "Nenhuma consulta em janeiro de 2027", com o total do item 5 da D-50. Enquanto carrega: "Carregando consultas…", como hoje. Com erro, a região não fala o total (o alerta já é anunciado). Nenhuma região nova. Mover o foco dentro da grade não muda a região.
+- **Motivo:** a grade é feita de semanas que chegam e falham sozinhas (D-54). Mostrar o que já chegou e marcar só o que faltou é o mesmo que a faixa faz com "…" e "—". Um total com uma semana faltando estaria errado, por isso ele só aparece completo. O anúncio repete a forma da frase da semana ("N consultas em ..."), que quem usa leitor de tela já conhece.
+- **Impacto no código:** textos novos em `lib/agenda-view.ts`, ao lado de `listAnnouncement`. O "Tentar de novo" busca de novo só as consultas com erro.
+- **Impacto nos testes:** CA-234 e CA-243 a CA-245 (história 05).

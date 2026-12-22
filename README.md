@@ -78,6 +78,7 @@ Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do d
   - **Desfazer depois de cancelar (#38 a #40):** quando a API confirma o cancelamento, o aviso "Consulta de {paciente} cancelada." ganha o botão "Desfazer" (nome acessível "Desfazer cancelamento de {paciente}"). Sem prazo próprio: o botão vive o tempo do aviso e some ao trocar de dia, semana, filtro ou busca, ou quando outra mensagem substitui o aviso (D-34). O desfazer não é ação do menu nem otimista: a API fake guarda o status de antes de cada cancelamento e devolve a consulta a ele; enquanto isso, o botão mostra "Desfazendo…" e a linha "Salvando…". Deu certo: "Cancelamento desfeito. A consulta de {paciente} voltou para {status}." e o foco vai ao ⋯ da consulta (ou ao título do card). Falha simulada: alerta com o mesmo botão, para tentar de novo, e o foco nele. Recusa da API: o motivo, sem botão (D-35, D-36).
   - **Atalhos de teclado (#41 a #43):** ← e → trocam de semana, T vai para hoje, / leva à busca e ? abre a ajuda, que também abre pelo botão "?" do cabeçalho e tem a caixa para desligar os atalhos. Detalhes em [Atalhos de teclado](#atalhos-de-teclado) (D-37 a D-41).
   - **Nova consulta (#31 a #34):** o botão "Nova consulta" do cabeçalho abre um modal com Paciente, Profissional, Data e Horário; a consulta aparece na lista na hora (otimista) e, se a API falhar, sai da lista e o alerta oferece "Revisar". Detalhes em [Nova consulta](#nova-consulta) (D-42 a D-48).
+  - **Visão do mês (#50):** o controle "Semana | Mês" do cabeçalho troca a tela por um quadro do mês com quantas consultas cada dia tem (a mesma contagem da faixa); clicar num dia abre a semana com ele. A grade segue o padrão de grade do WAI-ARIA (uma parada de Tab, setas, Home, End, PageUp e PageDown) e, abaixo de 760 px, vira uma lista dos dias com consultas. Detalhes em [Visão do mês](#visão-do-mês) (D-49 a D-56).
 
 ## Regras do menu
 
@@ -104,56 +105,64 @@ Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do d
 
 Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. "Pendente" = pendente de aval (vale como padrão até lá).
 
-| #    | Decisão                                                                                            | Situação                      |
-| ---- | -------------------------------------------------------------------------------------------------- | ----------------------------- |
-| D-01 | "Já passou" usa o início da consulta, comparado como instante absoluto                             | Aprovada                      |
-| D-02 | Remarcar volta o status para Aguardando confirmação                                                | Aprovada                      |
-| D-03 | Não compareceu ainda pode ser remarcada ou cancelada                                               | Aprovada                      |
-| D-04 | Começar exatamente agora conta como "já passou" (`<=`)                                             | Pendente                      |
-| D-05 | Semana de segunda a domingo, no fuso de São Paulo                                                  | Pendente                      |
-| D-06 | Confirmada que já passou pode ser remarcada, sem tratamento especial                               | Pendente                      |
-| D-07 | Tabela de ações por status e passado/futuro (oráculo dos testes)                                   | Derivada                      |
-| D-08 | Status resultante de cada ação e revalidação com o `now` do clique                                 | Pendente                      |
-| D-09 | Nova data de remarcação precisa estar no futuro; sugestão de mesma hora 7 dias depois              | Pendente                      |
-| D-10 | O mock só gera consultas futuras Aguardando, Confirmadas ou Canceladas                             | Pendente                      |
-| D-11 | Data inválida nunca derruba a tela: ações desabilitadas, `ok: false` sem exceção                   | Pendente                      |
-| D-12 | Domingos e feriados nacionais fechados; a sugestão de remarcar pula esses dias                     | Aprovada                      |
-| D-13 | Contagem da faixa: filtra por profissional, ignora canceladas, status e busca                      | Pendente                      |
-| D-14 | Estado na URL: padrões, validação silenciosa e histórico                                           | Pendente                      |
-| D-15 | Lista ordenada por início, paciente e id; canceladas aparecem riscadas                             | Pendente                      |
-| D-16 | Busca em qualquer parte do nome, sem diferenciar maiúscula e acento                                | Pendente                      |
-| D-17 | Remarcar aplica a data sugerida direto, sem modal, e avisa a nova data                             | Substituída pela D-23         |
-| D-18 | Cancelar não pede confirmação nesta fase                                                           | Substituída pela D-22         |
-| D-19 | Depois da ação: lista e contagem na hora, foco previsível, aviso em `role="status"`                | Pendente                      |
-| D-20 | Sem atualização otimista; falha ao salvar mostra `role="alert"` e não muda nada                    | Substituída pelas D-27 a D-29 |
-| D-21 | Detalhes de teclado e foco: pular desabilitados, tudo desabilitado ainda navegável, sem typeahead  | Pendente                      |
-| D-22 | Cancelar pede confirmação num diálogo, com o foco inicial no botão que não cancela                 | Pendente                      |
-| D-23 | Modal de remarcar com data e horário, validação por campo e sem atualização otimista               | Pendente                      |
-| D-24 | Horários de 08:00 às 18:00, de 30 em 30 min, conforme a duração; fonte única em `lib/clinic-hours` | Pendente                      |
-| D-25 | Remarcar para domingo ou feriado é bloqueado, com o nome do feriado                                | Pendente                      |
-| D-26 | Conflito com o mesmo profissional bloqueia a remarcação; encostar não conflita                     | Pendente                      |
-| D-27 | Atualização otimista nas ações sem data; a falha desfaz só aquela consulta e não move o foco       | Pendente                      |
-| D-28 | Textos de volta atrás: "Não foi possível {verbo}. A consulta voltou para {status}."                | Pendente                      |
-| D-29 | Simulação de falha só com `?falhas=1` (20% das alterações), com aviso no topo                      | Pendente                      |
-| D-30 | Layout de celular abaixo de 760 px, mínimo de 320 px e alvos de toque de 44 px                     | Pendente                      |
-| D-31 | Botão "Remarcar" só no aviso de sucesso de "Não compareceu", com a vida útil do aviso              | Pendente                      |
-| D-32 | O botão do aviso não rouba o foco, fica fora de `role="status"` e recebe o foco de volta do modal  | Pendente                      |
-| D-33 | O atalho funciona com a consulta fora da lista pelo filtro, sem mudar os filtros                   | Pendente                      |
-| D-34 | "Desfazer" só depois de Cancelar, sem prazo próprio (vive o tempo do aviso)                        | Pendente                      |
-| D-35 | O desfazer volta ao status anterior guardado pela API; não é otimista e a falha mantém o botão     | Pendente                      |
-| D-36 | O "Desfazer" não rouba o foco; depois da resposta o foco vai ao ⋯ da consulta, sem atalho de tecla | Pendente                      |
-| D-37 | Os cinco atalhos (←, →, T, / e ?) fazem o mesmo que os botões e o campo de busca                   | Pendente                      |
-| D-38 | Onde os atalhos não valem: campos, menu ⋯ ou diálogo aberto, Ctrl/Alt/Cmd, setas na faixa de dias  | Pendente                      |
-| D-39 | WCAG 2.1.4: caixa para desligar os atalhos, lembrada no `localStorage`                             | Pendente                      |
-| D-40 | Foco e anúncio depois de cada atalho, iguais aos dos botões                                        | Pendente                      |
-| D-41 | Painel de ajuda (?) sobre o `ModalDialog` e botão "?" no cabeçalho                                 | Pendente                      |
-| D-42 | Nova consulta: quatro campos, 30 minutos, nasce Aguardando, id gerado pela API; o que fica de fora | Pendente                      |
-| D-43 | Paciente em texto livre, normalizado, até 80 caracteres, sem cadastro nem sugestões                | Pendente                      |
-| D-44 | Profissional vem do filtro; data parte do dia selecionado e pula passado e dia fechado             | Pendente                      |
-| D-45 | Validação em ordem, um erro por vez no campo; conflito conferido na tela com a semana em cache     | Pendente                      |
-| D-46 | Criação otimista; falha e recusa tiram a linha e o alerta oferece "Revisar"                        | Pendente                      |
-| D-47 | Depois de criar: filtros e tela não mudam, aviso com "Ver consulta" se ela não está na lista       | Pendente                      |
-| D-48 | Botão "Nova consulta" no fim do cabeçalho, depois do "?"; no celular em linha própria              | Pendente                      |
+| #    | Decisão                                                                                             | Situação                      |
+| ---- | --------------------------------------------------------------------------------------------------- | ----------------------------- |
+| D-01 | "Já passou" usa o início da consulta, comparado como instante absoluto                              | Aprovada                      |
+| D-02 | Remarcar volta o status para Aguardando confirmação                                                 | Aprovada                      |
+| D-03 | Não compareceu ainda pode ser remarcada ou cancelada                                                | Aprovada                      |
+| D-04 | Começar exatamente agora conta como "já passou" (`<=`)                                              | Pendente                      |
+| D-05 | Semana de segunda a domingo, no fuso de São Paulo                                                   | Pendente                      |
+| D-06 | Confirmada que já passou pode ser remarcada, sem tratamento especial                                | Pendente                      |
+| D-07 | Tabela de ações por status e passado/futuro (oráculo dos testes)                                    | Derivada                      |
+| D-08 | Status resultante de cada ação e revalidação com o `now` do clique                                  | Pendente                      |
+| D-09 | Nova data de remarcação precisa estar no futuro; sugestão de mesma hora 7 dias depois               | Pendente                      |
+| D-10 | O mock só gera consultas futuras Aguardando, Confirmadas ou Canceladas                              | Pendente                      |
+| D-11 | Data inválida nunca derruba a tela: ações desabilitadas, `ok: false` sem exceção                    | Pendente                      |
+| D-12 | Domingos e feriados nacionais fechados; a sugestão de remarcar pula esses dias                      | Aprovada                      |
+| D-13 | Contagem da faixa: filtra por profissional, ignora canceladas, status e busca                       | Pendente                      |
+| D-14 | Estado na URL: padrões, validação silenciosa e histórico                                            | Pendente                      |
+| D-15 | Lista ordenada por início, paciente e id; canceladas aparecem riscadas                              | Pendente                      |
+| D-16 | Busca em qualquer parte do nome, sem diferenciar maiúscula e acento                                 | Pendente                      |
+| D-17 | Remarcar aplica a data sugerida direto, sem modal, e avisa a nova data                              | Substituída pela D-23         |
+| D-18 | Cancelar não pede confirmação nesta fase                                                            | Substituída pela D-22         |
+| D-19 | Depois da ação: lista e contagem na hora, foco previsível, aviso em `role="status"`                 | Pendente                      |
+| D-20 | Sem atualização otimista; falha ao salvar mostra `role="alert"` e não muda nada                     | Substituída pelas D-27 a D-29 |
+| D-21 | Detalhes de teclado e foco: pular desabilitados, tudo desabilitado ainda navegável, sem typeahead   | Pendente                      |
+| D-22 | Cancelar pede confirmação num diálogo, com o foco inicial no botão que não cancela                  | Pendente                      |
+| D-23 | Modal de remarcar com data e horário, validação por campo e sem atualização otimista                | Pendente                      |
+| D-24 | Horários de 08:00 às 18:00, de 30 em 30 min, conforme a duração; fonte única em `lib/clinic-hours`  | Pendente                      |
+| D-25 | Remarcar para domingo ou feriado é bloqueado, com o nome do feriado                                 | Pendente                      |
+| D-26 | Conflito com o mesmo profissional bloqueia a remarcação; encostar não conflita                      | Pendente                      |
+| D-27 | Atualização otimista nas ações sem data; a falha desfaz só aquela consulta e não move o foco        | Pendente                      |
+| D-28 | Textos de volta atrás: "Não foi possível {verbo}. A consulta voltou para {status}."                 | Pendente                      |
+| D-29 | Simulação de falha só com `?falhas=1` (20% das alterações), com aviso no topo                       | Pendente                      |
+| D-30 | Layout de celular abaixo de 760 px, mínimo de 320 px e alvos de toque de 44 px                      | Pendente                      |
+| D-31 | Botão "Remarcar" só no aviso de sucesso de "Não compareceu", com a vida útil do aviso               | Pendente                      |
+| D-32 | O botão do aviso não rouba o foco, fica fora de `role="status"` e recebe o foco de volta do modal   | Pendente                      |
+| D-33 | O atalho funciona com a consulta fora da lista pelo filtro, sem mudar os filtros                    | Pendente                      |
+| D-34 | "Desfazer" só depois de Cancelar, sem prazo próprio (vive o tempo do aviso)                         | Pendente                      |
+| D-35 | O desfazer volta ao status anterior guardado pela API; não é otimista e a falha mantém o botão      | Pendente                      |
+| D-36 | O "Desfazer" não rouba o foco; depois da resposta o foco vai ao ⋯ da consulta, sem atalho de tecla  | Pendente                      |
+| D-37 | Os cinco atalhos (←, →, T, / e ?) fazem o mesmo que os botões e o campo de busca                    | Pendente                      |
+| D-38 | Onde os atalhos não valem: campos, menu ⋯ ou diálogo aberto, Ctrl/Alt/Cmd, setas na faixa de dias   | Pendente                      |
+| D-39 | WCAG 2.1.4: caixa para desligar os atalhos, lembrada no `localStorage`                              | Pendente                      |
+| D-40 | Foco e anúncio depois de cada atalho, iguais aos dos botões                                         | Pendente                      |
+| D-41 | Painel de ajuda (?) sobre o `ModalDialog` e botão "?" no cabeçalho                                  | Pendente                      |
+| D-42 | Nova consulta: quatro campos, 30 minutos, nasce Aguardando, id gerado pela API; o que fica de fora  | Pendente                      |
+| D-43 | Paciente em texto livre, normalizado, até 80 caracteres, sem cadastro nem sugestões                 | Pendente                      |
+| D-44 | Profissional vem do filtro; data parte do dia selecionado e pula passado e dia fechado              | Pendente                      |
+| D-45 | Validação em ordem, um erro por vez no campo; conflito conferido na tela com a semana em cache      | Pendente                      |
+| D-46 | Criação otimista; falha e recusa tiram a linha e o alerta oferece "Revisar"                         | Pendente                      |
+| D-47 | Depois de criar: filtros e tela não mudam, aviso com "Ver consulta" se ela não está na lista        | Pendente                      |
+| D-48 | Botão "Nova consulta" no fim do cabeçalho, depois do "?"; no celular em linha própria               | Pendente                      |
+| D-49 | Visão do mês na URL com `visao=mes`; o mês vem do `dia`; trocar de mês vai ao dia 1 ou a hoje       | Pendente                      |
+| D-50 | Cada dia da grade mostra a contagem da faixa (D-13), hoje, domingo e feriado; total do mês          | Pendente                      |
+| D-51 | No mês saem faixa, lista, status e busca; fica o profissional; "Nova consulta" continua             | Pendente                      |
+| D-52 | Grade no padrão WAI-ARIA (tabindex móvel, setas, PageUp/PageDown); ← e → são da grade com foco nela | Pendente                      |
+| D-53 | Controle "Semana \| Mês" com dois botões `aria-pressed`, antes de ‹ Hoje ›                          | Pendente                      |
+| D-54 | O mês busca cada semana com a chave de cache da semana, sem método novo na API                      | Pendente                      |
+| D-55 | Abaixo de 760 px, lista dos dias com consultas no lugar da grade                                    | Pendente                      |
+| D-56 | Carregando ("…"), erro numa semana ("—" e "Tentar de novo"), mês vazio e anúncio do total           | Pendente                      |
 
 Decisões tomadas na implementação da fase 5, fora das D-xx:
 
@@ -219,7 +228,7 @@ Implementação: a tradução de tecla, modificadores e contexto em atalho é a 
 ## Acessibilidade
 
 - **Padrão:** o menu segue o [Menu Button do WAI-ARIA](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/) (teclado e ARIA na seção anterior). Os diálogos de cancelar e remarcar usam `<dialog>` nativo com foco preso e foco inicial no botão que não destrói (D-22).
-- **axe nos E2E:** `e2e/acessibilidade.spec.ts` roda o axe (`@axe-core/playwright`, regras WCAG 2.0, 2.1 e 2.2 A e AA) na tela inicial, com o menu aberto, no diálogo de cancelar, no modal de remarcar (com e sem erro) com o aviso de `?falhas=1`, com o painel de atalhos aberto (`e2e/atalhos.spec.ts`) e no modal "Nova consulta", com e sem erro de campo (`e2e/nova-consulta.spec.ts`), no desktop e em 375 px. O teste exige zero violações sérias ou críticas.
+- **axe nos E2E:** `e2e/acessibilidade.spec.ts` roda o axe (`@axe-core/playwright`, regras WCAG 2.0, 2.1 e 2.2 A e AA) na tela inicial, com o menu aberto, no diálogo de cancelar, no modal de remarcar (com e sem erro) com o aviso de `?falhas=1`, com o painel de atalhos aberto (`e2e/atalhos.spec.ts`) e no modal "Nova consulta", com e sem erro de campo (`e2e/nova-consulta.spec.ts`) e na visão do mês (`e2e/visao-mes.spec.ts`), no desktop e em 375 px. O teste exige zero violações sérias ou críticas.
 - **Só com teclado:** `e2e/teclado.spec.ts` faz o caminho inteiro sem mouse (nenhum click, hover ou tap): carrega a página, escolhe o dia com Tab e Enter, abre o ⋯ com Enter e confirma uma consulta; no segundo teste, cancela passando pelo diálogo. O GIF do topo mostra esse uso. `e2e/atalhos.spec.ts` faz o mesmo com os atalhos: troca de semana, hoje, busca, ajuda e desligar, sem mouse.
 - **Rótulo no nome (WCAG 2.5.3, Label in Name):** o nome acessível de cada item do menu é o próprio texto visível da ação, e o motivo de um item desabilitado entra como descrição (`aria-describedby`), não no nome. Cada dia da faixa tem nome que começa pelo texto visível, completado por trechos `sr-only` ("Sex, hoje, 18 de dezembro, 1 consulta, feriado: Natal"). Assim quem usa comando de voz pode dizer o que vê.
 - **Avisos:** sucesso em `role="status"`, erro e volta atrás em `role="alert"`, sem sumir por tempo (D-19, D-27).
@@ -236,11 +245,12 @@ A URL é a fonte da verdade da tela (D-14). Parâmetros:
 | `prof`    | Id de profissional (`prof-1`, `prof-2`, ...)                              | Todos                                       |
 | `status`  | `awaiting_confirmation`, `confirmed`, `completed`, `cancelled`, `no_show` | Todos                                       |
 | `q`       | Texto da busca por paciente                                               | Vazio                                       |
+| `visao`   | `mes` mostra a visão do mês (D-49); outro valor é corrigido para a semana | Semana (nunca gravado)                      |
 | `falhas`  | `1` liga a simulação de falha (D-29); outro valor deixa desligada         | Desligada                                   |
 
 Exemplo: `/?semana=2026-12-14&dia=2026-12-16&prof=prof-1&status=confirmed&q=ana`
 
-Valor inválido cai no padrão sem erro. `prof`, `status` e `q` só aparecem quando diferentes do padrão. `falhas` é mantido como veio ao trocar semana, dia ou filtro, então recarregar mantém a simulação. Trocar semana, dia ou filtro cria entrada no histórico (Voltar desfaz um passo); digitar na busca substitui a entrada atual. Leitura e escrita são funções puras em `lib/url-state.ts` (`parseAgendaParams`, `toAgendaSearch`, `changeWeek`); `app/agenda-route.tsx` liga essas funções ao router do Next.
+Valor inválido cai no padrão sem erro. `prof`, `status` e `q` só aparecem quando diferentes do padrão. `falhas` é mantido como veio ao trocar semana, dia ou filtro, então recarregar mantém a simulação. Trocar semana, dia ou filtro cria entrada no histórico (Voltar desfaz um passo); digitar na busca substitui a entrada atual. Na visão do mês, o mês mostrado é o do `dia`, e `visao=mes` vai logo depois de `dia` (`/?semana=2026-12-14&dia=2026-12-18&visao=mes`). Leitura e escrita são funções puras em `lib/url-state.ts` (`parseAgendaParams`, `toAgendaSearch`, `changeWeek`, `changeMonth`, `changeView`, `openDayFromMonth`); `app/agenda-route.tsx` liga essas funções ao router do Next.
 
 ## Fuso horário
 
@@ -257,7 +267,7 @@ A clínica fica em `America/Sao_Paulo` e o navegador pode estar em qualquer fuso
 
 Extra, não pedido no enunciado (issues #31 a #34; história 05, seção 4; D-42 a D-48).
 
-**Onde:** o botão "Nova consulta" é o último do cabeçalho, depois do "?" (no Tab: ‹, Hoje, ›, "?", "Nova consulta" e a faixa de dias). No celular fica numa linha própria, de largura toda, abaixo do intervalo de datas. Enquanto a lista de profissionais não chega, ele fica com `aria-disabled` e não abre (D-48).
+**Onde:** o botão "Nova consulta" é o último do cabeçalho, depois do "?" (no Tab: "Semana", "Mês", ‹, Hoje, ›, "?", "Nova consulta" e a faixa de dias). No celular fica numa linha própria, de largura toda, abaixo do intervalo de datas. Enquanto a lista de profissionais não chega, ele fica com `aria-disabled` e não abre (D-48).
 
 **Campos:** Paciente (texto livre), Profissional (lista da API, que já vem com o profissional do filtro), Data (parte do dia selecionado, pulando passado, domingo e feriado) e Horário (de 08:00 a 17:30, de 30 em 30 min, sem escolha inicial). Não há campo de duração, de telefone nem de status: toda consulta criada dura 30 minutos e nasce "Aguardando confirmação" (D-42 a D-44).
 
@@ -276,6 +286,26 @@ São as mesmas regras e mensagens do remarcar: a parte de "horário válido" vir
 
 **Por que não tem backend:** a API continua fake e em memória (`lib/api.ts`), como no resto do projeto: o enunciado aceita API fake, e a consulta criada some ao recarregar a página, como qualquer outra mudança. `AgendaApi.createAppointment(input, now)` é o ponto para ligar um servidor: a tela só conhece essa interface, e o servidor precisa conferir as mesmas regras (a fake chama `validateNewAppointment` com todas as consultas) e responder a recusa com `ActionRefusedError` indicando o campo. O id vem da API (`nova-001`, `nova-002`...); enquanto ela não responde, a tela usa um id provisório só dela.
 
+## Visão do mês
+
+Extra, não pedido no enunciado (issue #50; história 05, seção 5; D-49 a D-56; spec em `docs/design/visao-do-mes.md`).
+
+**Trocar de visão:** o grupo "Semana | Mês" é o primeiro do cabeçalho, antes de ‹ Hoje › (no Tab: "Semana", "Mês", ‹, "Hoje", ›, "?", "Nova consulta"). São dois botões com `aria-pressed`, e não rádios nem abas, para nenhuma seta trocar de visão sem querer (D-53). Trocar de visão só põe ou tira `visao=mes` da URL: ir e voltar leva à mesma semana, ao mesmo dia e aos mesmos filtros, com uma entrada nova no histórico. No mês, ‹ e › viram "Mês anterior" e "Próximo mês" e levam ao dia 1 do mês novo (ou a hoje, se ele estiver no mês); "Hoje" vai ao mês atual (D-49).
+
+**O que cada dia mostra** (D-50): a mesma contagem da faixa de dias (D-13), ou seja, as consultas do profissional escolhido sem as canceladas; status e busca não mudam o número. Zero não mostra texto (o leitor de tela ouve "nenhuma consulta"). Na célula estreita (de 760 a uns 880 px de janela) só o número aparece, e "consultas" continua no nome acessível. Hoje tem o rótulo "HOJE" e `aria-current="date"`; domingo e feriado aparecem com borda tracejada, e o feriado mostra o nome. Os dias das pontas (de outro mês) ficam esmaecidos, mas contam e abrem. O cabeçalho do card mostra o total do mês ("5 consultas no mês") quando todas as semanas chegaram, ou "Nenhuma consulta em janeiro de 2027." (com o nome do profissional, se filtrado). Clicar num dia (ou Enter e Espaço) abre a semana dele com o dia selecionado e o foco no título do card do dia. As células não mostram nomes, horários nem status.
+
+**O que fica e o que sai** (D-51): saem a faixa e a lista do dia. Dos filtros fica só "Profissional"; "Status", "Buscar paciente" e "Limpar filtros" não aparecem no mês, porque não mudam a contagem, e os valores ficam guardados na URL para quando a recepção voltar à semana. "Nova consulta" funciona igual: a consulta entra na contagem na hora e o aviso sempre traz "Ver consulta", que leva à semana dela. Trocar de visão, de mês ou de profissional tira o aviso.
+
+**Teclado da grade** (D-52): a grade segue o padrão de grade do WAI-ARIA (`role="grid"`, uma parada de Tab com tabindex móvel). Tab entra no dia da URL; → e ← andam um dia, ↓ e ↑ uma semana, Home e End vão à segunda e ao domingo da linha, e na borda o foco não sai. PageUp e PageDown trocam de mês com o foco no mesmo número de dia (31 jan dá 28 fev). Com Ctrl, Alt ou Meta a grade não trata a tecla. A regra de cada tecla é a função pura `monthGridTarget` (`lib/month-view.ts`).
+
+**Atalhos no mês** (D-52): fora da grade, ← e → trocam de mês e T vai ao mês atual; / não faz nada (não há busca na tela); ? abre a ajuda, com os textos do mês. Com o foco na grade, ← e → são dela, como na faixa de dias; T leva o foco ao dia de hoje. Desligar os atalhos não desliga as teclas da grade.
+
+**Celular** (D-55): abaixo de 760 px, no lugar da grade aparece uma lista só com os dias do mês que têm consultas ("Quarta, 16 · 4 consultas"; o nome acessível começa pelo texto visível e completa o mês), com itens de 44 px de altura, sem setas (Tab passa de um ao outro). O cabeçalho fica em linhas: título; "Semana | Mês" na largura toda; ‹ Hoje › e "?"; o mês; "Nova consulta". Nada rola na horizontal a 320 px.
+
+**Carregando, erro e anúncio** (D-56): cada dia de uma semana que ainda não chegou mostra "…" e a grade fica com `aria-busy`. Se uma semana falhar, os dias dela mostram "—", aparece "Não foi possível carregar todas as consultas do mês" com "Tentar de novo" (que busca só as semanas que falharam) e o total não aparece. A região `aria-live` que já existe anuncia "5 consultas em dezembro de 2026" quando o mês fica pronto.
+
+**Dados sem método novo na API** (D-54): o mês reaproveita as consultas por semana. A grade busca cada semana que mostra (4 a 6) com `listAppointments(semana)`, em paralelo (`useQueries`), com a mesma chave de cache da visão da semana. Assim tudo o que já atualiza o cache da semana (otimista e volta atrás, remarcar, desfazer, criar) aparece no mês sem código a mais, e abrir um dia já encontra a semana no cache. Uma semana com alteração salvando não é buscada de novo ao abrir o mês, para a resposta antiga não apagar a versão otimista.
+
 ## Arquitetura
 
 ```
@@ -289,7 +319,7 @@ docs/             histórias, decisões, specs de design, time de agentes
 __tests__/, e2e/  testes
 ```
 
-- **Regras em `lib/`:** funções puras que recebem `now` como parâmetro (`appointment-rules`, `week`, `holidays`, `filters`, `url-state`, `agenda-view`, `appointment-slot`, `reschedule`, `new-appointment`, `clinic-hours`, `action-feedback`, `keyboard-shortcuts`). Componentes só leem o resultado.
+- **Regras em `lib/`:** funções puras que recebem `now` como parâmetro (`appointment-rules`, `week`, `holidays`, `filters`, `url-state`, `agenda-view`, `appointment-slot`, `reschedule`, `new-appointment`, `clinic-hours`, `action-feedback`, `keyboard-shortcuts`, `month-view`). Componentes só leem o resultado.
 - **Relógio injetado:** `lib/clock.ts` é o único lugar com `new Date()` sem argumento; o resto recebe o relógio ou o `now`. A página lê o `now` ao abrir, e o menu recalcula as ações com o `now` de quando abre.
 - **Fuso:** datas mostradas, dias e semanas usam sempre `America/Sao_Paulo`, via `Intl.DateTimeFormat` nativo (`lib/clinic-time.ts`), sem biblioteca de datas. Comparações de "já passou" usam instantes absolutos, então o fuso do navegador não interfere.
 - **API fake:** a interface `AgendaApi` (`lib/api.ts`) tem `listProfessionals`, `listAppointments(semana)`, `applyAppointmentAction` (remarcar recebe `{ start }`), `undoCancellation(id, now)` e `createAppointment(input, now)`, os dois opcionais na interface (sem eles, a tela não oferece o "Desfazer" nem o botão "Nova consulta"); a fake anota o status de antes de cada cancelamento que aplica e recusa desfazer sem anotação. A implementação fake simula latência (400 ms na página), falha configurável (`failOnlyOnChanges` faz só as alterações falharem) e revalida a regra, inclusive o horário e o conflito da remarcação com `validateReschedule` (`lib/reschedule.ts`) e da nova consulta com `validateNewAppointment` (`lib/new-appointment.ts`), mesmo em semanas que a tela nunca abriu. A página usa `createDefaultApi(0)` ou `createDefaultApi(0.2)` com `?falhas=1`.
@@ -299,10 +329,10 @@ __tests__/, e2e/  testes
 ## Testes
 
 - **Unidade (Vitest):** tabela D-07 completa com `it.each`, fronteiras de "já passou", `applyAction`, sugestão de remarcar, semana e virada de ano, feriados, filtros e busca, contagem da faixa, leitura e escrita da URL, posição do menu, seed e API fake. Nenhum teste depende do fuso do processo: a suíte passa igual com `TZ=Asia/Tokyo` e `TZ=America/New_York`.
-- **Integração (Vitest + Testing Library):** a tela com API fake e `now` fixo (carregando, vazio, erro, filtros, URL), o menu (ARIA, teclado, foco, itens desabilitados), as ações aplicadas (lista, contagem, foco e avisos), os diálogos de cancelar e remarcar, a atualização otimista com volta atrás, a nova consulta (modal, validação, criação otimista, "Ver consulta" e "Revisar") e o aviso de simulação de falha. O `<dialog>` do jsdom é um stub (`__tests__/helpers/dialog-stub.ts`); a API dos testes segura cada resposta até o teste liberar ou derrubar, sem depender de relógio nem de sorte.
-- **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL e o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
+- **Integração (Vitest + Testing Library):** a tela com API fake e `now` fixo (carregando, vazio, erro, filtros, URL), o menu (ARIA, teclado, foco, itens desabilitados), as ações aplicadas (lista, contagem, foco e avisos), os diálogos de cancelar e remarcar, a atualização otimista com volta atrás, a nova consulta (modal, validação, criação otimista, "Ver consulta" e "Revisar"), a visão do mês (grade, contagens, teclado, atalhos, carregando, erro numa semana e mudanças da semana refletidas no mês) e o aviso de simulação de falha. O `<dialog>` do jsdom é um stub (`__tests__/helpers/dialog-stub.ts`); a API dos testes segura cada resposta até o teste liberar ou derrubar, sem depender de relógio nem de sorte.
+- **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px) e a visão do mês (só teclado, histórico, URL, lista no celular, cabeçalho e axe, `e2e/visao-mes.spec.ts`). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
 
-No total são 857 testes de unidade e integração (Vitest) e 82 testes E2E em 10 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `__tests__/new-appointment.test.ts`, `__tests__/new-appointment-api.test.ts`, `__tests__/agenda-nova-consulta.test.tsx`, `e2e/extras.spec.ts`, `e2e/atalhos.spec.ts` e `e2e/nova-consulta.spec.ts`.
+No total são 1021 testes de unidade e integração (Vitest) e 104 testes E2E em 11 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `__tests__/new-appointment.test.ts`, `__tests__/new-appointment-api.test.ts`, `__tests__/agenda-nova-consulta.test.tsx`, `__tests__/month-view.test.ts`, `__tests__/month-url.test.ts`, `__tests__/agenda-visao-mes.test.tsx`, `e2e/extras.spec.ts`, `e2e/atalhos.spec.ts`, `e2e/nova-consulta.spec.ts` e `e2e/visao-mes.spec.ts`.
 
 ## Design
 
@@ -344,6 +374,7 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 - **Aval das decisões D-31 a D-36** (atalho de remarcar e "Desfazer" no aviso). A D-34 contraria o "por alguns segundos" da issue #38: o "Desfazer" não tem prazo e some com qualquer troca de tela.
 - **Aval das decisões D-37 a D-41** (atalhos de teclado). Em aberto: a caixa de desligar também desliga ← e →, que a WCAG 2.1.4 não exige; e o botão "?" aparece também no celular.
 - **Aval das decisões D-42 a D-48** (nova consulta). Em aberto: a duração fixa de 30 minutos, o horário inicial vazio (em vez do "primeiro horário livre") e o conflito conferido na tela só na nova consulta (o remarcar continua conferindo só na API).
+- **Aval das decisões D-49 a D-56** (visão do mês). Em aberto: a D-51 diverge da issue #50 (no mês só o profissional muda a contagem; status e busca ficam escondidos); as setas param na borda da grade em vez de trocar de mês; e no celular um dia sem consulta não pode ser aberto pela visão do mês.
 - **Backend real:** ver "O que ficou de fora".
 
 ## Checklist de envio
