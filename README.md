@@ -77,6 +77,7 @@ Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do d
   - **Remarcar depois de "Não compareceu" (#44 a #46):** quando a API confirma o "Não compareceu", o aviso de sucesso ganha o botão "Remarcar" (nome acessível "Remarcar consulta de {paciente}"), que abre o mesmo modal de remarcar com a data sugerida. Funciona mesmo se a consulta saiu da lista pelo filtro. O botão não rouba o foco, fica entre a busca e o card do dia na ordem do Tab, e fechar o modal sem salvar devolve o foco a ele. Com outra ação salvando na mesma consulta, ele fica com `aria-disabled` e não abre nada. O aviso continua sem sumir por tempo (D-19, D-31 a D-33). O componente do aviso (`components/agenda/ActionNotice.tsx`) aceita até duas ações e é reaproveitado pelo "Desfazer".
   - **Desfazer depois de cancelar (#38 a #40):** quando a API confirma o cancelamento, o aviso "Consulta de {paciente} cancelada." ganha o botão "Desfazer" (nome acessível "Desfazer cancelamento de {paciente}"). Sem prazo próprio: o botão vive o tempo do aviso e some ao trocar de dia, semana, filtro ou busca, ou quando outra mensagem substitui o aviso (D-34). O desfazer não é ação do menu nem otimista: a API fake guarda o status de antes de cada cancelamento e devolve a consulta a ele; enquanto isso, o botão mostra "Desfazendo…" e a linha "Salvando…". Deu certo: "Cancelamento desfeito. A consulta de {paciente} voltou para {status}." e o foco vai ao ⋯ da consulta (ou ao título do card). Falha simulada: alerta com o mesmo botão, para tentar de novo, e o foco nele. Recusa da API: o motivo, sem botão (D-35, D-36).
   - **Atalhos de teclado (#41 a #43):** ← e → trocam de semana, T vai para hoje, / leva à busca e ? abre a ajuda, que também abre pelo botão "?" do cabeçalho e tem a caixa para desligar os atalhos. Detalhes em [Atalhos de teclado](#atalhos-de-teclado) (D-37 a D-41).
+  - **Nova consulta (#31 a #34):** o botão "Nova consulta" do cabeçalho abre um modal com Paciente, Profissional, Data e Horário; a consulta aparece na lista na hora (otimista) e, se a API falhar, sai da lista e o alerta oferece "Revisar". Detalhes em [Nova consulta](#nova-consulta) (D-42 a D-48).
 
 ## Regras do menu
 
@@ -146,6 +147,13 @@ Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código
 | D-39 | WCAG 2.1.4: caixa para desligar os atalhos, lembrada no `localStorage`                             | Pendente                      |
 | D-40 | Foco e anúncio depois de cada atalho, iguais aos dos botões                                        | Pendente                      |
 | D-41 | Painel de ajuda (?) sobre o `ModalDialog` e botão "?" no cabeçalho                                 | Pendente                      |
+| D-42 | Nova consulta: quatro campos, 30 minutos, nasce Aguardando, id gerado pela API; o que fica de fora | Pendente                      |
+| D-43 | Paciente em texto livre, normalizado, até 80 caracteres, sem cadastro nem sugestões                | Pendente                      |
+| D-44 | Profissional vem do filtro; data parte do dia selecionado e pula passado e dia fechado             | Pendente                      |
+| D-45 | Validação em ordem, um erro por vez no campo; conflito conferido na tela com a semana em cache     | Pendente                      |
+| D-46 | Criação otimista; falha e recusa tiram a linha e o alerta oferece "Revisar"                        | Pendente                      |
+| D-47 | Depois de criar: filtros e tela não mudam, aviso com "Ver consulta" se ela não está na lista       | Pendente                      |
+| D-48 | Botão "Nova consulta" no fim do cabeçalho, depois do "?"; no celular em linha própria              | Pendente                      |
 
 Decisões tomadas na implementação da fase 5, fora das D-xx:
 
@@ -211,7 +219,7 @@ Implementação: a tradução de tecla, modificadores e contexto em atalho é a 
 ## Acessibilidade
 
 - **Padrão:** o menu segue o [Menu Button do WAI-ARIA](https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/) (teclado e ARIA na seção anterior). Os diálogos de cancelar e remarcar usam `<dialog>` nativo com foco preso e foco inicial no botão que não destrói (D-22).
-- **axe nos E2E:** `e2e/acessibilidade.spec.ts` roda o axe (`@axe-core/playwright`, regras WCAG 2.0, 2.1 e 2.2 A e AA) na tela inicial, com o menu aberto, no diálogo de cancelar, no modal de remarcar (com e sem erro) com o aviso de `?falhas=1` e com o painel de atalhos aberto (`e2e/atalhos.spec.ts`), no desktop e em 375 px. O teste exige zero violações sérias ou críticas.
+- **axe nos E2E:** `e2e/acessibilidade.spec.ts` roda o axe (`@axe-core/playwright`, regras WCAG 2.0, 2.1 e 2.2 A e AA) na tela inicial, com o menu aberto, no diálogo de cancelar, no modal de remarcar (com e sem erro) com o aviso de `?falhas=1`, com o painel de atalhos aberto (`e2e/atalhos.spec.ts`) e no modal "Nova consulta", com e sem erro de campo (`e2e/nova-consulta.spec.ts`), no desktop e em 375 px. O teste exige zero violações sérias ou críticas.
 - **Só com teclado:** `e2e/teclado.spec.ts` faz o caminho inteiro sem mouse (nenhum click, hover ou tap): carrega a página, escolhe o dia com Tab e Enter, abre o ⋯ com Enter e confirma uma consulta; no segundo teste, cancela passando pelo diálogo. O GIF do topo mostra esse uso. `e2e/atalhos.spec.ts` faz o mesmo com os atalhos: troca de semana, hoje, busca, ajuda e desligar, sem mouse.
 - **Rótulo no nome (WCAG 2.5.3, Label in Name):** o nome acessível de cada item do menu é o próprio texto visível da ação, e o motivo de um item desabilitado entra como descrição (`aria-describedby`), não no nome. Cada dia da faixa tem nome que começa pelo texto visível, completado por trechos `sr-only` ("Sex, hoje, 18 de dezembro, 1 consulta, feriado: Natal"). Assim quem usa comando de voz pode dizer o que vê.
 - **Avisos:** sucesso em `role="status"`, erro e volta atrás em `role="alert"`, sem sumir por tempo (D-19, D-27).
@@ -245,6 +253,29 @@ A clínica fica em `America/Sao_Paulo` e o navegador pode estar em qualquer fuso
 - **Ações do aviso** (extras): a lista de ações do aviso de sucesso sai de `successNoticeActions` e a do alerta de falha do desfazer de `undoFailureNotice` (`lib/action-feedback.ts`); a tela só liga cada ação ao clique. A regra do desfazer é `undoCancellation` (`lib/appointment-rules.ts`), à parte da tabela da D-07: ela não confere `now`, então um desfazer depois do horário volta assim mesmo (D-35, item 4). Depois de salvar pelo atalho com a consulta fora da lista, `focusTargetAfterAction` manda o foco ao título do card (D-32, item 8).
 - **Testes em 3 fusos:** `npm run test:tz` roda a suíte inteira com `TZ=Asia/Tokyo` e depois com `TZ=America/New_York`. A CI roda `npm test` (fuso do runner, UTC) e `npm run test:tz`, então toda mudança é testada em 3 fusos.
 
+## Nova consulta
+
+Extra, não pedido no enunciado (issues #31 a #34; história 05, seção 4; D-42 a D-48).
+
+**Onde:** o botão "Nova consulta" é o último do cabeçalho, depois do "?" (no Tab: ‹, Hoje, ›, "?", "Nova consulta" e a faixa de dias). No celular fica numa linha própria, de largura toda, abaixo do intervalo de datas. Enquanto a lista de profissionais não chega, ele fica com `aria-disabled` e não abre (D-48).
+
+**Campos:** Paciente (texto livre), Profissional (lista da API, que já vem com o profissional do filtro), Data (parte do dia selecionado, pulando passado, domingo e feriado) e Horário (de 08:00 a 17:30, de 30 em 30 min, sem escolha inicial). Não há campo de duração, de telefone nem de status: toda consulta criada dura 30 minutos e nasce "Aguardando confirmação" (D-42 a D-44).
+
+**Regras** (ao clicar em "Criar consulta", um erro por vez, abaixo do campo, com `aria-invalid` e o foco nele, D-45):
+
+- nome obrigatório, sem espaços nas pontas e com até 80 caracteres (colar um nome longo não corta o texto, a mensagem diz o limite);
+- profissional e horário escolhidos e data válida;
+- nada no passado (hoje, só depois de agora);
+- nada em domingo nem feriado, com o nome do feriado na mensagem;
+- dentro do horário de atendimento da clínica (08:00 às 18:00);
+- sem conflito com outra consulta do mesmo profissional (canceladas e outros profissionais não contam; intervalos que só encostam não conflitam).
+
+São as mesmas regras e mensagens do remarcar: a parte de "horário válido" virou uma função comum (`lib/appointment-slot.ts`), usada por `validateReschedule` e por `validateNewAppointment` (`lib/new-appointment.ts`). O modal confere o conflito com a semana que a tela tem em cache, para pegar o caso comum antes de fechar; a API confere sempre, com todas as consultas.
+
+**Depois de criar** (D-46, D-47): o modal fecha, a linha entra na lista na hora com "Salvando…" e o foco vai para o ⋯ dela (ou para "Nova consulta", se ela não aparece na lista). Os filtros e a tela não mudam sozinhos. Quando a API confirma, aparece "Consulta de {paciente} criada para {dia}, {hora}."; se a consulta não está na lista que está na tela (outro dia, outra semana ou escondida por filtro), o aviso ganha "Ver consulta", que leva até ela e limpa só os filtros que a escondem. Se a API falhar ou recusar, a linha sai, o alerta diz o nome do paciente e o botão "Revisar" reabre o modal com o que foi enviado (na recusa, com o erro da API no campo). Várias criações podem salvar ao mesmo tempo. A consulta criada segue as mesmas regras do menu ⋯ de qualquer outra.
+
+**Por que não tem backend:** a API continua fake e em memória (`lib/api.ts`), como no resto do projeto: o enunciado aceita API fake, e a consulta criada some ao recarregar a página, como qualquer outra mudança. `AgendaApi.createAppointment(input, now)` é o ponto para ligar um servidor: a tela só conhece essa interface, e o servidor precisa conferir as mesmas regras (a fake chama `validateNewAppointment` com todas as consultas) e responder a recusa com `ActionRefusedError` indicando o campo. O id vem da API (`nova-001`, `nova-002`...); enquanto ela não responde, a tela usa um id provisório só dela.
+
 ## Arquitetura
 
 ```
@@ -258,20 +289,20 @@ docs/             histórias, decisões, specs de design, time de agentes
 __tests__/, e2e/  testes
 ```
 
-- **Regras em `lib/`:** funções puras que recebem `now` como parâmetro (`appointment-rules`, `week`, `holidays`, `filters`, `url-state`, `agenda-view`, `reschedule`, `clinic-hours`, `action-feedback`, `keyboard-shortcuts`). Componentes só leem o resultado.
+- **Regras em `lib/`:** funções puras que recebem `now` como parâmetro (`appointment-rules`, `week`, `holidays`, `filters`, `url-state`, `agenda-view`, `appointment-slot`, `reschedule`, `new-appointment`, `clinic-hours`, `action-feedback`, `keyboard-shortcuts`). Componentes só leem o resultado.
 - **Relógio injetado:** `lib/clock.ts` é o único lugar com `new Date()` sem argumento; o resto recebe o relógio ou o `now`. A página lê o `now` ao abrir, e o menu recalcula as ações com o `now` de quando abre.
 - **Fuso:** datas mostradas, dias e semanas usam sempre `America/Sao_Paulo`, via `Intl.DateTimeFormat` nativo (`lib/clinic-time.ts`), sem biblioteca de datas. Comparações de "já passou" usam instantes absolutos, então o fuso do navegador não interfere.
-- **API fake:** a interface `AgendaApi` (`lib/api.ts`) tem `listProfessionals`, `listAppointments(semana)`, `applyAppointmentAction` (remarcar recebe `{ start }`) e `undoCancellation(id, now)`, opcional na interface (sem ele, a tela não oferece o "Desfazer"); a fake anota o status de antes de cada cancelamento que aplica e recusa desfazer sem anotação. A implementação fake simula latência (400 ms na página), falha configurável (`failOnlyOnChanges` faz só as alterações falharem) e revalida a regra, inclusive o horário e o conflito da remarcação com `validateReschedule` (`lib/reschedule.ts`), mesmo em semanas que a tela nunca abriu. A página usa `createDefaultApi(0)` ou `createDefaultApi(0.2)` com `?falhas=1`.
-- **Atualização otimista:** `hooks/useAppointmentAction.ts` confere a regra com o `now` do clique, grava a versão nova no cache da semana antes da resposta e, se a API falhar, devolve só aquela consulta à versão de antes. Remarcar e desfazer esperam a resposta. A tela consome tudo via TanStack Query, com uma chave de cache por semana. Trocar por um backend real é implementar a mesma interface.
+- **API fake:** a interface `AgendaApi` (`lib/api.ts`) tem `listProfessionals`, `listAppointments(semana)`, `applyAppointmentAction` (remarcar recebe `{ start }`), `undoCancellation(id, now)` e `createAppointment(input, now)`, os dois opcionais na interface (sem eles, a tela não oferece o "Desfazer" nem o botão "Nova consulta"); a fake anota o status de antes de cada cancelamento que aplica e recusa desfazer sem anotação. A implementação fake simula latência (400 ms na página), falha configurável (`failOnlyOnChanges` faz só as alterações falharem) e revalida a regra, inclusive o horário e o conflito da remarcação com `validateReschedule` (`lib/reschedule.ts`) e da nova consulta com `validateNewAppointment` (`lib/new-appointment.ts`), mesmo em semanas que a tela nunca abriu. A página usa `createDefaultApi(0)` ou `createDefaultApi(0.2)` com `?falhas=1`.
+- **Atualização otimista:** `hooks/useAppointmentAction.ts` confere a regra com o `now` do clique, grava a versão nova no cache da semana antes da resposta e, se a API falhar, devolve só aquela consulta à versão de antes. A nova consulta entra no cache com um id provisório e sai dele se a API falhar. Remarcar e desfazer esperam a resposta. A tela consome tudo via TanStack Query, com uma chave de cache por semana. Trocar por um backend real é implementar a mesma interface.
 - **Dados:** só fictícios, gerados em volta de hoje (semana anterior, atual e seguinte).
 
 ## Testes
 
 - **Unidade (Vitest):** tabela D-07 completa com `it.each`, fronteiras de "já passou", `applyAction`, sugestão de remarcar, semana e virada de ano, feriados, filtros e busca, contagem da faixa, leitura e escrita da URL, posição do menu, seed e API fake. Nenhum teste depende do fuso do processo: a suíte passa igual com `TZ=Asia/Tokyo` e `TZ=America/New_York`.
-- **Integração (Vitest + Testing Library):** a tela com API fake e `now` fixo (carregando, vazio, erro, filtros, URL), o menu (ARIA, teclado, foco, itens desabilitados), as ações aplicadas (lista, contagem, foco e avisos), os diálogos de cancelar e remarcar, a atualização otimista com volta atrás e o aviso de simulação de falha. O `<dialog>` do jsdom é um stub (`__tests__/helpers/dialog-stub.ts`); a API dos testes segura cada resposta até o teste liberar ou derrubar, sem depender de relógio nem de sorte.
+- **Integração (Vitest + Testing Library):** a tela com API fake e `now` fixo (carregando, vazio, erro, filtros, URL), o menu (ARIA, teclado, foco, itens desabilitados), as ações aplicadas (lista, contagem, foco e avisos), os diálogos de cancelar e remarcar, a atualização otimista com volta atrás, a nova consulta (modal, validação, criação otimista, "Ver consulta" e "Revisar") e o aviso de simulação de falha. O `<dialog>` do jsdom é um stub (`__tests__/helpers/dialog-stub.ts`); a API dos testes segura cada resposta até o teste liberar ou derrubar, sem depender de relógio nem de sorte.
 - **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL e o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
 
-No total são 725 testes de unidade e integração (Vitest) e 68 testes E2E em 9 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `e2e/extras.spec.ts` e `e2e/atalhos.spec.ts`.
+No total são 857 testes de unidade e integração (Vitest) e 82 testes E2E em 10 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `__tests__/new-appointment.test.ts`, `__tests__/new-appointment-api.test.ts`, `__tests__/agenda-nova-consulta.test.tsx`, `e2e/extras.spec.ts`, `e2e/atalhos.spec.ts` e `e2e/nova-consulta.spec.ts`.
 
 ## Design
 
@@ -292,10 +323,9 @@ Todos os nomes de pacientes, profissionais e da clínica, e todos os demais dado
 
 O foco foi o que o desafio avalia: o menu, as regras e os testes. Ficaram de fora:
 
-- **Backend real:** a API é fake, em memória (`lib/api.ts`), e as mudanças se perdem ao recarregar. O enunciado aceita API fake, e a interface `AgendaApi` deixa a troca pronta: basta implementá-la sobre um servidor com persistência, mantendo a revalidação da regra no servidor.
+- **Backend real:** a API é fake, em memória (`lib/api.ts`), e as mudanças (inclusive as consultas criadas) se perdem ao recarregar. O enunciado aceita API fake, e a interface `AgendaApi` deixa a troca pronta: basta implementá-la sobre um servidor com persistência, mantendo a revalidação da regra no servidor.
 - **Login:** não há usuários nem permissões; qualquer um que abre a página age como a recepção.
-- **Cadastro de paciente:** pacientes vêm só do seed; não há tela para criar ou editar.
-- **Extra planejado, não feito** (issues abertas no GitHub): "Nova consulta" (#31 a #34). Ficou para depois porque não é pedido no enunciado e traz mais estados e testes; a prioridade foi fechar os obrigatórios, os bônus e o hard core.
+- **Cadastro de paciente:** não há cadastro nem tela para editar pacientes. Na nova consulta o nome do paciente é digitado (texto livre, sem lista nem sugestões, D-43); os demais vêm do seed.
 
 ## Uso de IA
 
@@ -311,9 +341,9 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 ## Próximos passos
 
 - **Faixa de dias entre 760 e 1000 px:** decidir se vale mudar o CA-150 para manter a faixa rolável nessa largura.
-- **Extras:** "Nova consulta" (#31 a #34).
 - **Aval das decisões D-31 a D-36** (atalho de remarcar e "Desfazer" no aviso). A D-34 contraria o "por alguns segundos" da issue #38: o "Desfazer" não tem prazo e some com qualquer troca de tela.
 - **Aval das decisões D-37 a D-41** (atalhos de teclado). Em aberto: a caixa de desligar também desliga ← e →, que a WCAG 2.1.4 não exige; e o botão "?" aparece também no celular.
+- **Aval das decisões D-42 a D-48** (nova consulta). Em aberto: a duração fixa de 30 minutos, o horário inicial vazio (em vez do "primeiro horário livre") e o conflito conferido na tela só na nova consulta (o remarcar continua conferindo só na API).
 - **Backend real:** ver "O que ficou de fora".
 
 ## Checklist de envio

@@ -1,10 +1,13 @@
 /**
- * Textos, ações do aviso e foco depois de uma ação do menu (histórias 03 a 05;
- * D-17, D-19, D-22, D-23, D-28, D-31, D-32, D-34 a D-36).
+ * Textos, ações do aviso e foco depois de uma ação do menu e da nova consulta
+ * (histórias 03 a 05; D-17, D-19, D-22, D-23, D-28, D-31, D-32, D-34 a D-36,
+ * D-45 a D-47).
  *
  * Funções puras, sem React: a tela só mostra o que sai daqui.
  */
 import { formatDayShort } from './agenda-view'
+import { DEFAULT_APPOINTMENT_MINUTES } from './clinic-hours'
+import type { NewAppointmentField } from './new-appointment'
 import {
   STATUS_LABEL,
   type Action,
@@ -91,22 +94,32 @@ export function actionSuccessMessage(
   return `Consulta de ${updated.patientName} ${suffix}.`
 }
 
-/**
- * Botão oferecido no aviso (D-31, D-34). Só descreve o que o botão faz; a
- * tela liga `kind` ao que acontece no clique e decide se ele está
- * indisponível (consulta salvando ou fora do cache, D-31 e D-33).
- * - `reschedule`: abre o modal de remarcar (aviso de "Não compareceu").
- * - `undo`: desfaz o cancelamento (aviso de Cancelar e, na falha simulada do
- *   próprio desfazer, o alerta; D-35, item 7).
- */
-export interface NoticeShortcut {
-  readonly kind: 'reschedule' | 'undo'
+interface NoticeShortcutBase {
   readonly appointmentId: Appointment['id']
   /** Texto visível no botão. */
   readonly label: string
   /** Nome acessível; começa pelo texto visível (WCAG 2.5.3, D-32 e D-36). */
   readonly accessibleName: string
 }
+
+/**
+ * Botão oferecido no aviso (D-31, D-34, D-46, D-47). Só descreve o que o
+ * botão faz; a tela liga `kind` ao que acontece no clique e decide se ele está
+ * indisponível (consulta salvando ou fora do cache, D-31 e D-33).
+ * - `reschedule`: abre o modal de remarcar (aviso de "Não compareceu").
+ * - `undo`: desfaz o cancelamento (aviso de Cancelar e, na falha simulada do
+ *   próprio desfazer, o alerta; D-35, item 7).
+ * - `view`: leva à semana e ao dia da consulta criada (D-47, item 5); `start`
+ *   diz para onde, porque ela pode estar numa semana fora do cache.
+ * - `review`: reabre o modal "Nova consulta" com o que foi enviado (D-46,
+ *   item 5). `appointmentId` é o id provisório da criação que falhou.
+ */
+export type NoticeShortcut =
+  | (NoticeShortcutBase & { readonly kind: 'reschedule' | 'undo' | 'review' })
+  | (NoticeShortcutBase & {
+      readonly kind: 'view'
+      readonly start: Appointment['start']
+    })
 
 const NO_NOTICE_ACTIONS: readonly NoticeShortcut[] = []
 
@@ -245,4 +258,73 @@ export function focusTargetAfterAction(
   return nextIds.length > 0
     ? { kind: 'row', id: nextIds[0] }
     : { kind: 'title' }
+}
+
+// --- Nova consulta (D-45 a D-47) -------------------------------------------
+
+/** Descrição do modal "Nova consulta" (D-45, item 1). */
+export const NEW_APPOINTMENT_DIALOG_DESCRIPTION = `A consulta nasce como ${STATUS_LABEL.awaiting_confirmation} e dura ${DEFAULT_APPOINTMENT_MINUTES} minutos.`
+
+/** "Consulta de Lia Exemplo criada para sex, 18 dez, 16:30." (D-47, item 4) */
+export function newAppointmentSuccessMessage(created: Appointment): string {
+  return `Consulta de ${created.patientName} criada para ${formatRescheduledDate(created.start)}.`
+}
+
+/**
+ * Alerta quando a criação não deu certo (D-46, itens 3 e 4). Diz o nome do
+ * paciente porque a linha provisória já saiu da lista.
+ */
+export function newAppointmentFailureMessage(
+  patientName: string,
+  error: unknown,
+): string {
+  return isRefusal(error)
+    ? `A consulta de ${patientName} não foi criada. Revise os dados.`
+    : `Não foi possível criar a consulta de ${patientName}. Nada foi salvo.`
+}
+
+/**
+ * O que a recusa da API diz para o modal reaberto pelo "Revisar" (D-46,
+ * item 5): o campo e a mensagem, ou só a mensagem (vai para o topo). `null`
+ * quando não foi recusa, e sim falha (o modal reabre sem erro).
+ */
+export function newAppointmentRefusal(error: unknown): {
+  readonly field: NewAppointmentField | null
+  readonly message: string
+} | null {
+  if (!isRefusal(error)) return null
+  const field = (error as { field?: unknown }).field
+  const isField =
+    field === 'patient' ||
+    field === 'professional' ||
+    field === 'date' ||
+    field === 'time'
+  return {
+    field: isField ? field : null,
+    message: isField ? error.message : refusalMessage(error),
+  }
+}
+
+/** "Ver consulta" no aviso de sucesso (D-47, item 5). */
+export function viewShortcut(created: Appointment): NoticeShortcut {
+  return {
+    kind: 'view',
+    appointmentId: created.id,
+    start: created.start,
+    label: 'Ver consulta',
+    accessibleName: `Ver consulta de ${created.patientName}`,
+  }
+}
+
+/** "Revisar" no alerta de falha ou de recusa da criação (D-46, item 3). */
+export function reviewShortcut(
+  provisionalId: Appointment['id'],
+  patientName: string,
+): NoticeShortcut {
+  return {
+    kind: 'review',
+    appointmentId: provisionalId,
+    label: 'Revisar',
+    accessibleName: `Revisar consulta de ${patientName}`,
+  }
 }

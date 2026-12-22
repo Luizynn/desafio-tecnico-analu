@@ -594,3 +594,125 @@ Termos usados aqui:
 - **Consequência que aceitamos:** o botão aparece também no celular, onde quase ninguém tem teclado físico; sem ele, quem desligasse os atalhos num tablet com teclado não teria como religar.
 - **Impacto no código:** um componente novo do painel sobre o `ModalDialog` e um botão no cabeçalho; o fechar devolve o foco depois que o diálogo sai da tela, como os outros diálogos (a página fica inerte enquanto ele está aberto).
 - **Impacto nos testes:** CA-183 e CA-192 a CA-194 (história 05).
+
+## D-42. Nova consulta: o que ela cria e o que fica de fora
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. O botão "Nova consulta" (D-48) abre um modal com quatro campos, nesta ordem: Paciente, Profissional, Data e Horário. Não há campo de duração, de telefone nem de status.
+  2. **Duração:** 30 minutos, sempre. É o passo da lista de horários (`SLOT_MINUTES`, D-24) e a menor duração do seed. A "duração padrão da agenda" da issue #31 vira uma constante ao lado de `SLOT_MINUTES` em `lib/clinic-hours.ts` (nome sugerido `DEFAULT_APPOINTMENT_MINUTES`). A lista de horários do modal é `availableStartTimes(30)`: de 08:00 a 17:30, 20 opções (D-24, item 2). O modal mostra a duração na descrição (D-45).
+  3. **Status:** a consulta nasce "Aguardando confirmação" (`awaiting_confirmation`), seja qual for o dia escolhido.
+  4. **Id:** gerado pela API, nunca pela tela. A API fake usa `nova-001`, `nova-002` e assim por diante, em sequência por instância da API, pulando um id que já exista. Enquanto a API não responde, a tela usa um id provisório só dela (D-46).
+  5. **Telefone:** `patientPhone` fica `""`. O tipo `Appointment` não muda; a tela não mostra telefone em lugar nenhum.
+  6. **Menu ⋯:** a consulta criada segue as mesmas regras de qualquer outra (D-07, D-08). No futuro e Aguardando, Confirmar, Remarcar e Cancelar ficam habilitadas e Realizada e Não compareceu desabilitadas (D-07, linha 1). Cancelar oferece o "Desfazer" (D-34, D-35) e Remarcar abre o modal da D-23. Enquanto a criação salva, o ⋯ dela fica com `aria-disabled="true"` (D-27, item 9).
+  7. **Fora do escopo:** backend real (a API continua fake e em memória, e a consulta criada some ao recarregar a página, como qualquer outra mudança), cadastro de paciente, login, escolher a duração, encaixe (D-26), consulta recorrente, avisar o paciente (SMS, e-mail) e atalho de teclado (D-48, item 6).
+- **Motivo:** são os campos que a issue #31 pede, e cada um a mais seria mais um erro para validar e testar. Uma duração fixa evita um quinto campo e uma lista de horários que muda conforme a duração; 30 minutos cabe em todos os horários da lista e é a duração mais comum do seed. Nascer "Aguardando confirmação" é o mesmo raciocínio da D-02: o paciente ainda não confirmou nada. O id vem da API porque é ela quem guarda as consultas; a tela não tem como garantir um id único.
+- **Impacto no código:** `AgendaApi.createAppointment(input, now)` (nome da issue #33), com a mesma espera, a mesma falha sorteada e o mesmo `failOnlyOnChanges` das outras alterações (D-29). Devolve a consulta criada; `listAppointments` passa a trazê-la na semana dela.
+- **Impacto nos testes:** CA-200, CA-210, CA-211 e CA-223 (história 05).
+
+## D-43. Paciente em texto livre, com regras de nome
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. "Paciente" é um campo de texto livre (`input type="text"`, `autocomplete="off"`), sem lista e sem sugestões.
+  2. **Normalização:** ao criar, tira os espaços das pontas e junta espaços seguidos num só. Maiúsculas e acentos ficam como foram digitados. O nome normalizado é o que vai para a API, para a lista, para a busca (D-16) e para os avisos.
+  3. **Validação**, abaixo do campo Paciente (forma da D-45):
+     - Vazio ou só com espaços: "Informe o nome do paciente."
+     - Mais de 80 caracteres depois de normalizar (contados como caracteres, não bytes): "O nome do paciente pode ter no máximo 80 caracteres."
+  4. O campo **não** tem `maxlength`. Assim, colar um nome longo não corta o texto em silêncio, e a mensagem diz o limite.
+  5. Nenhuma outra regra: números e pontuação são aceitos, e o nome repetido não é conferido (o mesmo paciente pode ter várias consultas).
+  6. A API fake normaliza e confere de novo, com as mesmas mensagens e o campo Paciente.
+- **Motivo:** não existe cadastro de paciente (fora do escopo, README). Uma lista com os 20 nomes do seed não deixaria marcar nenhum paciente novo, que é justamente o caso comum de uma consulta marcada por telefone, e esses nomes são só exemplo. Sugestões ao digitar (combobox com autocompletar) trariam o padrão de combobox do WAI-ARIA, com teclado, anúncio e testes próprios, para um ganho pequeno. 80 caracteres cobrem nomes completos longos e deixam a linha legível a 320 px; o limite evita colar um texto qualquer no campo.
+- **Consequência que aceitamos:** o mesmo paciente pode aparecer com grafias diferentes. A busca (D-16) já ignora acento e maiúscula, o que reduz o problema.
+- **Impacto no código:** normalização e validação do nome na função pura da D-45, usada pelo modal e pela API fake.
+- **Impacto nos testes:** CA-204, CA-222 e CA-223 (história 05).
+
+## D-44. Profissional e valores iniciais de data e horário
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **Profissional:** um `select` com os profissionais de `listProfessionals`, na ordem da API, com a primeira opção vazia "Escolha o profissional". Valor inicial: o profissional do filtro, se o filtro não for "Todos"; senão, a opção vazia. O modal nunca escolhe o primeiro da lista por conta própria.
+  2. **Data inicial:** parte do dia selecionado na faixa. Se ele for antes de hoje (em São Paulo), parte de hoje. Se for hoje e não sobrar nenhum horário da lista com início depois de `now` (D-04: às 17:30 em ponto, o horário de 17:30 já não serve), passa para amanhã. Depois avança enquanto a clínica estiver fechada no dia (`isClinicClosed`, D-12). Exemplos com `agora` = sexta 18 dez 14:00: quarta 16 dá sexta 18; sábado 19 dá sábado 19; domingo 20 dá segunda 21; sexta 25 (Natal) dá sábado 26. Com `agora` = sexta 17:45 e a sexta selecionada, dá sábado 19.
+  3. **Horário inicial:** sem escolha ("Escolha o horário").
+  4. **Mínimo do campo Data:** hoje em São Paulo, como na D-23.
+  5. **Relógio:** os valores iniciais usam o `now` da abertura do modal; a validação usa o `now` do clique em "Criar consulta" (D-08).
+  6. Os valores iniciais saem de uma função pura em `lib/` (nome sugerido `initialNewAppointmentValues(selectedDay, professionalFilter, now)`).
+- **Motivo:** o dia selecionado é o que a recepção está olhando, então é o palpite mais provável; pular passado e dia fechado evita abrir o modal já com um erro. No horário é diferente do remarcar: lá existe uma hora de referência (a da consulta, D-09), aqui não. 08:00 seria um palpite, e "o primeiro horário livre" de verdade pediria a agenda de todas as semanas na tela (D-26, item 4). Um horário salvo sem a recepção perceber é pior do que uma escolha a mais. O profissional vem vazio pelo mesmo motivo; quando há filtro, ele mostra a intenção da recepção.
+- **Impacto no código:** a função da issue #33 usa `todayKey`, `availableStartTimes` e `isClinicClosed`, que já existem.
+- **Impacto nos testes:** CA-200 a CA-202 (história 05).
+
+## D-45. Validação da nova consulta: ordem, mensagens e onde aparecem
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **Modal:** título "Nova consulta" e descrição do diálogo "A consulta nasce como Aguardando confirmação e dura 30 minutos.". Campos "Paciente", "Profissional", "Data" e "Horário" (rótulos visíveis). Botões "Voltar" e "Criar consulta".
+  2. **Ao clicar em "Criar consulta"** (ou apertar Enter num campo), a tela confere nesta ordem e mostra só o primeiro erro, como na D-23, item 4: texto abaixo do campo, com "!" além da cor, `aria-invalid="true"` e `aria-describedby` apontando para o texto, e o foco vai para o campo. O leitor de tela anuncia o nome do campo, o estado inválido e a mensagem quando o foco chega nele; não há região viva a mais, para não anunciar duas vezes. A mensagem some quando o campo muda. O modal não fecha e nada é enviado.
+     - Paciente vazio ou longo: textos da D-43 (Paciente).
+     - Profissional vazio: "Escolha o profissional." (Profissional).
+     - Data vazia ou inválida: "Escolha a data." (Data).
+     - Horário vazio: "Escolha o horário." (Horário).
+     - Passado: "Escolha uma data e um horário no futuro.", em Data se o dia é antes de hoje e em Horário se é hoje com início menor ou igual a `now` (D-04).
+     - Domingo ou feriado: textos da D-25 (Data).
+     - Fora do horário da clínica: "Horário fora do atendimento da clínica." (Horário). Só acontece sem passar pela lista do modal (D-24, item 5).
+     - Conflito com o mesmo profissional: o texto da D-26, item 3, com o nome do profissional escolhido (Horário). Conta como conflito o que a D-26 diz nos itens 1 e 2: canceladas e outros profissionais não contam, e intervalos que só encostam não conflitam.
+  3. A regra "mesma data e mesmo horário de agora" da D-23 não existe aqui.
+  4. **Quem confere o conflito:** a tela confere, antes de fechar o modal, com as consultas que já tem da semana da data escolhida (no cache). Se essa semana não está no cache, a tela não confere conflito. A API confere sempre, com todas as consultas (D-26, item 4); a recusa dela segue a D-46.
+  5. **Reuso:** data, horário, passado, dia fechado, horário de atendimento e conflito usam a mesma regra do remarcar. A parte de "horário válido" de `validateReschedule` vira uma função comum, que recebe duração, profissional e consultas; o remarcar acrescenta a regra "mesma data", e a nova consulta acrescenta Paciente e Profissional. A issue #33 pede a validação como função pura em `lib/`, usada pelo modal e pela API fake; nomes a cargo do planejamento. As mensagens comuns ficam num lugar só; "Escolha a data." é nova (no remarcar o texto continua "Escolha a nova data.").
+  6. A recusa da API (`ActionRefusedError`) passa a poder indicar também os campos Paciente e Profissional, além de Data e Horário.
+- **Motivo:** mesmas mensagens e mesma forma do remarcar deixam a tela previsível e reaproveitam o que já está testado. Conferir o conflito também na tela é por causa da D-46: o modal fecha na hora e, sem essa conferência, o caso mais comum (marcar na semana aberta num horário ocupado) viraria criar, aparecer, sumir e pedir para revisar. Com a semana no cache, a tela tem os dados certos para esse caso, e a API continua sendo a autoridade. O remarcar não muda agora (continua só na API, D-23 e CA-131), para não mexer em critério já entregue.
+- **Impacto no código:** função pura de validação em `lib/` (issue #33), chamada pelo modal com as consultas da semana em cache e pela API fake com todas.
+- **Impacto nos testes:** CA-204 a CA-209, CA-222 e CA-223 (história 05).
+
+## D-46. Nova consulta otimista: enquanto salva, falha e recusa
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **Na hora:** depois que a validação da D-45 passa, o modal fecha e a consulta entra no cache da semana dela, se essa semana estiver no cache, com id provisório e status "Aguardando confirmação". A lista, a ordem (D-15), os filtros (D-19, item 1) e a contagem da faixa (D-13) já a consideram. A linha mostra "Salvando…" e o ⋯ dela tem `aria-disabled="true"`. Antes de gravar, a busca em andamento daquela semana é cancelada, como na D-27.
+  2. **Sucesso:** a versão que a API devolveu (com o id definitivo) toma o lugar da provisória, na mesma posição e sem tirar o foco da linha; "Salvando…" some e aparece o aviso da D-47.
+  3. **Falha simulada:** a consulta provisória sai do cache (a lista e a contagem voltam como estavam) e aparece, com `role="alert"`, "Não foi possível criar a consulta de {paciente}. Nada foi salvo.". Na mesma caixa, fora da região `role="alert"`, fica o botão "Revisar" (nome acessível "Revisar consulta de {paciente}"), como o "Desfazer" na D-35, item 7.
+  4. **Recusa da API** (`ActionRefusedError`, por exemplo conflito numa semana que a tela não tinha em cache): o mesmo do item 3, com o texto "A consulta de {paciente} não foi criada. Revise os dados." e o mesmo botão.
+  5. **"Revisar"** abre o modal "Nova consulta" com os valores enviados (o nome já normalizado). Depois de uma falha, sem erro e com o foco em "Criar consulta". Depois de uma recusa com campo, com o erro da API naquele campo (como na D-45, item 2) e o foco nele. Recusa sem campo: o texto no topo do modal, com `role="alert"`, e o foco em "Criar consulta" (como na D-23, item 5). Fechar sem criar devolve o foco ao "Revisar", e o alerta continua. Criar de novo segue o item 1 e tira o alerta na hora.
+  6. O modal **nunca reabre sozinho**.
+  7. **Foco na falha e na recusa:** não se move (D-27, item 7). Se o elemento com foco deixou de existir (o ⋯ da linha provisória), o foco vai para o botão "Revisar".
+  8. **Quanto tempo o "Revisar" fica:** o mesmo do alerta (D-19, item 3). Some quando a recepção troca de dia, de semana, de profissional, de status ou digita na busca, e quando a próxima mensagem substitui o alerta. Os valores guardados somem junto.
+  9. A falha sorteada de `?falhas=1` vale para a criação, que é uma alteração (D-29).
+  10. **Várias criações ao mesmo tempo:** permitidas. O botão "Nova consulta" continua disponível enquanto outra criação salva, e cada uma volta atrás sozinha, sem mexer nas outras (D-27, item 5).
+- **Motivo:** a issue #34 pede a atualização otimista da D-27. Reabrir o modal sozinho na falha tiraria o foco de onde a recepção está sem ela pedir (WCAG 3.2.2); o botão "Revisar" deixa a escolha com ela e guarda os dados para não redigitar. O texto da falha diz o nome do paciente porque a linha sumiu e não há outro jeito de saber qual consulta falhou (a D-28 deixa o nome de fora só para seguir o texto do enunciado, que não existe para a criação). Na recusa, o motivo fica no campo e não no alerta, porque o texto de conflito ("neste dia") só faz sentido ao lado da data escolhida.
+- **Consequência que aceitamos:** se a recepção trocar de dia antes de usar o "Revisar", perde o que digitou.
+- **Impacto no código:** a mutação de criação insere e remove pela id provisória no cache da semana de destino; o alerta de falha guarda os valores enviados e, na recusa, o campo e a mensagem. Textos novos em `lib/action-feedback.ts`.
+- **Impacto nos testes:** CA-210, CA-215 a CA-219 e CA-223 (história 05).
+
+## D-47. Depois de criar: filtros, tela, aviso e foco
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **Filtros valem:** se a consulta nova não passa pelo profissional, pelo status ou pela busca atuais, ela não aparece na lista (D-19, item 1), e os filtros não mudam sozinhos. A contagem da faixa segue a D-13: sobe no dia dela quando o filtro de profissional deixa, mesmo que o filtro de status ou a busca a escondam da lista.
+  2. **Tela:** não navega sozinha para o dia ou a semana da consulta nova, como no remarcar (D-23, item 5).
+  3. **Foco ao fechar o modal com a criação:** vai para o ⋯ da linha nova, se ela aparece na lista; senão, para o botão "Nova consulta". Se o modal foi aberto pelo "Revisar" e a consulta não aparece na lista, também vai para "Nova consulta" (o "Revisar" some, D-46, item 5).
+  4. **Aviso de sucesso**, na região `role="status"` da D-19 e só quando a API confirma: "Consulta de {paciente} criada para {dia da semana}, {dia} {mês}, {hora}." (formato da D-17, por exemplo "Consulta de Lia Exemplo criada para sex, 18 dez, 16:30."). O aviso não move o foco (D-32, item 1).
+  5. **"Ver consulta":** se, quando o aviso aparece, a consulta não está na lista que está na tela (é de outro dia, de outra semana ou está escondida por filtro), o aviso ganha o botão "Ver consulta" (nome acessível "Ver consulta de {paciente}"), fora da região `role="status"` e na ordem do Tab da D-32, itens 2 a 4. Se a consulta está na lista, o aviso não tem botão.
+  6. **O que "Ver consulta" faz:** leva à semana e ao dia da consulta e volta ao padrão só os filtros que a escondem (profissional, status, busca), mantendo os outros. É uma entrada no histórico (D-14, item 6). O aviso some, como em qualquer troca de dia (D-19, item 3), a região `aria-live` anuncia o dia como na D-40, item 2, e, quando a lista carrega, o foco vai para o ⋯ da consulta.
+- **Motivo:** seguir a D-19 e a D-23 mantém uma regra só para "a consulta mudou de lugar": os filtros são escolha da recepção, e navegar sozinha a tiraria do dia que ela estava tratando. Como a consulta pode não aparecer, o aviso diz para quando ela foi marcada, e o "Ver consulta" é o mínimo para chegar nela com um clique, sem trocar filtro à mão. Mostrar o botão só quando ela está fora da tela evita um controle a mais no caso comum.
+- **Impacto no código:** o aviso de sucesso passa a aceitar a ação `view` (ao lado de `reschedule` e `undo` em `NoticeShortcut`), com o id e o início da consulta. A troca de tela reaproveita `change` da URL (D-14).
+- **Impacto nos testes:** CA-210 e CA-212 a CA-214 (história 05).
+
+## D-48. Botão "Nova consulta" no cabeçalho
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **Ordem:** último item do cabeçalho, depois do botão "?" no DOM e na ordem do Tab: ‹, Hoje, ›, "?", "Nova consulta" e, depois, a faixa de dias.
+  2. **Nome e papel:** texto visível e nome acessível "Nova consulta" (o mesmo texto, WCAG 2.5.3), sem ícone, com `aria-haspopup="dialog"`. Estilo de botão principal (`primaryButtonClass`); é o único botão principal da tela fora dos diálogos.
+  3. **Desktop** (760 px ou mais): na mesma linha de ‹ Hoje ›, do intervalo de datas e do "?", à direita, com a mesma altura. Os controles ficam num bloco só: quando não cabem ao lado do título (de 760 a cerca de 1000 px), descem juntos para a linha de baixo, alinhados à direita, e nunca se separam.
+  4. **Celular** (menos de 760 px, D-30): linha própria, largura toda e pelo menos 44 px de altura, logo abaixo da linha do intervalo de datas. Linhas, de cima para baixo: título; ‹ Hoje › e "?"; intervalo; "Nova consulta". O intervalo não recebe foco, então a ordem visual e a do Tab continuam iguais. A 320 px nada rola na horizontal.
+  5. **Antes de os profissionais carregarem** (ou se a carga falhou), o botão fica com `aria-disabled="true"`, continua focável e não abre o modal.
+  6. **Atalhos:** nenhum atalho novo. Com o modal aberto valem as regras gerais: nenhum atalho vale (D-38, item 3), e T, / e ? digitados em Paciente são texto (D-38, item 1). O painel de ajuda (D-41) não muda.
+- **Motivo:** no fim do cabeçalho, o botão fica onde se procura a ação principal de uma tela e não se mete entre ‹ Hoje › e o "?", que andam juntos. A 320 px não cabem ‹ Hoje ›, "?" e um botão com texto na mesma linha, e um ícone sozinho ("+") pediria um nome que não aparece; uma linha própria resolve sem esconder o texto. Abrir sem a lista de profissionais daria um campo obrigatório sem opções. Um atalho novo pediria mais uma tecla na ajuda e mais um caso na WCAG 2.1.4, sem ganho claro: o botão fica a um Tab do "?".
+- **Impacto no código:** um botão no cabeçalho de `AgendaScreen`, depois do "?". Os testes que contam Tabs desde o topo (`e2e/teclado.spec.ts`) precisam de um Tab a mais.
+- **Impacto nos testes:** CA-199, CA-220, CA-221 e CA-224 (história 05).

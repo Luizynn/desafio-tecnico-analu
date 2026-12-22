@@ -948,12 +948,14 @@ describe('botão "Atalhos" (CA-194)', () => {
     expect(button).toHaveAttribute('aria-haspopup', 'dialog')
   })
 
-  it('vem depois de "Próxima semana" e antes do primeiro dia da faixa na ordem do Tab', async () => {
+  it('vem depois de "Próxima semana" e antes de "Nova consulta" e da faixa na ordem do Tab', async () => {
     const { user } = setup(FRIDAY)
     await ready()
     screen.getByRole('button', { name: 'Próxima semana' }).focus()
     await user.tab()
     expect(helpButton()).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Nova consulta' })).toHaveFocus()
     await user.tab()
     expect(dayButton(/^Seg, 14 de dezembro/)).toHaveFocus()
   })

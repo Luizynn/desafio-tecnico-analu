@@ -7,10 +7,11 @@
  */
 import { isPast } from './appointment-rules'
 import type { Instant } from './clinic-time'
+import { filterAppointments } from './filters'
 import { holidayName } from './holidays'
 import type { AgendaParams } from './url-state'
 import type { Appointment, Status } from './types'
-import { dayOfWeek, type DayKey } from './week'
+import { dayOfWeek, startOfWeek, toDayKey, type DayKey } from './week'
 
 // Índice 0 = domingo, igual a `dayOfWeek`. Em minúsculas no DOM: a faixa mostra
 // em maiúsculas pelo CSS, e o leitor de tela lê "Seg" como palavra, sem soletrar.
@@ -202,6 +203,35 @@ export function emptyStateFor(params: AgendaParams): EmptyState {
 /** Params com profissional, status e busca no padrão ("Limpar filtros", D-14). */
 export function clearFilters(params: AgendaParams): AgendaParams {
   return { ...params, professionalId: 'all', status: 'all', query: '' }
+}
+
+/**
+ * Tela que mostra a consulta ("Ver consulta", D-47, item 6): a semana e o dia
+ * dela, e no padrão só os filtros que a escondem (profissional, status,
+ * busca). Os outros ficam como estão.
+ */
+export function showAppointmentParams(
+  params: AgendaParams,
+  appointment: Appointment,
+): AgendaParams {
+  const day = toDayKey(Date.parse(appointment.start))
+  const passes = (filters: Partial<AgendaParams>) =>
+    filterAppointments([appointment], {
+      day,
+      professionalId: 'all',
+      status: 'all',
+      query: '',
+      ...filters,
+    }).length > 0
+  return {
+    week: startOfWeek(day),
+    day,
+    professionalId: passes({ professionalId: params.professionalId })
+      ? params.professionalId
+      : 'all',
+    status: passes({ status: params.status }) ? params.status : 'all',
+    query: passes({ query: params.query }) ? params.query : '',
+  }
 }
 
 /**

@@ -6,6 +6,7 @@
   1. Remarcar depois de "Não compareceu" (#44 a #46).
   2. Desfazer após cancelar (#38 a #40). Reaproveita o aviso com ação da seção 1.
   3. Atalhos de teclado (#41 a #43). Reaproveita o `ModalDialog` (D-22) para o painel de ajuda.
+  4. Nova consulta (#31 a #34). Reaproveita o casco e os campos do modal de remarcar (D-23 a D-26) e o aviso com ação (D-31, D-34, D-35).
 
 ## Valores fixos usados nos critérios
 
@@ -517,3 +518,250 @@ Resumo da D-41 para o designer e o engenheiro:
 - As decisões **D-37 a D-41 estão pendentes de aval**. Dependem delas: CA-178 a CA-183 e CA-191 (D-37), CA-184 a CA-188 (D-38), CA-195 e CA-196 (D-39), CA-189 e CA-190 (D-40), CA-183 e CA-192 a CA-194 (D-41).
 - A D-39 desliga também ← e →, que a WCAG 2.1.4 não exige (não são teclas de caractere). Foi escolhido um controle só, mais simples de explicar; se preferirem, as setas podem ficar fora do interruptor.
 - A D-41 põe o botão "?" também no celular, onde quase ninguém tem teclado físico. Sem ele, quem desligasse os atalhos num tablet com teclado não teria como religar.
+
+---
+
+## Seção 4. Nova consulta (#31 a #34)
+
+- **Decisões usadas:** D-02, D-04, D-07, D-12, D-13, D-14, D-15, D-19, D-22 a D-27, D-29, D-30, D-32, D-34, D-35, D-38, D-40, D-41, e as novas D-42 a D-48.
+- **Spec visual:** `docs/design/dialogos.md` (modal de remarcar, que este modal segue) e `docs/design/aviso-com-acao.md` (botões "Ver consulta" e "Revisar"). O que for novo (quatro campos, botão no cabeçalho) fica com o designer, só com os tokens e componentes que já existem.
+
+### História
+
+**Como** recepcionista da clínica,
+**quero** marcar uma consulta nova direto na agenda, escolhendo paciente, profissional, data e horário,
+**para** atender o pedido do paciente ao telefone sem sair da tela onde trato as consultas, e sem marcar no passado, num dia em que a clínica está fechada ou num horário em que o profissional já está ocupado.
+
+### O que muda e o que não muda
+
+- Muda: o cabeçalho ganha o botão "Nova consulta", que abre um modal com Paciente, Profissional, Data e Horário. A consulta criada aparece na hora (otimista), nasce "Aguardando confirmação" e dura 30 minutos (D-42). A `AgendaApi` ganha `createAppointment`.
+- Não muda: as regras do menu ⋯ (D-07) valem para a consulta nova como para qualquer outra. O modal de remarcar (D-23 a D-26), o aviso (D-19), os filtros, a contagem da faixa (D-13) e os atalhos (D-37 a D-41) funcionam como hoje.
+
+### Fora do escopo desta seção
+
+- Backend real e persistência: a consulta criada some ao recarregar, como qualquer outra mudança (D-42, item 7).
+- Cadastro, busca ou sugestão de paciente; telefone do paciente (D-43).
+- Login e permissões.
+- Escolher a duração, encaixe (D-26), consulta recorrente e avisar o paciente.
+- Atalho de teclado para "Nova consulta" (D-48, item 6).
+- Conferir conflito na tela também ao remarcar (D-45, item 4: fica como está).
+
+### Valores fixos desta seção
+
+- Os mesmos das seções 1 a 3 (`agora` = sexta `2026-12-18T14:00:00-03:00`, semana de `2026-12-14`, profissionais `prof-1` (Dra. Ana Exemplo) e `prof-2` (Dr. Bruno Fictício) e as consultas de referência). Na sexta estão Paula Reis (15:00, 30 min, `prof-1`, Aguardando confirmação) e Rui Teixeira (16:00, 30 min, `prof-2`, Cancelada), e a faixa mostra "1 consulta" (D-13). O sábado 19 e a semana de `2026-12-21` não têm consultas.
+- Paciente novo dos critérios: "Lia Exemplo" (nome inventado).
+- "Crio a consulta {paciente}, {profissional}, {data}, {horário}" = clico em "Nova consulta", preencho os quatro campos e clico em "Criar consulta".
+- A API fake usa `latencyMs: 0` e `failureRate: 0`, salvo quando o critério diz outra coisa. A primeira consulta criada por ela tem o id `nova-001`.
+- O CA-202 tem parte em teste de unidade; os CA-222 e CA-223 são testes de unidade; o CA-224 roda no navegador (Playwright); o CA-225 é conferido na revisão. Os outros podem rodar com Testing Library.
+
+### Critérios de aceite
+
+**CA-199. Botão "Nova consulta" no cabeçalho (D-48)**
+Dado a tela carregada,
+Quando ando com Tab a partir do botão "?",
+Então o próximo foco é um botão com texto visível e nome acessível "Nova consulta" e `aria-haspopup="dialog"`, e o seguinte é o primeiro dia da faixa.
+E o botão tem o anel de foco visível.
+
+**CA-200. O modal abre com os valores iniciais (D-42, D-44, D-45)**
+Dado a sexta selecionada e o profissional "Todos",
+Quando clico em "Nova consulta" (e, em outros testes, aperto Enter ou Espaço com o foco nele),
+Então abre um diálogo com `aria-modal="true"`, nome "Nova consulta" e descrição "A consulta nasce como Aguardando confirmação e dura 30 minutos.".
+E os campos são, nesta ordem: "Paciente" vazio; "Profissional" com "Escolha o profissional" e as opções Dra. Ana Exemplo e Dr. Bruno Fictício; "Data" com `2026-12-18` e mínimo `2026-12-18`; "Horário" com "Escolha o horário" e 20 opções, de 08:00 a 17:30.
+E os botões são "Voltar" e "Criar consulta", o foco está em "Paciente" e nenhuma chamada nova à API foi feita.
+
+**CA-201. O profissional vem do filtro (D-44)**
+Dado o filtro de profissional em `prof-2`,
+Quando abro "Nova consulta",
+Então "Profissional" vem com Dr. Bruno Fictício, e posso trocar para Dra. Ana Exemplo.
+
+**CA-202. Data inicial quando o dia selecionado não serve (D-44)**
+Dado `initialNewAppointmentValues` (nome sugerido) e, na tela, o dia selecionado na faixa,
+Quando o dia selecionado é a quarta 16 (passado), o sábado 19, o domingo 20 ou a sexta 25 (Natal, na semana de `2026-12-21`),
+Então a Data inicial é, na ordem, `2026-12-18`, `2026-12-19`, `2026-12-21` e `2026-12-26`.
+E com `agora` = sexta 17:45 (e, em outro teste, 17:30 em ponto) e a sexta selecionada, a Data inicial é `2026-12-19`.
+E em todos os casos o Horário vem sem escolha.
+
+**CA-203. Fechar sem criar e foco preso (D-42, D-22)**
+Dado o modal "Nova consulta" aberto, com "Lia Exemplo" digitado,
+Quando aperto Tab a partir de "Criar consulta",
+Então o foco volta para "Paciente"; Shift+Tab em "Paciente" vai para "Criar consulta", e a página atrás não recebe foco nem clique.
+E quando clico em "Voltar" (e, em outros testes, aperto Esc ou clico no fundo),
+Então o modal fecha, o foco volta para "Nova consulta", nada muda na tela e nenhuma chamada nova à API foi feita.
+E quando abro de novo, "Paciente" está vazio e os outros campos voltam aos valores iniciais.
+
+**CA-204. Nome do paciente (D-43, D-45)**
+Dado o modal aberto com Profissional, Data e Horário válidos,
+Quando deixo "Paciente" vazio (e, em outro teste, só com espaços) e clico em "Criar consulta",
+Então aparece "Informe o nome do paciente." abaixo de "Paciente", o campo tem `aria-invalid="true"` e `aria-describedby` apontando para o texto, o foco vai para ele, o modal continua aberto e nenhuma chamada à API foi feita.
+E quando digito uma letra, a mensagem some e o `aria-invalid` sai.
+E quando colo um nome de 81 caracteres, o campo mostra os 81 (sem cortar) e, ao criar, aparece "O nome do paciente pode ter no máximo 80 caracteres.".
+E um nome de 80 caracteres é aceito, e " Lia Exemplo " é criado como "Lia Exemplo".
+
+**CA-205. Campos vazios e ordem dos erros (D-45)**
+Dado o modal aberto com todos os campos vazios (Data apagada),
+Quando clico em "Criar consulta",
+Então só aparece o erro de "Paciente".
+E quando preencho "Lia Exemplo" e clico de novo, só aparece "Escolha o profissional." em "Profissional".
+E depois de escolher o profissional, "Escolha a data." em "Data"; depois de escolher a data, "Escolha o horário." em "Horário". Em cada caso o foco vai para o campo do erro.
+
+**CA-206. Passado (D-45, D-04)**
+Dado o modal com "Lia Exemplo" e Dra. Ana Exemplo,
+Quando escolho `2026-12-17` às 10:00 e crio,
+Então aparece "Escolha uma data e um horário no futuro." em "Data".
+E quando escolho `2026-12-18` às 14:00 (igual a `agora`) e, em outro teste, às 13:30,
+Então a mesma mensagem aparece em "Horário".
+E `2026-12-18` às 14:30 é aceito.
+
+**CA-207. Domingo e feriado (D-45, D-25)**
+Dado o modal com "Lia Exemplo", Dra. Ana Exemplo e 10:00,
+Quando escolho `2026-12-20`,
+Então aparece "A clínica não atende aos domingos. Escolha outro dia." em "Data".
+E com `2026-12-25` aparece "25/12 é feriado (Natal). Escolha outro dia.", e com `2027-01-01` aparece "01/01 é feriado (Confraternização Universal). Escolha outro dia.".
+E com `2026-12-19` (sábado) a consulta é criada.
+
+**CA-208. Conflito na semana aberta é pego antes de fechar (D-45)**
+Dado a sexta selecionada,
+Quando tento criar "Lia Exemplo", Dra. Ana Exemplo, `2026-12-18`, 15:00,
+Então o modal continua aberto, aparece "Dra. Ana Exemplo já tem uma consulta das 15:00 às 15:30 neste dia. Escolha outro horário." em "Horário", com `aria-invalid="true"`, o foco vai para "Horário" e nenhuma chamada à API foi feita.
+E quando troco para 15:30, a mensagem some, e a consulta é criada.
+
+**CA-209. O que não é conflito (D-45, D-26)**
+Dado a sexta selecionada,
+Quando crio "Lia Exemplo" com Dr. Bruno Fictício às 16:00 (Rui Teixeira, cancelado, no mesmo horário), com Dr. Bruno Fictício às 15:00 (Paula Reis é de outro profissional) ou com Dra. Ana Exemplo às 14:30 (termina às 15:00, só encosta na Paula Reis), cada um em outro teste,
+Então a consulta é criada, sem erro de conflito.
+
+**CA-210. Criação otimista na lista do dia (D-46, D-47)**
+Dado a sexta selecionada, status "Todos", e a API com `latencyMs: 1000`,
+Quando crio "Lia Exemplo", Dra. Ana Exemplo, `2026-12-18`, 16:30,
+Então, antes da resposta, o modal já fechou, a lista mostra Paula Reis, Rui Teixeira e Lia Exemplo, nesta ordem, a linha da Lia Exemplo tem a pílula "Aguardando confirmação" e "Salvando…", o ⋯ dela tem `aria-disabled="true"` e está com o foco, a sexta passa de "1 consulta" para "2 consultas" e nenhum aviso de sucesso apareceu.
+E quando a resposta chega,
+Então "Salvando…" some, o foco continua no ⋯ da Lia Exemplo, a região `role="status"` mostra "Consulta de Lia Exemplo criada para sex, 18 dez, 16:30." sem botão, e a API recebeu uma única chamada de criação.
+E `listAppointments` da semana traz a Lia Exemplo com id `nova-001`, `prof-1`, 30 minutos, `awaiting_confirmation` e `patientPhone` vazio.
+
+**CA-211. O menu ⋯ vale para a consulta criada (D-42, D-07)**
+Dado a consulta da Lia Exemplo criada como no CA-210,
+Quando abro o menu dela,
+Então Confirmar, Remarcar e Cancelar estão habilitadas e Realizada e Não compareceu desabilitadas.
+E quando confirmo, aparece "Consulta de Lia Exemplo confirmada." e a pílula vira "Confirmada".
+E quando, em outro teste, cancelo pelo diálogo da D-22, o aviso tem o "Desfazer", e desfazer volta para "Aguardando confirmação" (CA-165).
+E quando, em outro teste, escolho Remarcar, o modal mostra "Consulta de Lia Exemplo com Dra. Ana Exemplo, marcada para sex, 18 dez, 16:30.".
+
+**CA-212. Consulta em outro dia da semana: "Ver consulta" (D-47)**
+Dado a sexta selecionada e a API com `latencyMs: 1000`,
+Quando crio "Lia Exemplo", Dra. Ana Exemplo, `2026-12-19`, 10:00,
+Então a lista da sexta não muda, o sábado passa de "Nenhuma" para "1 consulta", a tela continua na sexta e o foco vai para "Nova consulta".
+E quando a resposta chega, o aviso é "Consulta de Lia Exemplo criada para sáb, 19 dez, 10:00." e, na mesma caixa e fora da região `role="status"`, aparece o botão "Ver consulta" com nome acessível "Ver consulta de Lia Exemplo". O foco continua em "Nova consulta".
+E quando clico em "Ver consulta",
+Então o sábado fica selecionado, a URL tem `dia=2026-12-19`, uma entrada nova entra no histórico, a lista mostra a Lia Exemplo, o aviso some e o foco vai para o ⋯ dela.
+
+**CA-213. Consulta em outra semana (D-47, D-14)**
+Dado a sexta selecionada,
+Quando crio "Lia Exemplo", Dra. Ana Exemplo, `2026-12-21`, 09:00,
+Então a faixa da semana de `2026-12-14` não muda e o aviso "Consulta de Lia Exemplo criada para seg, 21 dez, 09:00." tem o botão "Ver consulta".
+E quando clico nele,
+Então vejo a semana "21 dez – 27 dez" com a segunda `2026-12-21` selecionada, a região `aria-live` diz "1 consulta em segunda, 21 de dezembro", e o foco vai para o ⋯ da Lia Exemplo quando a lista carrega.
+E Voltar do navegador leva de novo à semana de `2026-12-14` com a sexta selecionada.
+
+**CA-214. Consulta escondida pelos filtros (D-47, D-13, D-19)**
+Dado a sexta selecionada e o filtro de status "Confirmadas" (a lista mostra "Nenhuma consulta com esses filtros"),
+Quando crio "Lia Exemplo", Dra. Ana Exemplo, `2026-12-18`, 16:30,
+Então a lista continua vazia, o filtro continua "Confirmadas", a sexta passa de "1 consulta" para "2 consultas" (a contagem não olha o status), o foco vai para "Nova consulta" e o aviso tem o botão "Ver consulta".
+E quando clico nele, o status volta para "Todos", a semana e o dia continuam os mesmos, a Lia Exemplo aparece e o foco vai para o ⋯ dela.
+E quando, em outro teste, o filtro é de profissional `prof-2` com a busca "paula", e crio a mesma consulta, a sexta continua "Nenhuma" na faixa; "Ver consulta" volta o profissional para "Todos" e esvazia a busca, e o status continua o mesmo.
+
+**CA-215. Falha ao criar: volta atrás e "Revisar" (D-46)**
+Dado a sexta selecionada e a API com `latencyMs: 1000` e `failureRate: 1`,
+Quando crio "Lia Exemplo", Dra. Ana Exemplo, `2026-12-18`, 16:30, e deixo o foco no ⋯ dela,
+Então a linha aparece com "Salvando…" e, quando a falha chega, sai da lista, a sexta volta para "1 consulta" e aparece "Não foi possível criar a consulta de Lia Exemplo. Nada foi salvo." com `role="alert"`.
+E na mesma caixa, fora da região `role="alert"`, há o botão "Revisar" com nome acessível "Revisar consulta de Lia Exemplo", e o foco vai para ele (o ⋯ deixou de existir).
+E quando, em outro teste, o foco estava no campo de busca quando a falha chegou, ele continua lá.
+
+**CA-216. "Revisar" reabre o modal com os dados (D-46)**
+Dado o alerta do CA-215 com o botão "Revisar",
+Quando clico em "Revisar",
+Então abre o modal "Nova consulta" com "Lia Exemplo", Dra. Ana Exemplo, `2026-12-18` e 16:30, sem nenhum erro, e o foco em "Criar consulta"; nenhuma chamada nova à API foi feita.
+E quando clico em "Voltar", o foco vai para o botão "Revisar" e o alerta continua igual.
+E quando abro de novo pelo "Revisar", a API volta a responder normalmente e clico em "Criar consulta",
+Então o alerta some na hora, a linha volta com "Salvando…" e, com a resposta, acontece o mesmo que no CA-210.
+
+**CA-217. Recusa da API por conflito fora do cache (D-45, D-46)**
+Dado a API fake com mais uma consulta, de `prof-1`, em `2026-12-22` às 09:00, 30 min, Confirmada, a semana de `2026-12-21` nunca aberta, e a sexta selecionada,
+Quando crio "Lia Exemplo", Dra. Ana Exemplo, `2026-12-22`, 09:00,
+Então o modal fecha (a tela não tinha a semana para conferir), o foco vai para "Nova consulta", e quando a API recusa aparece "A consulta de Lia Exemplo não foi criada. Revise os dados." com `role="alert"` e o botão "Revisar"; nenhum aviso de sucesso aparece e o foco continua em "Nova consulta".
+E quando clico em "Revisar",
+Então o modal abre com os valores enviados, "Dra. Ana Exemplo já tem uma consulta das 09:00 às 09:30 neste dia. Escolha outro horário." aparece em "Horário", com `aria-invalid="true"`, e o foco está em "Horário".
+E quando troco para 09:30 e crio, a consulta é criada e o aviso tem "Ver consulta".
+
+**CA-218. Quando o "Revisar" some (D-46, D-19)**
+Dado o alerta do CA-215 com o botão "Revisar",
+Quando espero 30 minutos (relógio falso),
+Então o alerta e o botão continuam.
+E quando troco de dia, de semana, de profissional, de status ou digito na busca,
+Então o alerta e o botão somem.
+E quando, em outro teste, confirmo a Paula Reis, o alerta é substituído por "Consulta de Paula Reis confirmada." sem botão.
+
+**CA-219. Duas criações ao mesmo tempo (D-46)**
+Dado a sexta selecionada, a API com `latencyMs: 1000` e falha forçada só na segunda criação,
+Quando crio "Lia Exemplo" às 16:30 e, antes da resposta, crio "Nina Amostra" com Dr. Bruno Fictício às 17:00,
+Então o botão "Nova consulta" abre o segundo modal normalmente e as duas linhas aparecem com "Salvando…".
+E quando as respostas chegam, a Lia Exemplo continua na lista, só a Nina Amostra sai, e aparece o alerta da Nina Amostra com "Revisar".
+
+**CA-220. Atalhos com o modal aberto (D-48, D-38)**
+Dado o modal "Nova consulta" aberto com o foco em "Paciente" vazio,
+Quando digito "t/?" e aperto ← e →,
+Então o campo mostra "t/?", a semana não muda e a ajuda não abre.
+E com o foco em "Voltar", ←, →, T, / e ? também não fazem nada fora do modal.
+E Esc fecha o modal como no CA-203.
+E o painel de ajuda continua com os mesmos 5 atalhos (CA-192).
+
+**CA-221. Antes de os profissionais carregarem (D-48)**
+Dado a API com `listProfessionals` ainda sem resposta,
+Quando clico em "Nova consulta" (e, em outro teste, aperto Enter com o foco nele),
+Então o botão tem `aria-disabled="true"`, continua focável e o modal não abre.
+E quando a lista chega, o mesmo clique abre o modal com os dois profissionais.
+
+**CA-222. Regra da nova consulta (unidade, D-43, D-45)**
+Dado a função pura de validação da nova consulta em `lib/` (nome a cargo do planejamento), com `agora` e as consultas de referência,
+Quando recebe cada caso dos CA-204 a CA-209,
+Então devolve o mesmo campo e a mesma mensagem, ou nenhum erro, e o nome normalizado.
+E aceita 17:30 (30 min termina às 18:00) e recusa "08:15" com "Horário fora do atendimento da clínica.".
+E com o processo em `TZ=Asia/Tokyo` o resultado é o mesmo (D-01).
+E as mensagens comuns são as mesmas do remarcar: os testes de `validateReschedule` continuam passando sem mudança.
+
+**CA-223. API fake: `createAppointment` (unidade, D-42, D-46, D-29)**
+Dado a API fake com as consultas de referência,
+Quando crio " Lia Exemplo ", `prof-1`, `2026-12-18` 16:30, com o `now` = `agora`,
+Então ela devolve a consulta com id `nova-001`, "Lia Exemplo", 30 minutos, `awaiting_confirmation` e `patientPhone` vazio, `listAppointments` da semana passa a trazê-la, e o array recebido nas opções não mudou.
+E a segunda criação recebe `nova-002`.
+E com conflito, nome vazio, profissional que não existe, passado, domingo ou feriado, ela rejeita com `ActionRefusedError` com a mensagem e o campo da D-45 (`patient`, `professional`, `date` ou `time`), e nada é criado.
+E com `latencyMs: 50` a resposta só chega depois de 50 ms; com `failureRate: 1` e `failOnlyOnChanges: true`, a criação rejeita com "Não foi possível salvar a alteração." e nada é criado, enquanto `listAppointments` continua respondendo.
+E cancelar a consulta criada e desfazer pela API volta para `awaiting_confirmation` (D-35).
+
+**CA-224. Celular e axe (D-30, D-48, navegador)**
+Dado as larguras 320 e 375 px,
+Quando meço a página,
+Então ela não rola na horizontal, e o botão "Nova consulta" ocupa a largura toda numa linha abaixo do intervalo de datas, com pelo menos 44 px de altura.
+E com o modal aberto, ele cabe na janela com a margem da D-30 (rola por dentro se for preciso), os quatro campos e os dois botões têm pelo menos 44 px de altura, e os botões ficam em coluna.
+E o aviso com "Ver consulta" e o alerta com "Revisar" aparecem inteiros, e os botões têm pelo menos 44×44 px.
+E o axe com o modal aberto e com um erro de campo visível, no desktop e a 375 px, não encontra violações sérias nem críticas.
+
+**CA-225. README cita o extra e por que não tem backend (revisão)**
+Dado o README depois desta seção,
+Quando o leio,
+Então ele tem a seção "Nova consulta" dizendo que é um extra (não pedido no enunciado, #31 a #34), os campos e as regras (sem passado, sem domingo e feriado, dentro do horário da clínica, sem conflito com o mesmo profissional, nasce Aguardando confirmação, 30 minutos), e por que não tem backend: a API é fake e em memória, o enunciado aceita API fake, a consulta some ao recarregar, e `AgendaApi.createAppointment` é o ponto para ligar um servidor que confira as mesmas regras.
+E a linha "Cadastro de paciente" de "O que ficou de fora" diz que o nome é digitado na nova consulta e que não há cadastro.
+E "Nova consulta" sai do item "Extra planejado, não feito" e de "Próximos passos", e a tabela de decisões traz as D-42 a D-48.
+
+### Critérios das histórias anteriores que mudam
+
+- CA-194 (seção 3): o foco depois do botão "?" passa a ser "Nova consulta", e não o primeiro dia da faixa. O resto do critério continua igual. Os testes que contam Tabs desde o topo (`e2e/teclado.spec.ts`) precisam de mais um Tab.
+- CA-198 (seção 3): continua valendo; o CA-225 acrescenta ao README.
+- Nenhum outro é substituído. O CA-131 (remarcar, conflito só na API) continua valendo: a conferência de conflito na tela vale só para a nova consulta (D-45, item 4).
+
+### Pendências
+
+- As decisões **D-42 a D-48 estão pendentes de aval**. Dependem delas: CA-200, CA-210, CA-211 e CA-223 (D-42), CA-204, CA-222 e CA-223 (D-43), CA-200 a CA-202 (D-44), CA-204 a CA-209, CA-222 e CA-223 (D-45), CA-210 e CA-215 a CA-219 (D-46), CA-210 e CA-212 a CA-214 (D-47), CA-199, CA-220, CA-221 e CA-224 (D-48).
+- A D-42 fixa a duração em 30 minutos e não oferece campo de duração. Se a "duração padrão da agenda" da issue #31 for outra, só a constante muda.
+- A D-44 deixa o horário inicial vazio, em vez do "primeiro horário livre" que a issue deixava em aberto.
+- A D-45 confere conflito na tela (com a semana em cache) só na nova consulta; o remarcar continua conferindo só na API. Se preferirem igualar, o remarcar muda junto e o CA-131 é revisto.
+- A D-46 mantém a atualização otimista que a issue #34 pede, ao contrário do remarcar (D-23, item 5), e por isso precisa do "Revisar" para não perder os dados na falha.

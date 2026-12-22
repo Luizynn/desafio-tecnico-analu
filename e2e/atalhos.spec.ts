@@ -132,7 +132,7 @@ test.describe('só com teclado (CA-178 a CA-195)', () => {
     await expect(range).toHaveText('21 dez – 27 dez')
   })
 
-  test('o botão "Atalhos" fica entre "Próxima semana" e a faixa (CA-194)', async ({
+  test('o botão "Atalhos" fica entre "Próxima semana" e "Nova consulta" (CA-194)', async ({
     page,
   }) => {
     await load(page)
@@ -151,6 +151,10 @@ test.describe('só com teclado (CA-178 a CA-195)', () => {
     })
     expect(outline.style).not.toBe('none')
     expect(outline.width).toBeGreaterThan(0)
+    await page.keyboard.press('Tab')
+    await expect(
+      page.getByRole('button', { name: 'Nova consulta' }),
+    ).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(days(page).getByRole('button').first()).toBeFocused()
   })

@@ -1,6 +1,6 @@
 /**
  * Horário de atendimento da clínica (D-24): fonte única usada pelo seed, pela
- * validação da remarcação e pelo modal de remarcar.
+ * validação da remarcação e da nova consulta e pelos modais.
  *
  * As horas são de parede em São Paulo. A clínica atende de segunda a sábado na
  * mesma faixa; domingos e feriados ficam em `lib/holidays.ts` (D-12).
@@ -12,6 +12,11 @@ export const CLINIC_OPEN_HOUR = 8
 export const CLINIC_CLOSE_HOUR = 18
 /** Passo entre os horários de início oferecidos. */
 export const SLOT_MINUTES = 30
+/**
+ * Duração de toda consulta criada pela "Nova consulta" (D-42, item 2): o passo
+ * da lista e a menor duração do seed. A tela não oferece outra.
+ */
+export const DEFAULT_APPOINTMENT_MINUTES = 30
 
 const MINUTES_PER_HOUR = 60
 
