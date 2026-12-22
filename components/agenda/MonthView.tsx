@@ -94,13 +94,13 @@ export function MonthCard({
   const holidays = monthHolidays(month)
 
   return (
-    // No celular a grade encosta nas bordas do card: `overflow-hidden` faz os
-    // cantos arredondados cortarem o fundo das células da ponta.
+    // No desktop é um card; no celular o calendário fica integrado à tela,
+    // direto no fundo da página, sem caixa nem linhas de tabela (D-57).
     <section
       aria-labelledby={titleId}
-      className="rounded-card border border-line bg-card max-desktop:overflow-hidden"
+      className="desktop:rounded-card desktop:border desktop:border-line desktop:bg-card"
     >
-      <div className="flex flex-col gap-2 border-b border-line px-4 py-3.5 desktop:flex-row desktop:items-center desktop:justify-between">
+      <div className="flex flex-col gap-1 pb-2 desktop:flex-row desktop:items-center desktop:justify-between desktop:gap-2 desktop:border-b desktop:border-line desktop:px-4 desktop:py-3.5">
         <h2
           ref={titleRef}
           id={titleId}
@@ -136,7 +136,7 @@ export function MonthCard({
       {holidays.length > 0 && (
         <ul
           aria-label="Feriados do mês"
-          className="border-t border-line px-4 py-3 text-caption text-muted desktop:hidden"
+          className="pt-3 text-caption text-muted desktop:hidden"
         >
           {holidays.map(({ day, name }) => (
             <li key={day}>{formatHolidayLegendItem(day, name)}</li>
@@ -368,10 +368,7 @@ function MonthGrid({
       onKeyDown={handleKeyDown}
       className="flex flex-col desktop:gap-1.5 desktop:p-3"
     >
-      <div
-        role="row"
-        className="grid grid-cols-7 max-desktop:border-b max-desktop:border-line desktop:gap-1.5"
-      >
+      <div role="row" className="grid grid-cols-7 desktop:gap-1.5">
         {weekDays(weeks[0]).map((day) => (
           <div
             key={day}
@@ -390,9 +387,9 @@ function MonthGrid({
           </div>
         ))}
       </div>
-      {weeks.map((week, row) => (
+      {weeks.map((week) => (
         <div key={week} role="row" className="grid grid-cols-7 desktop:gap-1.5">
-          {weekDays(week).map((day, column) => (
+          {weekDays(week).map((day) => (
             <div key={day} role="gridcell" className="min-w-0">
               <MonthDayButton
                 day={day}
@@ -400,8 +397,6 @@ function MonthGrid({
                 today={today}
                 count={countOf(day)}
                 tabStop={day === tabStop}
-                lastColumn={column === 6}
-                lastRow={row === weeks.length - 1}
                 onFocus={() => setRoving({ monthKey, day })}
                 onOpenDay={onOpenDay}
               />
@@ -419,11 +414,6 @@ interface MonthDayButtonProps {
   readonly today: DayKey
   readonly count: DayCount
   readonly tabStop: boolean
-  /** Domingo, a sétima coluna: no celular, sem a linha da direita. */
-  readonly lastColumn: boolean
-  /** Última semana: no celular, sem a linha de baixo (a borda do card ou a
-   * da legenda já fecha a grade). */
-  readonly lastRow: boolean
   readonly onFocus: () => void
   readonly onOpenDay: (day: DayKey, button: HTMLElement) => void
 }
@@ -447,8 +437,6 @@ function MonthDayButton({
   today,
   count,
   tabStop,
-  lastColumn,
-  lastRow,
   onFocus,
   onOpenDay,
 }: MonthDayButtonProps) {
@@ -470,14 +458,12 @@ function MonthDayButton({
         'desktop:grid desktop:min-h-20 desktop:grid-cols-[auto_minmax(0,1fr)] desktop:content-start desktop:items-baseline desktop:gap-x-1.5 desktop:gap-y-0.5 desktop:rounded-control desktop:border desktop:px-2 desktop:py-1.5 desktop:text-left desktop:hover:border-faint',
         // O anel de foco fica por dentro da célula, e a célula com foco fica
         // por cima das vizinhas, que encostam nela sem vão.
-        'max-desktop:flex max-desktop:min-h-[52px] max-desktop:flex-col max-desktop:items-center max-desktop:px-0.5 max-desktop:py-1.5 max-desktop:hover:bg-line-2 max-desktop:focus-visible:z-10 max-desktop:focus-visible:-outline-offset-2',
-        lastColumn ? '' : 'max-desktop:border-r',
-        lastRow ? '' : 'max-desktop:border-b',
-        // Sem atendimento: tracejado no desktop; no celular, onde a borda é a
-        // linha da tabela, o fundo `line-2`.
+        'max-desktop:flex max-desktop:min-h-[52px] max-desktop:flex-col max-desktop:items-center max-desktop:rounded-control max-desktop:px-0.5 max-desktop:py-1.5 max-desktop:hover:bg-line-2 max-desktop:focus-visible:z-10 max-desktop:focus-visible:-outline-offset-2',
+        // Sem atendimento: tracejado no desktop; no celular, integrado à tela,
+        // um fundo `line-2` suave e arredondado, sem linhas de tabela.
         closed
-          ? 'max-desktop:bg-line-2 desktop:border-dashed desktop:bg-surface'
-          : 'bg-card',
+          ? 'max-desktop:bg-line-2/60 desktop:border-dashed desktop:bg-surface'
+          : 'desktop:bg-card',
         isToday ? 'desktop:border-ink' : '',
       ].join(' ')}
     >

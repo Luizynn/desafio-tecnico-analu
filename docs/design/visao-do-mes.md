@@ -132,6 +132,8 @@ PROFISSIONAL
 
 ## Calendário no celular (abaixo de 760 px, D-57)
 
+**Integrado à tela (2026-12-22):** sem card no celular. A `section` só tem `desktop:rounded-card desktop:border desktop:bg-card`; no celular título, total, grade e legenda ficam no fundo da página, sem linhas entre os dias (sem `border-r`/`border-b` nas células) e sem `border-t` na legenda. Dia fechado: `bg-line-2/60` com `rounded-control`. Onde o texto abaixo fala em linhas da tabela ou bordas do card no celular, vale esta nota.
+
 É a mesma grade do desktop (estrutura, nomes, tabindex móvel e teclas). Mudam só as classes, com as variantes `max-desktop:`. Não há mais lista.
 
 - **Grade:** `flex` em todas as larguras; `gap-0 p-0` no celular, nas linhas e na grade (`desktop:gap-1.5 desktop:p-3`).
