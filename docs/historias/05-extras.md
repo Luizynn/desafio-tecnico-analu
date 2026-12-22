@@ -973,7 +973,7 @@ Quando abro a visão do mês de dezembro,
 Então os dias de 21 a 27 mostram "—" (por exemplo "Sexta, 25 de dezembro, contagem indisponível, feriado: Natal"), a quarta 16 mostra "4 consultas", e o total não aparece.
 E acima da grade aparece, com `role="alert"`, "Não foi possível carregar todas as consultas do mês", o texto "Verifique a conexão e tente de novo." e o botão "Tentar de novo".
 E a região viva não diz nenhum total.
-E quando a API volta a responder e clico em "Tentar de novo", só `listAppointments('2026-12-21')` é chamada de novo, o alerta some e aparece "5 consultas no mês".
+E quando a API volta a responder e clico em "Tentar de novo", só `listAppointments('2026-12-21')` é chamada de novo, o alerta some, aparece "5 consultas no mês" e o foco vai para o título "Consultas · dezembro de 2026".
 E quando, em outro teste, clico na terça 22 com o erro na tela, a visão da semana de `2026-12-21` abre (e tenta carregar de novo).
 
 **CA-245. Mês sem consultas (D-56)**
@@ -986,7 +986,7 @@ E com `prof-2`, o texto é "Nenhuma consulta de Dr. Bruno Fictício em janeiro d
 **CA-246. Celular: lista de dias e cabeçalho (D-55, D-53, D-30, navegador)**
 Dado as larguras 320 e 375 px e a visão do mês de dezembro,
 Quando meço a página,
-Então ela não rola na horizontal, não existe `role="grid"` na árvore de acessibilidade, e existe uma lista com 2 itens, nesta ordem: "Quarta, 16 de dezembro, 4 consultas" e "Sexta, 18 de dezembro, 1 consulta, hoje", que mostram "qua, 16 dez" com "4 consultas" e "sex, 18 dez" com "HOJE" e "1 consulta".
+Então ela não rola na horizontal, não existe `role="grid"` na árvore de acessibilidade, e existe uma lista com 2 itens, nesta ordem: "Quarta, 16 de dezembro, 4 consultas" e "Sexta, 18 de dezembro, 1 consulta, hoje", que mostram "Quarta, 16" com "4 consultas" e "Sexta, 18" com "HOJE" e "1 consulta" (o nome começa pelo texto visível, WCAG 2.5.3).
 E cada item ocupa a largura do card e tem pelo menos 44 px de altura, e tocar na quarta abre a semana como no CA-232.
 E o cabeçalho mostra, de cima para baixo: título; "Semana | Mês" na largura toda, cada botão com pelo menos 44×44 px; ‹ Hoje › e "?"; "dezembro de 2026"; "Nova consulta".
 E com o foco no item da quarta, quando aperto →, vejo janeiro e o foco vai para o título "Consultas · janeiro de 2027".

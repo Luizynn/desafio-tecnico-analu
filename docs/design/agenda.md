@@ -134,7 +134,7 @@ Dentro do card, no lugar da lista: bloco `py-12 px-4 text-center`, ícone "○" 
 
 ### Erro
 
-- Falha ao carregar os dados: no lugar da lista, bloco `py-12 text-center`, título "Não foi possível carregar a agenda" em `text-red font-medium`, texto `text-muted` "Verifique a conexão e tente de novo." e botão "Tentar de novo".
+- Falha ao carregar os dados: no lugar da lista, bloco `py-12 text-center`, título "Não foi possível carregar a agenda" em `text-red font-medium`, texto `text-muted` "Verifique a conexão e tente de novo." e botão "Tentar de novo". Ao acionar o botão com o foco nele, o bloco dá lugar às linhas-esqueleto e o foco vai para o título do card, em vez de cair no corpo da página.
 - `role="alert"` no bloco. Ícone "!" com `aria-hidden`; a mensagem está em texto.
 - Data inválida (D-11): a consulta com data inválida não derruba a tela; ela simplesmente não aparece na lista (seguir o que `lib` decidir). Sem mensagem visual na fase 3.
 
