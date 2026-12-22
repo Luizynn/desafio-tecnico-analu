@@ -139,8 +139,8 @@ PROFISSIONAL
 - **Célula:** botão `min-h-[52px]` (com a raiz de 14 px, `min-h-13` daria só 45,5 px), conteúdo em coluna e centralizado, sem raio e sem borda própria no celular, só `border-r border-b border-line` (a sétima coluna sem a direita), para parecer uma tabela.
   1. Número (`text-body font-semibold`) numa caixa `size-6` centralizada. Hoje: `rounded-full bg-ink text-white` (16,95:1), no lugar do rótulo "HOJE" e da borda `ink`, que ficam só no desktop. A palavra "hoje" continua em `sr-only`.
   2. Contagem: só o algarismo (a palavra com `max-desktop:hidden`), em `rounded-tag bg-accent-soft px-1 text-caption font-medium text-accent-ink`. "…" e "—" sem selo, em `text-muted`. Zero: nada, mas a linha fica reservada para a altura não mudar.
-  3. Feriado: nome com `max-desktop:sr-only`; número com `underline decoration-dashed underline-offset-4`.
-- **Sem atendimento:** `bg-line-2` (no lugar de `bg-surface border-dashed`, que somem numa tabela). O domingo é a coluna "D"; o feriado tem o sublinhado e a legenda.
+  3. Feriado: nome com `max-desktop:sr-only`; número com `underline decoration-dashed underline-offset-4` só nos dias do mês, os mesmos da legenda. Feriado de outro mês (1º de janeiro na grade de dezembro): sem sublinhado, com o feriado só no nome acessível.
+- **Sem atendimento:** `bg-line-2` (no lugar de `bg-surface border-dashed`, que somem numa tabela). O domingo é a coluna "D"; o feriado do mês tem o sublinhado e a legenda.
 - **Outro mês:** número e contagem em `text-muted`, sem negrito e sem selo. Sem `opacity`.
 - **Hover e foco:** hover `bg-line-2` só onde há ponteiro; foco com o anel global por dentro da célula (`max-desktop:focus-visible:-outline-offset-2`, `focus-visible:z-10`), para não ser coberto pelas vizinhas. Sem estado desabilitado: todo dia abre.
 - **Legenda de feriados:** abaixo da grade, `desktop:hidden`, um `<ul aria-label="Feriados do mês">` com `px-4 py-3 text-caption text-muted`, um item por feriado dos dias do mês: "25 · Natal". Mês sem feriado: nada. Não recebe foco.
