@@ -98,15 +98,6 @@ export function formatListTitle(day: DayKey): string {
   return `Consultas · ${formatDayShort(day)}`
 }
 
-/**
- * Dia da semana por extenso e número do dia: "Quarta, 16". Era o item da
- * lista do mês no celular (D-55, item 2), que a grade da D-57 substituiu; a
- * tela não usa mais, e o teste de `month-url.test.ts` continua cobrindo.
- */
-export function formatWeekdayAndDay(day: DayKey): string {
-  return `${WEEKDAY_LONG[dayOfWeek(day)]}, ${dayParts(day).dayOfMonth}`
-}
-
 /** Dia por extenso para leitor de tela: "Quarta, 16 de dezembro". */
 export function formatDayLong(day: DayKey): string {
   const { dayOfMonth, monthIndex } = dayParts(day)

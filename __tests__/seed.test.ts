@@ -101,6 +101,21 @@ describe('generateSeed sem dia fechado (CA-256; D-59)', () => {
     expect(short).toEqual([])
   })
 
+  it('no pior caso de feriados em dia útil ainda há pelo menos 36 consultas', () => {
+    // De 14/04/2025 a 04/05/2025: Sexta-feira Santa (18), Tiradentes (21) e
+    // Dia do Trabalho (1º/05) caem em dia útil, o máximo numa janela (D-59).
+    const closedWeekdays: DayKey[] = []
+    for (let day = '2025-04-14'; day <= '2025-05-04'; day = addDays(day, 1)) {
+      const weekday = dayOfWeek(day)
+      if (weekday >= 1 && weekday <= 5 && isClinicClosed(day)) {
+        closedWeekdays.push(day)
+      }
+    }
+    expect(closedWeekdays).toEqual(['2025-04-18', '2025-04-21', '2025-05-01'])
+    const { appointments } = generateSeed(noonOf('2025-04-23'))
+    expect(appointments.length).toBeGreaterThanOrEqual(36)
+  })
+
   it('dia útil aberto tem 3 ou 4 consultas e sábado, até 2', () => {
     // Semana do Natal de 2026: quinta 24 é útil, sexta 25 é feriado.
     const { appointments } = generateSeed(noonOf('2026-12-23'))

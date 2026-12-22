@@ -8,12 +8,13 @@ import {
   appointmentNoun,
   formatAppointmentCount,
   formatEmptyMonth,
+  formatHolidayLegendItem,
   formatMonthDayName,
   formatMonthLabel,
   formatMonthTotal,
-  formatWeekdayAndDay,
   monthAnnouncement,
   showAppointmentParams,
+  weekdayInitial,
   type DayCount,
 } from '@/lib/agenda-view'
 import type { Appointment } from '@/lib/types'
@@ -184,15 +185,6 @@ describe('textos do mês (CA-247; D-50, D-56)', () => {
   })
 
   it.each([
-    ['2026-12-16', 'Quarta, 16'],
-    ['2026-12-21', 'Segunda, 21'],
-    ['2026-12-05', 'Sábado, 5'],
-    ['2027-01-01', 'Sexta, 1'],
-  ])('dia da lista do celular: %s é "%s"', (day, text) => {
-    expect(formatWeekdayAndDay(day)).toBe(text)
-  })
-
-  it.each([
     [1, 'consulta', '1 consulta'],
     [2, 'consultas', '2 consultas'],
     [12, 'consultas', '12 consultas'],
@@ -240,5 +232,49 @@ describe('textos do mês (CA-247; D-50, D-56)', () => {
     ],
   ])('nome falado de %s com %j', (day, count, name) => {
     expect(formatMonthDayName(day, count, '2026-12-18')).toBe(name)
+  })
+})
+
+describe('textos do calendário no celular (CA-251; D-57, itens 2 e 4)', () => {
+  it('as iniciais vão de segunda a domingo: S T Q Q S S D', () => {
+    const week = [
+      '2026-12-14',
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+      '2026-12-20',
+    ]
+    expect(week.map(weekdayInitial)).toEqual([
+      'S',
+      'T',
+      'Q',
+      'Q',
+      'S',
+      'S',
+      'D',
+    ])
+  })
+
+  it.each([
+    ['2027-01-01', 'S'],
+    ['2027-02-28', 'D'],
+    ['2028-02-29', 'T'],
+  ])('inicial de %s: "%s"', (day, initial) => {
+    expect(weekdayInitial(day)).toBe(initial)
+  })
+
+  it.each([
+    ['2026-12-25', 'Natal', '25 · Natal'],
+    ['2026-11-02', 'Finados', '2 · Finados'],
+    ['2027-03-26', 'Sexta-feira Santa', '26 · Sexta-feira Santa'],
+    [
+      '2026-11-20',
+      'Dia Nacional de Zumbi e da Consciência Negra',
+      '20 · Dia Nacional de Zumbi e da Consciência Negra',
+    ],
+  ])('item da legenda de %s: "%s"', (day, name, text) => {
+    expect(formatHolidayLegendItem(day, name)).toBe(text)
   })
 })

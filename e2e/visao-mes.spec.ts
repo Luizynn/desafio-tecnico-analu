@@ -327,6 +327,7 @@ async function textStyle(button: Locator, text: string) {
         background: style.backgroundColor,
         color: style.color,
         weight: Number(style.fontWeight),
+        decoration: `${style.textDecorationLine} ${style.textDecorationStyle}`,
         radius: parseFloat(style.borderTopLeftRadius),
         width: size.width,
         height: size.height,
@@ -480,6 +481,29 @@ test.describe('celular 375 px: marcações da célula (CA-251)', () => {
     for (const index of CLOSED_CELLS) {
       expect(await background(buttons.nth(index))).toBe(closed)
     }
+  })
+
+  test('só o feriado do mês tem o número sublinhado, como na legenda (D-57, item 4)', async ({
+    page,
+  }) => {
+    await openMonthOnPhone(page)
+    const christmas = day(page, /^Sexta, 25 de dezembro/)
+    expect((await textStyle(christmas, '25')).decoration).toBe(
+      'underline dashed',
+    )
+    expect(
+      (await textStyle(day(page, /^Terça, 15 de dezembro/), '15')).decoration,
+    ).toMatch(/^none /)
+    // 1º de janeiro, na ponta da grade de dezembro: fundo de dia fechado e o
+    // feriado no nome, mas sem sublinhado, porque não está na legenda.
+    const newYear = day(
+      page,
+      /^Sexta, 1 de janeiro, nenhuma consulta, feriado: Confraternização Universal$/,
+    )
+    await expect(newYear).toHaveAttribute('data-outside-month', 'true')
+    await expect(newYear).toHaveAttribute('data-closed', 'true')
+    expect((await textStyle(newYear, '1')).decoration).toMatch(/^none /)
+    expect(await background(newYear)).toBe(await background(christmas))
   })
 
   test('dia de outro mês fica esmaecido e sem negrito', async ({ page }) => {

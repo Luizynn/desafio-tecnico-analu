@@ -42,6 +42,7 @@ import {
   countByDayForMonth,
   dayCountsForMonth,
   monthGridTarget,
+  monthHolidays,
   monthTotal,
   type MonthWeekData,
 } from '@/lib/month-view'
@@ -231,6 +232,54 @@ describe('contagem com o estado de cada semana (CA-243, CA-244; D-56)', () => {
       const counts = dayCountsForMonth('2026-12-18', byWeek, professionalId)
       expect(counts['2026-12-16']).toBe(day16)
       expect(counts['2026-12-24']).toBe(day24)
+    },
+  )
+})
+
+describe('feriados do mês para a legenda do celular (CA-251; D-57, item 4)', () => {
+  it('novembro tem três feriados, em ordem de data', () => {
+    expect(monthHolidays('2026-11-18')).toEqual([
+      { day: '2026-11-02', name: 'Finados' },
+      { day: '2026-11-15', name: 'Proclamação da República' },
+      {
+        day: '2026-11-20',
+        name: 'Dia Nacional de Zumbi e da Consciência Negra',
+      },
+    ])
+  })
+
+  it.each([
+    // Páscoa em 5 de abril de 2026: a Sexta-feira Santa vem antes de Tiradentes.
+    [
+      '2026-04-30',
+      [
+        { day: '2026-04-03', name: 'Sexta-feira Santa' },
+        { day: '2026-04-21', name: 'Tiradentes' },
+      ],
+    ],
+    // Páscoa em 28 de março de 2027: a Sexta-feira Santa cai em março.
+    ['2027-03-01', [{ day: '2027-03-26', name: 'Sexta-feira Santa' }]],
+    ['2027-04-15', [{ day: '2027-04-21', name: 'Tiradentes' }]],
+  ])('Sexta-feira Santa calculada no mês de %s', (month, holidays) => {
+    expect(monthHolidays(month)).toEqual(holidays)
+  })
+
+  it('não traz os feriados dos dias de outro mês nas pontas da grade', () => {
+    // A grade de dezembro de 2026 vai até domingo 03/01/2027, com o 1º de
+    // janeiro; a de janeiro de 2027 não tem feriado nas pontas.
+    expect(monthWeeks('2026-12-01').at(-1)).toBe('2026-12-28')
+    expect(monthHolidays('2026-12-01')).toEqual([
+      { day: '2026-12-25', name: 'Natal' },
+    ])
+    expect(monthHolidays('2027-01-31')).toEqual([
+      { day: '2027-01-01', name: 'Confraternização Universal' },
+    ])
+  })
+
+  it.each(['2027-02-01', '2027-02-28', '2026-02-14'])(
+    'fevereiro de %s não tem feriado',
+    (month) => {
+      expect(monthHolidays(month)).toEqual([])
     },
   )
 })

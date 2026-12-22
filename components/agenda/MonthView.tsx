@@ -489,12 +489,15 @@ function MonthDayButton({
           'col-start-1 row-start-1 text-body',
           'max-desktop:inline-flex max-desktop:size-6 max-desktop:items-center max-desktop:justify-center',
           inMonth ? 'font-semibold' : 'text-muted',
-          // Celular: hoje é o número num círculo preenchido, e o feriado tem
-          // o número sublinhado, porque o nome dele fica fora da vista.
+          // Celular: hoje é o número num círculo preenchido, e o feriado do
+          // mês tem o número sublinhado, porque o nome dele fica fora da vista
+          // e vai para a legenda. A legenda só lista os feriados do mês, então
+          // o de outro mês (1º de janeiro na grade de dezembro) fica sem o
+          // sublinhado; o nome acessível continua dizendo o feriado.
           isToday
             ? 'max-desktop:rounded-full max-desktop:bg-ink max-desktop:text-white'
             : '',
-          holiday
+          holiday && inMonth
             ? 'max-desktop:underline max-desktop:decoration-dashed max-desktop:underline-offset-4'
             : '',
         ].join(' ')}

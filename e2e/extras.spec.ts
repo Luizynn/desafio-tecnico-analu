@@ -63,32 +63,33 @@ test('só com teclado: ⋯ → Não compareceu → Tab até "Remarcar" → modal
 
   await page.keyboard.press('Space')
   await expect(dialog).toBeVisible()
-  // O horário sugerido (o mesmo de antes, no dia sugerido) pode já estar
-  // ocupado pelo mesmo profissional no seed: a API recusa, a mensagem de
-  // conflito aparece e o foco vai para "Horário" (D-23, item 4). Aí ↓ passa
-  // para o próximo horário da lista, até um livre. Com o relógio fixo e o
-  // seed determinístico, o caminho é sempre o mesmo; qualquer outro erro falha.
+  // O horário sugerido (o mesmo de antes, no dia sugerido) já está ocupado
+  // pelo mesmo profissional no seed: a API recusa, a mensagem de conflito
+  // aparece e o foco vai para "Horário" (D-23, item 4). Com o relógio fixo e o
+  // seed determinístico, o caminho é sempre o mesmo: 08:00 e 08:30 dão
+  // conflito, ↓ passa para o próximo horário da lista, e 09:00 salva.
   const time = dialog.getByLabel('Horário')
+  const save = dialog.getByRole('button', { name: 'Salvar nova data' })
   const conflict = dialog.getByText(
     /já tem uma consulta das .+ neste dia\. Escolha outro horário\./,
   )
-  for (let attempt = 0; ; attempt += 1) {
-    await dialog.getByRole('button', { name: 'Salvar nova data' }).focus()
+  await expect(time).toHaveValue('08:00')
+  for (const next of ['08:30', '09:00']) {
+    await save.focus()
     await page.keyboard.press('Enter')
-    const outcome = await Promise.race([
-      dialog.waitFor({ state: 'detached' }).then(() => 'saved' as const),
-      conflict.waitFor({ state: 'visible' }).then(() => 'conflict' as const),
-    ])
-    if (outcome === 'saved') break
-    expect(attempt, 'horário livre na lista').toBeLessThan(10)
+    await expect(conflict).toBeVisible()
+    await expect(dialog).toBeVisible()
     await expect(time).toBeFocused()
-    const before = await time.inputValue()
     await page.keyboard.press('ArrowDown')
-    await expect(time).not.toHaveValue(before)
+    await expect(time).toHaveValue(next)
     await expect(conflict).toHaveCount(0)
   }
+  await save.focus()
+  await page.keyboard.press('Enter')
   await expect(dialog).toHaveCount(0)
-  await expect(status).toContainText(`Consulta de ${patient} remarcada para `)
+  await expect(status).toContainText(
+    new RegExp(`Consulta de ${patient} remarcada para .+, 09:00\\.`),
+  )
   await expect(shortcut).toHaveCount(0)
 })
 

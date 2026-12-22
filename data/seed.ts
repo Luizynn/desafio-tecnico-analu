@@ -160,8 +160,9 @@ export function generateSeed(referenceDate: Date): Seed {
     if (isClinicClosed(day)) continue
 
     // Dias úteis abertos têm de 3 a 4 consultas e sábado, de 0 a 2 (D-59). Três
-    // semanas têm 15 dias úteis, e no máximo 3 deles caem em feriado (Finados, 15
-    // e 20 de novembro): com 3 consultas por dia útil, ficam pelo menos 36.
+    // semanas têm 15 dias úteis, e no pior caso 3 deles são feriado (Sexta-feira
+    // Santa, Tiradentes e Dia do Trabalho, quando a Páscoa cai em meados de
+    // abril): com 3 consultas por dia útil, ficam pelo menos 36 (12 × 3).
     const count = isSaturday ? random.int(0, 2) : random.int(3, 4)
 
     // Cada consulta ocupa uma hora cheia diferente (8h a 17h) e dura no máximo
