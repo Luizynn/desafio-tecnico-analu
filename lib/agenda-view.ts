@@ -98,14 +98,6 @@ export function formatListTitle(day: DayKey): string {
   return `Consultas · ${formatDayShort(day)}`
 }
 
-/**
- * Dia da semana por extenso e número do dia: "Quarta, 16". Item da lista do
- * mês no celular, onde o mês já está no título do card (D-55, item 2).
- */
-export function formatWeekdayAndDay(day: DayKey): string {
-  return `${WEEKDAY_LONG[dayOfWeek(day)]}, ${dayParts(day).dayOfMonth}`
-}
-
 /** Dia por extenso para leitor de tela: "Quarta, 16 de dezembro". */
 export function formatDayLong(day: DayKey): string {
   const { dayOfMonth, monthIndex } = dayParts(day)
@@ -149,6 +141,20 @@ export function formatDayCountSpoken(count: DayCount): string {
 /** Dia da semana por extenso: "Segunda" (cabeçalho da grade, para leitor de tela). */
 export function weekdayLong(day: DayKey): string {
   return WEEKDAY_LONG[dayOfWeek(day)]
+}
+
+/**
+ * Inicial do dia da semana: "S", "T", "Q", "Q", "S", "S", "D" de segunda a
+ * domingo. Cabeçalho da grade no celular (D-57, item 2); o leitor de tela
+ * ouve o dia por extenso (`weekdayLong`).
+ */
+export function weekdayInitial(day: DayKey): string {
+  return WEEKDAY_LONG[dayOfWeek(day)].charAt(0)
+}
+
+/** Item da legenda de feriados do mês no celular: "25 · Natal" (D-57, item 4). */
+export function formatHolidayLegendItem(day: DayKey, name: string): string {
+  return `${dayOfMonthLabel(day)} · ${name}`
 }
 
 /** Mês por extenso e ano, em minúsculas: "dezembro de 2026". */

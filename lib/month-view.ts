@@ -1,14 +1,15 @@
 /**
- * Regras da visão do mês (história 05, seção 5; D-50, D-52).
+ * Regras da visão do mês (história 05, seção 5; D-50, D-52, D-57).
  *
  * Funções puras, sem React e sem relógio: a contagem de cada dia é a mesma da
  * faixa (D-13, `countByDayForStrip`), aplicada a cada semana da grade e
- * marcada com o estado da semana (carregando ou sem dados); a lista do
- * celular sai dessa contagem; e o teclado da grade é uma tabela de "tecla e
- * dia com foco" para "próximo foco".
+ * marcada com o estado da semana (carregando ou sem dados); a legenda de
+ * feriados do celular lista os feriados do mês; e o teclado da grade é uma
+ * tabela de "tecla e dia com foco" para "próximo foco".
  */
 import type { DayCount } from './agenda-view'
 import { countByDayForStrip, type AppointmentFilters } from './filters'
+import { holidayName } from './holidays'
 import type { Appointment } from './types'
 import {
   addDays,
@@ -91,21 +92,27 @@ export function dayCountsForMonth(
   return result
 }
 
+/** Feriado de um dia do mês (D-12): a data e o nome. */
+export interface MonthHoliday {
+  readonly day: DayKey
+  readonly name: string
+}
+
 /**
- * Dias da lista do celular (D-55, item 1): só os do mês de `month` (sem as
- * pontas da grade) com contagem maior que zero, em ordem de data. Dia que
- * carrega ou sem dados não entra.
+ * Feriados dos dias do mês de `month`, em ordem de data, sem os dias de outro
+ * mês nas pontas da grade (legenda do celular, D-57, item 4).
  */
-export function monthDaysWithAppointments(
-  month: DayKey,
-  countOf: (day: DayKey) => DayCount,
-): DayKey[] {
-  return monthWeeks(month)
-    .flatMap((week) => weekDays(week))
-    .filter((day) => {
-      const count = countOf(day)
-      return isSameMonth(day, month) && typeof count === 'number' && count > 0
-    })
+export function monthHolidays(month: DayKey): MonthHoliday[] {
+  const holidays: MonthHoliday[] = []
+  for (
+    let day = startOfMonth(month);
+    day <= endOfMonth(month);
+    day = addDays(day, 1)
+  ) {
+    const name = holidayName(day)
+    if (name !== undefined) holidays.push({ day, name })
+  }
+  return holidays
 }
 
 /** O que a grade precisa do `KeyboardEvent` (um `KeyboardEvent` serve). */

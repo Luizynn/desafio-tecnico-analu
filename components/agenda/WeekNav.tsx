@@ -28,7 +28,8 @@ const LABELS = {
 
 /**
  * Botões ‹ Hoje › e o intervalo da semana (ou do mês). Fica dentro do
- * `<header>` da agenda; no celular o intervalo desce para uma linha própria.
+ * `<header>` da agenda; no celular o intervalo desce para a linha de baixo,
+ * ao lado de "Nova consulta" (D-58, item 3).
  */
 export function WeekNav({
   rangeLabel,
@@ -42,7 +43,7 @@ export function WeekNav({
       <div
         role="group"
         aria-label={LABELS[unit].group}
-        className="ml-auto flex items-center gap-1.5"
+        className="flex items-center gap-1.5 justify-self-start desktop:ml-auto"
       >
         <button
           type="button"
@@ -68,15 +69,16 @@ export function WeekNav({
           <span aria-hidden="true">›</span>
         </button>
       </div>
-      {/* No celular o intervalo desce para uma linha própria, depois do botão
-          "?" (atalhos) que vem a seguir no cabeçalho; só "Nova consulta" fica
-          abaixo dele (D-48, item 4). Só a ordem visual muda: o intervalo não
-          recebe foco. No desktop tem a altura dos botões e centraliza o texto,
+      {/* No celular o intervalo desce para a linha de baixo, depois do botão
+          "?" (atalhos) que vem a seguir no cabeçalho, e fica à esquerda de
+          "Nova consulta" (D-58, item 3); se não couber, quebra em duas linhas.
+          Só a ordem visual muda: o intervalo não recebe foco. No desktop tem a
+          altura dos botões e centraliza o texto,
           para ficar na mesma linha que ‹ Hoje ›, "?" e "Nova consulta". A
           largura mínima é a do texto mais longo das duas visões ("fevereiro de
           2027", 17 caracteres na fonte mono), para os botões não pularem ao
           trocar de visão ou de mês (D-53, item 4). */}
-      <p className="order-last basis-full font-mono text-caption text-ink-2 desktop:order-none desktop:ml-2 desktop:flex desktop:h-button desktop:min-w-[17ch] desktop:basis-auto desktop:items-center">
+      <p className="order-last font-mono text-caption text-ink-2 desktop:order-none desktop:ml-2 desktop:flex desktop:h-button desktop:min-w-[17ch] desktop:items-center">
         {rangeLabel}
       </p>
     </>

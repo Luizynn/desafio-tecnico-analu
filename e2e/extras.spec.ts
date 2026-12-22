@@ -63,10 +63,33 @@ test('só com teclado: ⋯ → Não compareceu → Tab até "Remarcar" → modal
 
   await page.keyboard.press('Space')
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: 'Salvar nova data' }).focus()
+  // O horário sugerido (o mesmo de antes, no dia sugerido) já está ocupado
+  // pelo mesmo profissional no seed: a API recusa, a mensagem de conflito
+  // aparece e o foco vai para "Horário" (D-23, item 4). Com o relógio fixo e o
+  // seed determinístico, o caminho é sempre o mesmo: 08:00 e 08:30 dão
+  // conflito, ↓ passa para o próximo horário da lista, e 09:00 salva.
+  const time = dialog.getByLabel('Horário')
+  const save = dialog.getByRole('button', { name: 'Salvar nova data' })
+  const conflict = dialog.getByText(
+    /já tem uma consulta das .+ neste dia\. Escolha outro horário\./,
+  )
+  await expect(time).toHaveValue('08:00')
+  for (const next of ['08:30', '09:00']) {
+    await save.focus()
+    await page.keyboard.press('Enter')
+    await expect(conflict).toBeVisible()
+    await expect(dialog).toBeVisible()
+    await expect(time).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(time).toHaveValue(next)
+    await expect(conflict).toHaveCount(0)
+  }
+  await save.focus()
   await page.keyboard.press('Enter')
   await expect(dialog).toHaveCount(0)
-  await expect(status).toContainText(`Consulta de ${patient} remarcada para `)
+  await expect(status).toContainText(
+    new RegExp(`Consulta de ${patient} remarcada para .+, 09:00\\.`),
+  )
   await expect(shortcut).toHaveCount(0)
 })
 

@@ -1,10 +1,10 @@
 'use client'
 
 /**
- * Card da visão do mês (D-50 a D-52, D-55, D-56; docs/design/visao-do-mes.md):
- * título, total, a grade (desktop) e a lista dos dias com consultas
- * (celular). Só mostra: as contagens, o total e os textos chegam prontos da
- * tela, que os tira de `lib/`.
+ * Card da visão do mês (D-50 a D-52, D-56, D-57; docs/design/visao-do-mes.md):
+ * título, total e a grade, a mesma nas duas larguras (no celular, um
+ * calendário de 7 colunas com a legenda dos feriados embaixo). Só mostra: as
+ * contagens, o total e os textos chegam prontos da tela ou de `lib/`.
  */
 import {
   useEffect,
@@ -19,16 +19,16 @@ import {
   dayOfMonthLabel,
   formatAppointmentCount,
   formatDayCountSpoken,
-  formatWeekdayAndDay,
+  formatHolidayLegendItem,
   monthLong,
+  weekdayInitial,
   weekdayLong,
   weekdayShort,
   type DayCount,
 } from '@/lib/agenda-view'
 import { holidayName, isClinicClosed } from '@/lib/holidays'
-import { monthGridTarget } from '@/lib/month-view'
+import { monthGridTarget, monthHolidays } from '@/lib/month-view'
 import { isSameMonth, weekDays, type DayKey } from '@/lib/week'
-import { SkeletonRows } from './AppointmentList'
 import { secondaryButtonClass } from './styles'
 
 /** Estado do mês: todas as semanas chegaram, alguma falhou ou alguma carrega. */
@@ -47,8 +47,6 @@ interface MonthCardProps {
   readonly busy: boolean
   /** Contagem de cada dia da grade (D-50, itens 2 e 3). */
   readonly countOf: (day: DayKey) => DayCount
-  /** Dias da lista do celular (`monthDaysWithAppointments`, D-55, item 1). */
-  readonly listDays: readonly DayKey[]
   /** "5 consultas no mês"; `null` enquanto o total não está completo. */
   readonly totalText: string | null
   /** Texto do mês sem consultas (D-56, item 3); `null` quando há consultas. */
@@ -82,7 +80,6 @@ export function MonthCard({
   status,
   busy,
   countOf,
-  listDays,
   totalText,
   emptyText,
   titleRef,
@@ -94,13 +91,16 @@ export function MonthCard({
   onRetry,
 }: MonthCardProps) {
   const titleId = useId()
+  const holidays = monthHolidays(month)
 
   return (
+    // No desktop é um card; no celular o calendário fica integrado à tela,
+    // direto no fundo da página, sem caixa nem linhas de tabela (D-57).
     <section
       aria-labelledby={titleId}
-      className="rounded-card border border-line bg-card"
+      className="desktop:rounded-card desktop:border desktop:border-line desktop:bg-card"
     >
-      <div className="flex flex-col gap-2 border-b border-line px-4 py-3.5 desktop:flex-row desktop:items-center desktop:justify-between">
+      <div className="flex flex-col gap-1 pb-2 desktop:flex-row desktop:items-center desktop:justify-between desktop:gap-2 desktop:border-b desktop:border-line desktop:px-4 desktop:py-3.5">
         <h2
           ref={titleRef}
           id={titleId}
@@ -110,16 +110,11 @@ export function MonthCard({
           {title}
         </h2>
         {totalText && <p className="text-caption text-muted">{totalText}</p>}
-        {/* No celular o vazio aparece no bloco no lugar da lista (abaixo). */}
-        {emptyText && (
-          <p className="hidden text-caption text-muted desktop:block">
-            {emptyText}
-          </p>
-        )}
+        {/* O mesmo lugar nas duas larguras (D-56, item 3; D-57, item 6). */}
+        {emptyText && <p className="text-caption text-muted">{emptyText}</p>}
       </div>
 
-      {/* Um bloco só para as duas larguras: acima da grade no desktop e no
-          lugar da lista no celular (D-56, item 2). */}
+      {/* Acima da grade nas duas larguras (D-56, item 2; D-57, item 6). */}
       {status === 'error' && <MonthErrorBlock onRetry={onRetry} />}
 
       <MonthGrid
@@ -136,32 +131,18 @@ export function MonthCard({
         onMonthStep={onMonthStep}
       />
 
-      {/* Celular (D-55): só uma das duas, grade ou lista, existe em cada
-          largura; `display: none` tira a outra da árvore de acessibilidade. */}
-      <div className="desktop:hidden">
-        {status === 'loading' && <SkeletonRows />}
-        {status === 'ready' && listDays.length > 0 && (
-          <ul aria-labelledby={titleId}>
-            {listDays.map((day) => (
-              <MonthListItem
-                key={day}
-                day={day}
-                today={today}
-                count={countOf(day)}
-                onOpenDay={onOpenDay}
-              />
-            ))}
-          </ul>
-        )}
-        {status === 'ready' && emptyText && (
-          <div className="flex flex-col items-center gap-1 px-4 py-12 text-center">
-            <span aria-hidden="true" className="text-[28px] text-faint">
-              ○
-            </span>
-            <p className="font-medium text-ink-2">{emptyText}</p>
-          </div>
-        )}
-      </div>
+      {/* Só no celular, onde o nome do feriado não cabe na célula (D-57,
+          item 4). Mês sem feriado não tem legenda. */}
+      {holidays.length > 0 && (
+        <ul
+          aria-label="Feriados do mês"
+          className="pt-3 text-caption text-muted desktop:hidden"
+        >
+          {holidays.map(({ day, name }) => (
+            <li key={day}>{formatHolidayLegendItem(day, name)}</li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }
@@ -216,24 +197,38 @@ function CountText({
  * Contagem da célula da grade. Na célula estreita (conteúdo com menos de
  * 60 px, de 760 px até uns 880 px de janela), "consultas" não cabe na linha:
  * aí só o número aparece, e a palavra some da vista pela consulta de contêiner
- * do botão (`@container`). A leitura é sempre a versão falada inteira
- * ("4 consultas"), que contém o que se vê nas duas larguras (WCAG 2.5.3).
+ * do botão (`@container`). No celular a palavra nunca aparece e o número fica
+ * num selo, para não se confundir com a data (D-57, item 3); dia de outro mês
+ * fica sem selo, esmaecido. A leitura é sempre a versão falada inteira
+ * ("4 consultas"), que contém o que se vê em todas as larguras (WCAG 2.5.3).
  */
 function CellCountText({
   count,
   more,
+  inMonth,
 }: {
   readonly count: DayCount
   readonly more: boolean
+  readonly inMonth: boolean
 }) {
   if (typeof count !== 'number' || count === 0) {
     return <CountText count={count} more={more} />
   }
   return (
     <>
-      <span aria-hidden="true">
+      <span
+        aria-hidden="true"
+        className={
+          inMonth
+            ? 'max-desktop:rounded-tag max-desktop:bg-accent-soft max-desktop:px-1 max-desktop:text-accent-ink'
+            : undefined
+        }
+      >
         {count}
-        <span className="@max-[3.75rem]:hidden"> {appointmentNoun(count)}</span>
+        <span className="@max-[3.75rem]:hidden max-desktop:hidden">
+          {' '}
+          {appointmentNoun(count)}
+        </span>
       </span>
       <span className="sr-only">
         {formatDayCountSpoken(count)}
@@ -249,7 +244,8 @@ function CellCountText({
  * `hideWhenNarrow` (célula da grade): na célula estreita (conteúdo com menos
  * de 60 px) "HOJE" não cabe ao lado do número e some da vista, como a palavra
  * "consultas"; hoje continua marcado pela borda escura e pelo
- * `aria-current="date"`, e a leitura continua dizendo "hoje".
+ * `aria-current="date"`, e a leitura continua dizendo "hoje". No celular o
+ * rótulo também some: lá hoje é o número no círculo preenchido (D-57, item 3).
  */
 function TodayTag({
   className,
@@ -266,7 +262,10 @@ function TodayTag({
       <span
         className={`font-mono text-micro text-accent-ink uppercase ${className}`}
       >
-        <span aria-hidden="true" className="@max-[3.75rem]:hidden">
+        <span
+          aria-hidden="true"
+          className="@max-[3.75rem]:hidden max-desktop:hidden"
+        >
           hoje
         </span>
         <span className="sr-only">{spoken}</span>
@@ -300,7 +299,9 @@ interface MonthGridProps {
  * Grade no padrão do WAI-ARIA (APG "Grid" e "Date Picker Dialog"): uma linha
  * de cabeçalho e uma linha por semana, cada dia um botão dentro de um
  * `gridcell`. Tabindex móvel: só um dia tem `tabindex="0"`, então a grade
- * inteira é uma parada de Tab (D-52, item 1).
+ * inteira é uma parada de Tab (D-52, item 1). A mesma grade nas duas larguras
+ * (D-57, item 1): no celular, sem vão e sem margem, para cada coluna ter toda
+ * a largura do card, e com linhas finas entre as células, como uma tabela.
  */
 function MonthGrid({
   month,
@@ -365,22 +366,29 @@ function MonthGrid({
       aria-labelledby={titleId}
       aria-busy={busy || undefined}
       onKeyDown={handleKeyDown}
-      className="hidden flex-col gap-1.5 p-3 desktop:flex"
+      className="flex flex-col desktop:gap-1.5 desktop:p-3"
     >
-      <div role="row" className="grid grid-cols-7 gap-1.5">
+      <div role="row" className="grid grid-cols-7 desktop:gap-1.5">
         {weekDays(weeks[0]).map((day) => (
           <div
             key={day}
             role="columnheader"
-            className="px-2 font-mono text-eyebrow text-muted uppercase"
+            className="font-mono text-eyebrow text-muted uppercase max-desktop:py-2 max-desktop:text-center desktop:px-2"
           >
-            <span aria-hidden="true">{weekdayShort(day)}</span>
+            {/* "S T Q Q S S D" no celular e "Seg" a "Dom" no desktop (D-57,
+                item 2); o leitor de tela ouve só o dia por extenso. */}
+            <span aria-hidden="true" className="desktop:hidden">
+              {weekdayInitial(day)}
+            </span>
+            <span aria-hidden="true" className="hidden desktop:inline">
+              {weekdayShort(day)}
+            </span>
             <span className="sr-only">{weekdayLong(day)}</span>
           </div>
         ))}
       </div>
       {weeks.map((week) => (
-        <div key={week} role="row" className="grid grid-cols-7 gap-1.5">
+        <div key={week} role="row" className="grid grid-cols-7 desktop:gap-1.5">
           {weekDays(week).map((day) => (
             <div key={day} role="gridcell" className="min-w-0">
               <MonthDayButton
@@ -411,12 +419,17 @@ interface MonthDayButtonProps {
 }
 
 /**
- * Célula do dia (spec, "Célula (dia)"). O nome acessível vem do conteúdo, sem
+ * Célula do dia (spec, "Célula (dia)" e "Calendário no celular"). O nome acessível vem do conteúdo, sem
  * `aria-label`: o texto visível mais pedaços `sr-only`, na ordem da frase da
  * D-50, item 7 ("Sexta, 18 de dezembro, 1 consulta, hoje, feriado: Natal").
  * Assim o nome contém o que está escrito (WCAG 2.5.3). A ordem visual é outra
  * ("HOJE" ao lado do número): quem a decide é a grade do CSS, não o DOM. O
  * botão é `relative` para os `sr-only` (absolutos) ficarem presos nele.
+ *
+ * As classes de cada largura têm o prefixo dela: `desktop:` para a caixa com
+ * borda da D-50 e `max-desktop:` para a célula da tabela do celular (D-57,
+ * item 3), em que o conteúdo fica em coluna e centralizado, só o número e a
+ * contagem aparecem e o resto continua no nome, fora da vista.
  */
 function MonthDayButton({
   day,
@@ -441,26 +454,53 @@ function MonthDayButton({
       onFocus={onFocus}
       onClick={(event) => onOpenDay(day, event.currentTarget)}
       className={[
-        '@container relative grid min-h-20 w-full grid-cols-[auto_minmax(0,1fr)] content-start items-baseline gap-x-1.5 gap-y-0.5 rounded-control border px-2 py-1.5 text-left hover:border-faint',
-        closed ? 'border-dashed bg-surface' : 'bg-card',
-        isToday ? 'border-ink' : 'border-line',
+        '@container relative w-full border-line',
+        'desktop:grid desktop:min-h-20 desktop:grid-cols-[auto_minmax(0,1fr)] desktop:content-start desktop:items-baseline desktop:gap-x-1.5 desktop:gap-y-0.5 desktop:rounded-control desktop:border desktop:px-2 desktop:py-1.5 desktop:text-left desktop:hover:border-faint',
+        // O anel de foco fica por dentro da célula, e a célula com foco fica
+        // por cima das vizinhas, que encostam nela sem vão.
+        'max-desktop:flex max-desktop:min-h-[52px] max-desktop:flex-col max-desktop:items-center max-desktop:rounded-control max-desktop:px-0.5 max-desktop:py-1.5 max-desktop:hover:bg-line-2 max-desktop:focus-visible:z-10 max-desktop:focus-visible:-outline-offset-2',
+        // Sem atendimento: tracejado no desktop; no celular, integrado à tela,
+        // um fundo `line-2` suave e arredondado, sem linhas de tabela.
+        closed
+          ? 'max-desktop:bg-line-2/60 desktop:border-dashed desktop:bg-surface'
+          : 'desktop:bg-card',
+        isToday ? 'desktop:border-ink' : '',
       ].join(' ')}
     >
       {/* Os espaços entre os pedaços não aparecem (filhos de grid só com
           espaço são ignorados), mas separam as palavras no nome. */}
       <span className="sr-only">{weekdayLong(day)},</span>{' '}
       <span
-        className={`col-start-1 row-start-1 text-body ${inMonth ? 'font-semibold' : 'text-muted'}`}
+        className={[
+          'col-start-1 row-start-1 text-body',
+          'max-desktop:inline-flex max-desktop:size-6 max-desktop:items-center max-desktop:justify-center',
+          inMonth ? 'font-semibold' : 'text-muted',
+          // Celular: hoje é o número num círculo preenchido, e o feriado do
+          // mês tem o número sublinhado, porque o nome dele fica fora da vista
+          // e vai para a legenda. A legenda só lista os feriados do mês, então
+          // o de outro mês (1º de janeiro na grade de dezembro) fica sem o
+          // sublinhado; o nome acessível continua dizendo o feriado.
+          isToday
+            ? 'max-desktop:rounded-full max-desktop:bg-ink max-desktop:text-white'
+            : '',
+          holiday && inMonth
+            ? 'max-desktop:underline max-desktop:decoration-dashed max-desktop:underline-offset-4'
+            : '',
+        ].join(' ')}
       >
         {dayOfMonthLabel(day)}
       </span>{' '}
       <span className="sr-only">de {monthLong(day)},</span>{' '}
       <span
-        className={`col-span-2 row-start-2 text-caption font-medium ${
+        className={`col-span-2 row-start-2 text-caption font-medium max-desktop:mt-0.5 ${
           typeof count === 'number' && inMonth ? 'text-ink-2' : 'text-muted'
         }`}
       >
-        <CellCountText count={count} more={isToday || holiday !== undefined} />
+        <CellCountText
+          count={count}
+          more={isToday || holiday !== undefined}
+          inMonth={inMonth}
+        />
       </span>
       {isToday && (
         <>
@@ -476,7 +516,9 @@ function MonthDayButton({
         <>
           {' '}
           <span className="sr-only">feriado:</span>{' '}
-          <span className="col-span-2 row-start-3 truncate text-caption text-muted">
+          {/* No celular não cabe: sai da vista, fica no nome e aparece na
+              legenda abaixo da grade (D-57, item 4). */}
+          <span className="col-span-2 row-start-3 truncate text-caption text-muted max-desktop:sr-only">
             {holiday}
           </span>
         </>
@@ -486,63 +528,9 @@ function MonthDayButton({
 }
 
 /**
- * Item da lista do celular (D-55, item 2): "Quarta, 16" e "4 consultas". O
- * nome é o da célula (D-50, item 7), montado do conteúdo como nela: começa
- * pelo texto visível ("Quarta, 16") e um pedaço `sr-only` completa o mês, que
- * na tela já está no título do card (WCAG 2.5.3).
+ * Alguma semana falhou (D-56, item 2). Mesmas classes do erro do card do dia,
+ * com `py-6`, porque a grade continua embaixo nas duas larguras (D-57, item 6).
  */
-function MonthListItem({
-  day,
-  today,
-  count,
-  onOpenDay,
-}: {
-  readonly day: DayKey
-  readonly today: DayKey
-  readonly count: DayCount
-  readonly onOpenDay: (day: DayKey, button: HTMLElement) => void
-}) {
-  const isToday = day === today
-  const holiday = holidayName(day)
-  return (
-    <li className="border-b border-line-2 last:border-b-0">
-      <button
-        type="button"
-        aria-current={isToday ? 'date' : undefined}
-        onClick={(event) => onOpenDay(day, event.currentTarget)}
-        className="relative grid min-h-touch w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 px-4 py-3 text-left hover:bg-line-2"
-      >
-        <span className="col-start-1 row-start-1 font-medium">
-          {formatWeekdayAndDay(day)}
-        </span>{' '}
-        <span className="sr-only">de {monthLong(day)},</span>{' '}
-        <span className="col-start-3 row-span-2 row-start-1 pl-1.5 text-caption font-medium whitespace-nowrap text-ink-2">
-          <CountText count={count} more={isToday || holiday !== undefined} />
-        </span>
-        {isToday && (
-          <>
-            {' '}
-            <TodayTag
-              className="col-start-2 row-start-1"
-              more={holiday !== undefined}
-            />
-          </>
-        )}
-        {holiday && (
-          <>
-            {' '}
-            <span className="sr-only">feriado:</span>{' '}
-            <span className="col-span-2 row-start-2 truncate text-caption text-muted">
-              {holiday}
-            </span>
-          </>
-        )}
-      </button>
-    </li>
-  )
-}
-
-/** Alguma semana falhou (D-56, item 2). Mesmas classes do erro do card do dia. */
 function MonthErrorBlock({
   onRetry,
 }: {
@@ -551,7 +539,7 @@ function MonthErrorBlock({
   return (
     <div
       role="alert"
-      className="flex flex-col items-center gap-1 px-4 py-12 text-center desktop:py-6"
+      className="flex flex-col items-center gap-1 px-4 py-6 text-center"
     >
       <span aria-hidden="true" className="text-[28px] text-red">
         !

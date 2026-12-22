@@ -782,7 +782,7 @@ E "Nova consulta" sai do item "Extra planejado, não feito" e de "Próximos pass
 
 ### O que muda e o que não muda
 
-- Muda: o cabeçalho ganha o controle "Semana | Mês" (D-53). Na visão do mês, a faixa de dias e a lista do dia dão lugar a uma grade do mês com a contagem de cada dia (D-50, D-51). ‹ Hoje › e os atalhos ← → T passam a trocar de mês (D-49, D-52). Abrir um dia volta para a visão da semana com ele selecionado. Abaixo de 760 px, a grade vira uma lista dos dias com consultas (D-55). A URL ganha `visao=mes` (D-49).
+- Muda: o cabeçalho ganha o controle "Semana | Mês" (D-53). Na visão do mês, a faixa de dias e a lista do dia dão lugar a uma grade do mês com a contagem de cada dia (D-50, D-51). ‹ Hoje › e os atalhos ← → T passam a trocar de mês (D-49, D-52). Abrir um dia volta para a visão da semana com ele selecionado. Abaixo de 760 px, a grade continua, compacta (D-57, que substitui a D-55). A URL ganha `visao=mes` (D-49).
 - Não muda: a visão da semana é a padrão e funciona exatamente como hoje. A contagem de cada dia é a da faixa (D-13). A `AgendaApi` não muda: o mês sai das semanas que a tela já busca (D-54). As ações continuam só no menu ⋯ da lista do dia. "Nova consulta", o aviso e o "Revisar" seguem as D-42 a D-48.
 
 ### Fora do escopo desta seção
@@ -984,6 +984,8 @@ E os dias continuam podendo ser abertos.
 E com `prof-2`, o texto é "Nenhuma consulta de Dr. Bruno Fictício em janeiro de 2027.".
 
 **CA-246. Celular: lista de dias e cabeçalho (D-55, D-53, D-30, navegador)**
+Substituído pelos CA-250 a CA-254 (D-57, D-58). Não vale mais; fica como histórico.
+
 Dado as larguras 320 e 375 px e a visão do mês de dezembro,
 Quando meço a página,
 Então ela não rola na horizontal, não existe `role="grid"` na árvore de acessibilidade, e existe uma lista com 2 itens, nesta ordem: "Quarta, 16 de dezembro, 4 consultas" e "Sexta, 18 de dezembro, 1 consulta, hoje", que mostram "Quarta, 16" com "4 consultas" e "Sexta, 18" com "HOJE" e "1 consulta" (o nome começa pelo texto visível, WCAG 2.5.3).
@@ -1015,6 +1017,53 @@ Quando o leio,
 Então ele tem a seção "Visão do mês" dizendo que é um extra (#50), como trocar de visão, o que cada dia mostra (a contagem da faixa, D-13), que status e busca não valem no mês, o teclado da grade e os atalhos no mês, o celular, e que o mês reaproveita as consultas por semana, sem método novo na API.
 E a tabela de decisões traz as D-49 a D-56.
 
+**CA-250. Celular: calendário em grade (D-57, D-30, navegador)**
+Dado as larguras 320 e 375 px e a visão do mês de dezembro,
+Quando meço a página,
+Então ela não rola na horizontal, existe uma grade "Consultas · dezembro de 2026" com 35 dias e não existe lista de dias.
+E o cabeçalho mostra "S T Q Q S S D", e os `columnheader` se chamam "Segunda" a "Domingo".
+E cada dia tem pelo menos 52 px de altura e pelo menos 41 px de largura a 320 px, e 44 px de largura a 375 px.
+E a 760 px o cabeçalho mostra "Seg" a "Dom" e a grade é a de antes.
+
+**CA-251. Celular: o que a célula mostra (D-57, D-50, navegador)**
+Dado o mesmo,
+Quando leio a grade,
+Então a quarta 16 mostra "16" e "4", a sexta 18 mostra "18" num círculo preenchido e "1", e um dia sem consulta mostra só o número.
+E os nomes acessíveis são os do CA-231, e cada um contém o que se vê na célula (WCAG 2.5.3).
+E o dia 25 não mostra "Natal" dentro da célula, e abaixo da grade aparece "25 · Natal", na lista "Feriados do mês".
+E os dias de outro mês estão esmaecidos, os domingos e o dia 25 têm o fundo de dia fechado, e nenhum texto passa da borda da célula.
+
+**CA-252. Celular: todo dia abre (D-57, D-49, D-52, navegador)**
+Dado a visão do mês de dezembro a 375 px,
+Quando toco na quarta 16,
+Então vejo a semana como no CA-232, com as consultas da quarta e o foco em "Consultas · qua, 16 dez".
+E quando, em outros testes, toco num dia sem consulta, num domingo ou num dia de outro mês, a semana abre com ele selecionado, o vazio do dia e o foco no título do card.
+
+**CA-253. Celular: teclado, carregando, vazio e erro (D-57, D-52, D-56, navegador)**
+Dado a visão do mês a 375 px,
+Quando ando pela grade,
+Então valem o CA-235 e o CA-236, e o anel de foco fica inteiro visível.
+E carregando, cada dia mostra "…" e a grade tem `aria-busy="true"`, sem linhas-esqueleto.
+E em janeiro de 2027 a grade continua, sem contagens, com "Nenhuma consulta em janeiro de 2027." visível uma vez.
+E com uma semana falhando, o bloco de erro do CA-244 fica acima da grade.
+
+**CA-254. Celular: cabeçalho compacto (D-58, navegador)**
+Dado as larguras 320 e 375 px, na semana e no mês,
+Quando meço o cabeçalho,
+Então há, de cima para baixo: título; "Semana | Mês" na largura toda; ‹ Hoje › começando na borda esquerda, com "?" na borda direita; intervalo à esquerda e "Nova consulta" à direita, na mesma linha.
+E "Painel · Agenda" não aparece, o `header` tem no máximo 190 px de altura a 375 px, todo botão tem pelo menos 44×44 px e nada rola na horizontal (também com "fevereiro de 2027").
+E a ordem do Tab é a do CA-226.
+
+**CA-255. Desktop sem mudança no cabeçalho (D-58, navegador)**
+Dado 760, 900 e 1280 px,
+Quando vejo o cabeçalho,
+Então "Painel · Agenda" aparece e valem o CA-224 de desktop (D-48, item 3) e o D-53, item 4, como antes.
+
+**CA-256. Dados de exemplo sem dia fechado (D-59, unidade)**
+Dado `generateSeed` com cada dia de 2026 e 2027 como data de referência,
+Quando leio as consultas,
+Então nenhuma cai em domingo nem em feriado (`isClinicClosed`, dia de São Paulo), há pelo menos 30, e duas chamadas com a mesma data dão o mesmo resultado.
+
 ### Critérios das histórias anteriores que mudam
 
 - Ordem do Tab: o cabeçalho ganha duas paradas antes de ‹ ("Semana" e "Mês"). Os testes que contam Tabs desde o topo (`e2e/teclado.spec.ts`) precisam de dois Tabs a mais. CA-194 e CA-199 não mudam, porque começam em "Próxima semana" e em "?".
@@ -1032,4 +1081,7 @@ E a tabela de decisões traz as D-49 a D-56.
 - D-52, item 2: as setas param na borda da grade em vez de trocar de mês, como faz o calendário do APG; para trocar de mês pela grade, PageUp e PageDown.
 - D-53 amplia a D-48 (itens 1, 3 e 4): o grupo "Semana | Mês" vem antes de ‹ Hoje › e, no desktop estreito, pode ficar numa linha própria acima da navegação.
 - D-54: até 6 requisições ao abrir um mês; se um servidor real precisar de uma só, um método opcional por intervalo pode vir depois, sem mudar a tela.
-- D-55: no celular, um dia sem consulta não pode ser aberto pela visão do mês.
+- A D-55 foi substituída pela D-57: no celular o mês é uma grade e todo dia abre.
+- As decisões **D-57 a D-59 estão pendentes de aval**. Dependem delas: CA-250 a CA-253 (D-57), CA-254 e CA-255 (D-58) e CA-256 (D-59).
+- D-57: a semana no celular começa na segunda ("S T Q Q S S D", D-05), e não no domingo como na grafia "D S T Q Q S S" do pedido. A 320 px os dias têm cerca de 41 px de largura (exceção à D-30).
+- O README (seções de decisões e "Celular") precisa acompanhar as D-57 a D-59.

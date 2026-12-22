@@ -705,7 +705,7 @@ Termos usados aqui:
 ## D-48. Botão "Nova consulta" no cabeçalho
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Os itens 1, 3 e 4 foram ampliados pela D-53 (controle "Semana | Mês" antes de ‹ Hoje ›, 2026-12-22); "Nova consulta" continua o último.
+- **Situação:** Pendente de aval. Os itens 1, 3 e 4 foram ampliados pela D-53 (controle "Semana | Mês" antes de ‹ Hoje ›, 2026-12-22); "Nova consulta" continua o último. O item 4 (celular) foi substituído pela D-58 (2026-12-22).
 - **Decisão:**
   1. **Ordem:** último item do cabeçalho, depois do botão "?" no DOM e na ordem do Tab: ‹, Hoje, ›, "?", "Nova consulta" e, depois, a faixa de dias.
   2. **Nome e papel:** texto visível e nome acessível "Nova consulta" (o mesmo texto, WCAG 2.5.3), sem ícone, com `aria-haspopup="dialog"`. Estilo de botão principal (`primaryButtonClass`); é o único botão principal da tela fora dos diálogos.
@@ -800,7 +800,7 @@ Termos usados aqui:
 ## D-53. Controle "Semana | Mês" no cabeçalho
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Amplia a D-48, itens 1, 3 e 4 (o controle entra antes de ‹ Hoje ›).
+- **Situação:** Pendente de aval. Amplia a D-48, itens 1, 3 e 4 (o controle entra antes de ‹ Hoje ›). O item 5 (linhas do celular) foi ajustado pela D-58 (2026-12-22).
 - **Decisão:**
   1. **Padrão:** um grupo (`role="group"`, nome "Visão da agenda") com dois botões, "Semana" e "Mês", com `aria-pressed` (`true` no da visão atual). O texto visível é o nome acessível. São duas paradas de Tab. Clique, Enter ou Espaço no outro botão trocam a visão (D-49, item 3); no botão já pressionado, nada acontece. O foco fica no botão usado.
   2. **Por que não `radiogroup` nem abas:** um rádio nativo é um `input`, e com o foco nele os atalhos deixam de valer (D-38, item 1). Num grupo de rádios, as setas trocam a escolha, então cada seta trocaria a visão (com busca e entrada no histórico) e disputaria ← e → com os atalhos. Abas pedem um painel de conteúdo e as mesmas setas. Botões com `aria-pressed` são o padrão que a faixa de dias já usa (`docs/design/agenda.md`) e não disputam nenhuma tecla.
@@ -833,7 +833,7 @@ Termos usados aqui:
 ## D-55. Celular abaixo de 760 px: lista dos dias com consultas
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Substituída pela D-57 (2026-12-22, issue #59). O texto abaixo fica só como histórico.
 - **Decisão:**
   1. Abaixo de 760 px (D-30), no lugar da grade aparece uma lista (`ul`) só com os dias **do mês** (não os das pontas) que têm contagem maior que zero (D-50, item 2), em ordem de data.
   2. Cada item é um botão na largura toda, com pelo menos 44 px de altura: à esquerda o dia da semana por extenso e o número ("Quarta, 16"; o mês está no título do card), com "HOJE" quando for hoje e o nome do feriado abaixo, quando houver; à direita a contagem ("4 consultas"). O nome acessível é o da célula (D-50, item 7): começa pelo texto visível e um pedaço só para leitor de tela completa o mês ("Quarta, 16 de dezembro, 4 consultas", WCAG 2.5.3). O efeito é o mesmo (D-49, item 5). Antes o item mostrava "qua, 16 dez", que não estava no nome (revisão de QA, 2026-12-22).
@@ -857,3 +857,48 @@ Termos usados aqui:
 - **Motivo:** a grade é feita de semanas que chegam e falham sozinhas (D-54). Mostrar o que já chegou e marcar só o que faltou é o mesmo que a faixa faz com "…" e "—". Um total com uma semana faltando estaria errado, por isso ele só aparece completo. O anúncio repete a forma da frase da semana ("N consultas em ..."), que quem usa leitor de tela já conhece.
 - **Impacto no código:** textos novos em `lib/agenda-view.ts`, ao lado de `listAnnouncement`. O "Tentar de novo" busca de novo só as consultas com erro.
 - **Impacto nos testes:** CA-234 e CA-243 a CA-245 (história 05).
+
+## D-57. Celular: calendário do mês em grade de 7 colunas
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval. Substitui a D-55 (issue #59). Nos itens 1 e 3 da D-56, "no celular" passa a valer o que está no item 6 daqui.
+- **Decisão:**
+  1. **Uma grade só:** abaixo de 760 px aparece a mesma grade do desktop (D-50, D-52), com `role="grid"`, linhas, `gridcell` com botão, tabindex móvel e as mesmas teclas. A lista dos dias com consultas deixa de existir.
+     1a. **Integrado à tela (2026-12-22, pedido da usuária):** no celular o calendário não fica dentro de um card. Título, total, grade e legenda ficam direto no fundo da página, sem borda, sem fundo branco e sem linhas de tabela entre os dias. Os dias fechados ganham um fundo `line-2` suave e arredondado. No desktop continua o card.
+  2. **Cabeçalho dos dias:** visível "S T Q Q S S D", de segunda a domingo (D-05), a mesma ordem do desktop. O pedido da issue escreveu as iniciais como "D S T Q Q S S"; começar no domingo mudaria a semana do projeto inteiro (D-05), as linhas da grade e Home e End, e não foi feito. As letras são `aria-hidden`; o nome do `columnheader` é o dia por extenso, em `sr-only` ("Segunda"), como hoje. Sem `abbr`. A WCAG 2.5.3 não se aplica ao cabeçalho, que não é um controle.
+  3. **Célula:** número do dia e, embaixo, a contagem só em algarismo ("4"), num selo, para não se confundir com a data. Zero não mostra nada; "…" carregando; "—" sem dados. Hoje: número dentro de um círculo preenchido. Domingo e feriado: fundo `line-2`; o feriado do mês também tem o número com sublinhado tracejado (item 4). Outro mês: número e contagem em `muted`, sem negrito e sem selo. O nome acessível não muda (D-50, item 7) e contém o que se vê (WCAG 2.5.3).
+  4. **Nome do feriado:** não cabe em 41 px. Fica fora da vista na célula (continua no nome) e aparece numa lista curta abaixo da grade, só no celular, com os feriados do mês: "25 · Natal". O sublinhado tracejado do item 3 fica só nos feriados do mês, os mesmos da legenda; o feriado de um dia de outro mês (1º de janeiro na grade de dezembro) tem o fundo de dia fechado, sem sublinhado, e o nome acessível continua dizendo "feriado: {nome}".
+  5. **Alvo de toque:** linhas e colunas sem `gap` e sem margem interna da grade, células com pelo menos 52 px de altura. A 320 px cada coluna tem cerca de 41 px: passa na WCAG 2.5.8 (mínimo de 24×24) e fica abaixo dos 44 px de largura da D-30, item 3. É uma exceção à D-30, só para os dias do mês: 7 colunas de 44 px mais as margens da página pedem 338 px. A partir dessa largura (375 px, por exemplo) as células têm 44 px ou mais nos dois sentidos.
+  6. **Carregando, vazio e erro:** iguais aos do desktop. "…" em cada dia, sem linhas-esqueleto; mês sem consultas com o texto no cabeçalho do card, sem o bloco com "○"; bloco de erro acima da grade.
+  7. **Abrir um dia:** todos os dias abrem, com ou sem consulta, inclusive os de outro mês e os fechados. Vale a D-49, item 5: a visão da semana com o dia selecionado, a lista dele (ou o vazio) e o foco no título do card do dia (D-52, item 7), que rola para a vista.
+- **Motivo:** a dona do projeto pediu a visão de um calendário. A grade mostra a forma do mês e deixa abrir um dia vazio, o que a lista da D-55 não fazia. Um algarismo diz quanto o dia está cheio; um ponto diria só se há consulta. Zerar o `gap` dá a cada coluna toda a largura disponível sem rolagem horizontal (D-30, WCAG 1.4.10).
+- **Consequência que aceitamos:** a 320 px os dias têm uns 41 px de largura, e o nome do feriado não fica dentro da célula.
+- **Impacto no código:** em `MonthView`, a grade deixa de ser `hidden desktop:flex`; saem `MonthListItem`, a lista, o esqueleto e o vazio do celular; `monthDaysWithAppointments` e a prop `listDays` ficam sem uso e saem. Classes do celular em `docs/design/visao-do-mes.md`. Nenhum token novo.
+- **Impacto nos testes:** CA-250 a CA-253 (história 05). CA-246 é substituído.
+
+## D-58. Cabeçalho compacto no celular
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval. Substitui o item 4 da D-48 e ajusta o item 5 da D-53 (issue #60).
+- **Decisão:**
+  1. Só abaixo de 760 px. O desktop não muda.
+  2. **Sobretítulo** "Painel · Agenda" não aparece. O título continua em `text-title-mobile`.
+  3. **Linhas, de cima para baixo:** título; "Semana | Mês" na largura toda; ‹ Hoje › alinhados à esquerda, com o "?" na borda direita; intervalo de datas à esquerda, com "Nova consulta" à direita na mesma linha.
+  4. A ordem do DOM e do Tab não muda (D-48, item 1; D-53, item 3) e é a mesma da leitura na tela.
+  5. Todos os botões com pelo menos 44×44 px, 8 px entre as linhas e nada rolando na horizontal a 320 px.
+  6. **Altura** a 375 px: o `header` passa de cerca de 218 px para cerca de 184 px (28 do título, três linhas de 44 e três espaços de 8), no máximo 190 px.
+- **Motivo:** o sobretítulo repete o título, e o intervalo não precisa de uma linha só para ele. "Semana | Mês" e ‹ Hoje › com "?" na mesma linha pedem cerca de 342 px, mais que os 292 px de conteúdo a 320 px. Um título menor pouparia menos de 8 px e perderia a hierarquia. O intervalo mais longo ("fevereiro de 2027") e "Nova consulta" cabem juntos a 320 px.
+- **Impacto no código:** classes em `AgendaScreen` e `WeekNav`, descritas em `docs/design/visao-do-mes.md`.
+- **Impacto nos testes:** CA-254 e CA-255; mudam as medidas de CA-224 em `e2e/nova-consulta.spec.ts`.
+
+## D-59. Dados de exemplo sem consultas em dia fechado
+
+- **Data:** 2026-12-22
+- **Situação:** Pendente de aval (issue #60).
+- **Decisão:**
+  1. `data/seed.ts` não gera consulta em domingo nem em feriado (`isClinicClosed`, D-12).
+  2. Dias úteis abertos passam a ter de 3 a 4 consultas (antes, de 2 a 4). Sábado continua com 0 a 2.
+  3. O seed continua determinístico para a mesma data de referência, com pelo menos 30 consultas e os status da D-10.
+- **Motivo:** o Natal aparecia com consultas, o que contradiz a D-12. As três semanas têm 15 dias úteis, e no pior caso 3 deles são feriado: Sexta-feira Santa, Tiradentes e Dia do Trabalho, quando a Páscoa cai em meados de abril (as três semanas a partir de 14/04/2025, por exemplo). Os três feriados de novembro nunca caem todos em dia útil na mesma janela, e o Natal com o 1º de janeiro dá 2. Com 2 consultas no mínimo por dia útil, a garantia cairia para 24 (12 × 2), abaixo das 30; com 3, ficam 36 (12 × 3).
+- **Impacto no código:** só `data/seed.ts`, incluindo os comentários. A API fake e a regra de criar consulta não mudam.
+- **Impacto nos testes:** CA-256. Como a sequência do gerador muda, testes que dependem de um paciente, horário ou contagem do seed precisam trocar o valor esperado, sem afrouxar a asserção.

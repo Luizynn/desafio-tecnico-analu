@@ -17,8 +17,6 @@
  *  - dayCountsForMonth(day, weekData, professionalId): Record<DayKey, DayCount>
  *      A contagem de `countByDayForMonth` nas semanas que chegaram; 'loading'
  *      e 'unavailable' nos dias das semanas que carregam ou falharam.
- *  - monthDaysWithAppointments(month, countOf): DayKey[]
- *      Dias do mês (sem as pontas) com contagem maior que zero (D-55).
  *  - monthGridTarget(month, focused, event): MonthGridTarget | null
  *      `month` é qualquer dia do mês mostrado; `event` é
  *      { key, ctrlKey, altKey, metaKey }.
@@ -40,12 +38,11 @@
  * A URL e os textos estão em month-url.test.ts.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { DayCount } from '@/lib/agenda-view'
 import {
   countByDayForMonth,
   dayCountsForMonth,
-  monthDaysWithAppointments,
   monthGridTarget,
+  monthHolidays,
   monthTotal,
   type MonthWeekData,
 } from '@/lib/month-view'
@@ -239,40 +236,52 @@ describe('contagem com o estado de cada semana (CA-243, CA-244; D-56)', () => {
   )
 })
 
-describe('dias da lista do celular (CA-246; D-55, item 1)', () => {
-  const counts: Record<string, DayCount> = {
-    '2026-11-30': 3,
-    '2026-12-16': 4,
-    '2026-12-17': 0,
-    '2026-12-18': 1,
-    '2026-12-22': 'loading',
-    '2026-12-23': 'unavailable',
-    '2026-12-31': 2,
-    '2027-01-02': 5,
-  }
-  const countOf = (day: string): DayCount => counts[day] ?? 0
-
-  it('só os dias do mês com contagem maior que zero, em ordem de data', () => {
-    expect(monthDaysWithAppointments('2026-12-18', countOf)).toEqual([
-      '2026-12-16',
-      '2026-12-18',
-      '2026-12-31',
+describe('feriados do mês para a legenda do celular (CA-251; D-57, item 4)', () => {
+  it('novembro tem três feriados, em ordem de data', () => {
+    expect(monthHolidays('2026-11-18')).toEqual([
+      { day: '2026-11-02', name: 'Finados' },
+      { day: '2026-11-15', name: 'Proclamação da República' },
+      {
+        day: '2026-11-20',
+        name: 'Dia Nacional de Zumbi e da Consciência Negra',
+      },
     ])
   })
 
-  it('as pontas da grade entram no mês delas', () => {
-    expect(monthDaysWithAppointments('2027-01-10', countOf)).toEqual([
-      '2027-01-02',
+  it.each([
+    // Páscoa em 5 de abril de 2026: a Sexta-feira Santa vem antes de Tiradentes.
+    [
+      '2026-04-30',
+      [
+        { day: '2026-04-03', name: 'Sexta-feira Santa' },
+        { day: '2026-04-21', name: 'Tiradentes' },
+      ],
+    ],
+    // Páscoa em 28 de março de 2027: a Sexta-feira Santa cai em março.
+    ['2027-03-01', [{ day: '2027-03-26', name: 'Sexta-feira Santa' }]],
+    ['2027-04-15', [{ day: '2027-04-21', name: 'Tiradentes' }]],
+  ])('Sexta-feira Santa calculada no mês de %s', (month, holidays) => {
+    expect(monthHolidays(month)).toEqual(holidays)
+  })
+
+  it('não traz os feriados dos dias de outro mês nas pontas da grade', () => {
+    // A grade de dezembro de 2026 vai até domingo 03/01/2027, com o 1º de
+    // janeiro; a de janeiro de 2027 não tem feriado nas pontas.
+    expect(monthWeeks('2026-12-01').at(-1)).toBe('2026-12-28')
+    expect(monthHolidays('2026-12-01')).toEqual([
+      { day: '2026-12-25', name: 'Natal' },
+    ])
+    expect(monthHolidays('2027-01-31')).toEqual([
+      { day: '2027-01-01', name: 'Confraternização Universal' },
     ])
   })
 
-  it('mês sem consultas, ou ainda sem números, dá lista vazia', () => {
-    expect(monthDaysWithAppointments('2027-03-01', countOf)).toEqual([])
-    expect(monthDaysWithAppointments('2026-12-18', () => 'loading')).toEqual([])
-    expect(
-      monthDaysWithAppointments('2026-12-18', () => 'unavailable'),
-    ).toEqual([])
-  })
+  it.each(['2027-02-01', '2027-02-28', '2026-02-14'])(
+    'fevereiro de %s não tem feriado',
+    (month) => {
+      expect(monthHolidays(month)).toEqual([])
+    },
+  )
 })
 
 describe('teclado da grade (CA-235, CA-236, CA-247; D-52)', () => {
