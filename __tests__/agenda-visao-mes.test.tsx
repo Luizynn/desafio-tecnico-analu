@@ -1117,6 +1117,40 @@ describe('erro numa semana (CA-244)', () => {
     ).toBeInTheDocument()
   })
 
+  it('"Tentar de novo" que dá certo leva o foco ao título do card (D-52, item 5)', async () => {
+    const { api, state } = failingWeek()
+    const { user } = setup(MONTH, api)
+    const retry = within(await screen.findByRole('alert')).getByRole('button', {
+      name: 'Tentar de novo',
+    })
+    state.failing = false
+    await user.click(retry)
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    )
+    expect(title()).toHaveTextContent('Consultas · dezembro de 2026')
+    expect(title()).toHaveFocus()
+  })
+
+  it('"Tentar de novo" que falha de novo deixa o foco no botão', async () => {
+    const { api, listAppointments } = failingWeek()
+    const { user } = setup(MONTH, api)
+    const retry = within(await screen.findByRole('alert')).getByRole('button', {
+      name: 'Tentar de novo',
+    })
+    listAppointments.mockClear()
+    await user.click(retry)
+    await waitFor(() =>
+      expect(listAppointments).toHaveBeenCalledWith('2026-12-21'),
+    )
+    // Espera a nova falha chegar à tela: o alerta e o botão continuam.
+    await act(async () => {
+      await listAppointments.mock.results[0].value.catch(() => undefined)
+    })
+    expect(screen.getByRole('alert')).toContainElement(retry)
+    expect(retry).toHaveFocus()
+  })
+
   it('um dia da semana com erro ainda abre e tenta de novo', async () => {
     const { api, listAppointments } = failingWeek()
     const { user, lastUrl } = setup(MONTH, api)

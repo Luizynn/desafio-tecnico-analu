@@ -69,6 +69,114 @@ async function box(locator: Locator) {
   return result!
 }
 
+/** Um pedaço de texto que se vê num botão (um nó de texto). */
+interface VisiblePiece {
+  readonly text: string
+  /** Dentro de um elemento cortado com reticências de propósito (feriado). */
+  readonly truncated: boolean
+  /** Passa da área de conteúdo do botão, ou da caixa que o contém. */
+  readonly overflows: boolean
+}
+
+/**
+ * Os pedaços de texto que se veem em cada botão, na ordem do DOM: sem os
+ * `sr-only` (absolutos, recortados em 1 px) e sem o que está escondido. Cada
+ * um diz se passa da área de conteúdo do botão (a caixa sem borda e sem
+ * padding) ou se a caixa de bloco que o contém rola (`scrollWidth`).
+ */
+async function visiblePieces(buttons: Locator): Promise<VisiblePiece[][]> {
+  return buttons.evaluateAll((elements) =>
+    elements.map((button) => {
+      const hidden = (element: Element) => {
+        for (
+          let node: Element | null = element;
+          node && node !== button.parentElement;
+          node = node.parentElement
+        ) {
+          const style = getComputedStyle(node)
+          if (style.display === 'none' || style.visibility === 'hidden') {
+            return true
+          }
+          if (
+            style.position === 'absolute' &&
+            node.getBoundingClientRect().width <= 1
+          ) {
+            return true
+          }
+        }
+        return false
+      }
+      const truncated = (element: Element) => {
+        for (
+          let node: Element | null = element;
+          node && node !== button;
+          node = node.parentElement
+        ) {
+          if (getComputedStyle(node).textOverflow === 'ellipsis') return true
+        }
+        return false
+      }
+      const blockOf = (element: Element) => {
+        let node: Element = element
+        while (
+          node !== button &&
+          getComputedStyle(node).display.startsWith('inline')
+        ) {
+          node = node.parentElement!
+        }
+        return node
+      }
+      const style = getComputedStyle(button)
+      const outer = button.getBoundingClientRect()
+      const left =
+        outer.left +
+        parseFloat(style.borderLeftWidth) +
+        parseFloat(style.paddingLeft)
+      const right =
+        outer.right -
+        parseFloat(style.borderRightWidth) -
+        parseFloat(style.paddingRight)
+      const pieces: VisiblePiece[] = []
+      const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement!
+        const text = node.textContent?.trim() ?? ''
+        if (!text || hidden(parent)) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const rects = [...range.getClientRects()]
+        const block = blockOf(parent)
+        pieces.push({
+          text,
+          truncated: truncated(parent),
+          overflows:
+            rects.some((r) => r.left < left - 0.5 || r.right > right + 0.5) ||
+            block.scrollWidth > block.clientWidth,
+        })
+      }
+      return pieces
+    }),
+  )
+}
+
+/** Nome acessível do botão, como o Playwright o vê na árvore. */
+async function accessibleName(button: Locator) {
+  const match = /button "(.*)"/.exec(await button.ariaSnapshot())
+  expect(match).not.toBeNull()
+  return match![1]
+}
+
+/** Cada pedaço visível aparece no nome, na mesma ordem (WCAG 2.5.3). */
+function expectLabelInName(pieces: readonly VisiblePiece[], name: string) {
+  const lower = name.toLowerCase()
+  let from = 0
+  for (const piece of pieces) {
+    const at = lower.indexOf(piece.text.toLowerCase(), from)
+    expect(at, `"${piece.text}" no nome "${name}"`).toBeGreaterThanOrEqual(0)
+    from = at + piece.text.length
+  }
+}
+
 test.describe('desktop', () => {
   test.use({ viewport: { width: 1280, height: 720 } })
 
@@ -212,7 +320,16 @@ for (const width of [320, 375]) {
         expect(Number(match![1])).toBeGreaterThan(previous)
         previous = Number(match![1])
         sum += Number(match![2])
-        await expect(item).toContainText(/(seg|ter|qua|qui|sex|sáb), \d+ dez/)
+        // Vê-se "Quarta, 16"; o nome começa por esse texto e o completa
+        // com o mês (D-55, item 2; WCAG 2.5.3).
+        const [pieces] = await visiblePieces(item)
+        expect(pieces[0].text).toMatch(
+          /^(Segunda|Terça|Quarta|Quinta|Sexta|Sábado), \d+$/,
+        )
+        const name = await accessibleName(item)
+        expect(name.startsWith(`${pieces[0].text} de dezembro, `)).toBe(true)
+        expectLabelInName(pieces, name)
+        expect(pieces.filter((piece) => piece.overflows)).toEqual([])
         const size = await box(item)
         expect(size.height).toBeGreaterThanOrEqual(TOUCH)
         // A largura do card menos as duas bordas.
@@ -300,6 +417,37 @@ test('760 px: grade no lugar da lista, sem rolagem horizontal (CA-246)', async (
   await expect(dayList(page)).toHaveCount(0)
   await expectNoHorizontalScroll(page)
 })
+
+for (const width of [760, 800, 900]) {
+  test(`${width} px: nenhum texto de contagem passa da borda da célula (D-50, item 3)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/?visao=mes')
+    await monthReady(page)
+    const buttons = grid(page).getByRole('button')
+    const cells = await visiblePieces(buttons)
+    expect(cells).toHaveLength(35)
+    // O nome do feriado é cortado com reticências de propósito (spec).
+    const measured = cells.map((pieces) => pieces.filter((p) => !p.truncated))
+    const counts = measured
+      .flat()
+      .filter((piece) => /^\d+$|consultas?$/.test(piece.text))
+    // A grade tem número do dia e contagem: há o que medir.
+    expect(counts.length).toBeGreaterThan(35)
+    expect(
+      measured.flatMap((pieces, index) =>
+        pieces
+          .filter((piece) => piece.overflows)
+          .map((piece) => `célula ${index + 1}: "${piece.text}"`),
+      ),
+    ).toEqual([])
+    // O que se vê (só o número, na célula estreita) continua no nome.
+    for (let i = 0; i < cells.length; i += 1) {
+      expectLabelInName(cells[i], await accessibleName(buttons.nth(i)))
+    }
+  })
+}
 
 for (const width of [760, 900, 1280]) {
   test(`mês a ${width} px: ‹ Hoje ›, intervalo, "?" e "Nova consulta" na mesma linha (D-53)`, async ({

@@ -57,7 +57,12 @@ import type { AgendaApi } from '@/lib/api'
 import { countByDayForStrip, filterAppointments } from '@/lib/filters'
 import type { Clock } from '@/lib/clock'
 import type { Shortcut } from '@/lib/keyboard-shortcuts'
-import { monthTotal } from '@/lib/month-view'
+import {
+  dayCountsForMonth,
+  monthDaysWithAppointments,
+  monthTotal,
+  type MonthWeekData,
+} from '@/lib/month-view'
 import {
   initialNewAppointmentValues,
   type NewAppointmentInput,
@@ -370,24 +375,22 @@ export function AgendaScreen({
     : monthLoading
       ? 'loading'
       : 'ready'
-  // Contagem de cada dia da grade, pela regra da faixa aplicada a cada semana
-  // (D-50, item 2): "…" na semana que carrega e "—" na que falhou.
-  const monthCounts = new Map<DayKey, DayCount>()
-  gridWeeks.forEach((week, index) => {
-    const query = monthQueries[index]
-    const weekCounts =
-      query?.data && countByDayForStrip(query.data, week, params.professionalId)
-    for (const day of weekDays(week)) {
-      monthCounts.set(
-        day,
-        weekCounts
-          ? weekCounts[day]
-          : query?.isError
-            ? 'unavailable'
-            : 'loading',
+  // Contagem de cada dia da grade (D-50, item 2): "…" na semana que carrega e
+  // "—" na que falhou. A regra está em `dayCountsForMonth`.
+  const monthWeekData = new Map<DayKey, MonthWeekData>(
+    gridWeeks.map((week, index) => {
+      const query = monthQueries[index]
+      return [week, query?.data ?? (query?.isError ? 'unavailable' : 'loading')]
+    }),
+  )
+  const monthCounts = isMonthView
+    ? dayCountsForMonth(
+        params.day,
+        (week) => monthWeekData.get(week) ?? 'loading',
+        params.professionalId,
       )
-    }
-  })
+    : {}
+  const monthCountOf = (day: DayKey): DayCount => monthCounts[day] ?? 'loading'
   // O total só aparece com todas as semanas (D-50, item 5).
   const monthTotalCount =
     isMonthView && monthStatus === 'ready'
@@ -403,6 +406,29 @@ export function AgendaScreen({
   const [gridFocusRequest, setGridFocusRequest] = useState<DayKey | null>(null)
 
   const titleRef = useRef<HTMLHeadingElement>(null)
+
+  // "Tentar de novo" com o foco: o botão some quando a busca volta a andar
+  // (semana: o card passa a carregar) ou dá certo (mês: o alerta sai). O foco
+  // estava nele e cairia no corpo da página; vai para o título do card, o
+  // destino de sempre quando o foco se perde (D-40, item 1; D-52, item 5).
+  // Se a busca falha de novo no mês, o botão fica e o foco também.
+  const retryButton = useRef<HTMLElement | null>(null)
+  function watchRetryButton(button: HTMLElement) {
+    retryButton.current = document.activeElement === button ? button : null
+  }
+  useEffect(() => {
+    const button = retryButton.current
+    if (!button) return
+    if (button.isConnected) {
+      // Quem tirou o foco do botão já escolheu outro lugar.
+      if (document.activeElement !== button) retryButton.current = null
+      return
+    }
+    retryButton.current = null
+    const active = document.activeElement
+    if (!active || active === document.body) titleRef.current?.focus()
+  })
+
   const [feedback, setFeedback] = useState<ActionFeedback | null>(null)
   const feedbackCount = useRef(0)
   const viewKey = viewKeyOf(params)
@@ -1293,7 +1319,8 @@ export function AgendaScreen({
           title={formatMonthTitle(params.day)}
           status={monthStatus}
           busy={monthLoading}
-          countOf={(day) => monthCounts.get(day) ?? 'loading'}
+          countOf={monthCountOf}
+          listDays={monthDaysWithAppointments(params.day, monthCountOf)}
           totalText={monthTotalCount ? formatMonthTotal(monthTotalCount) : null}
           emptyText={
             monthTotalCount === 0
@@ -1309,7 +1336,8 @@ export function AgendaScreen({
           onFocusRequestDone={() => setGridFocusRequest(null)}
           onOpenDay={openDay}
           onMonthStep={goToMonthFromGrid}
-          onRetry={() => {
+          onRetry={(button) => {
+            watchRetryButton(button)
             // Só as semanas que falharam (D-56, item 2).
             for (const query of monthQueries) {
               if (query.data === undefined && query.isError) {
@@ -1326,7 +1354,10 @@ export function AgendaScreen({
           professionalsById={professionalsById}
           isPastTagShown={(appointment) => showsPastTag(appointment, now)}
           onClearFilters={() => change(clearFilters)}
-          onRetry={() => void appointmentsQuery.refetch()}
+          onRetry={(button) => {
+            watchRetryButton(button)
+            void appointmentsQuery.refetch()
+          }}
           titleRef={titleRef}
           getNow={getNow}
           isPending={(appointment) => pendingIds.has(appointment.id)}

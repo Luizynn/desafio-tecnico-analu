@@ -23,7 +23,8 @@ interface AppointmentListProps {
   readonly professionalsById: ReadonlyMap<string, Professional>
   readonly isPastTagShown: (appointment: Appointment) => boolean
   readonly onClearFilters: () => void
-  readonly onRetry: () => void
+  /** "Tentar de novo"; recebe o botão, para a tela cuidar do foco quando ele sumir. */
+  readonly onRetry: (button: HTMLElement) => void
   /** Título do card; recebe o foco quando a lista fica vazia após uma ação (D-19). */
   readonly titleRef?: Ref<HTMLHeadingElement>
   readonly getNow: Clock
@@ -176,7 +177,11 @@ function EmptyBlock({
   )
 }
 
-function ErrorBlock({ onRetry }: { onRetry: () => void }) {
+function ErrorBlock({
+  onRetry,
+}: {
+  readonly onRetry: (button: HTMLElement) => void
+}) {
   return (
     <div
       role="alert"
@@ -190,7 +195,7 @@ function ErrorBlock({ onRetry }: { onRetry: () => void }) {
       <button
         type="button"
         className={`${secondaryButtonClass} mt-3`}
-        onClick={onRetry}
+        onClick={(event) => onRetry(event.currentTarget)}
       >
         Tentar de novo
       </button>

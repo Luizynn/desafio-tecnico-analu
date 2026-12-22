@@ -5,10 +5,13 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  appointmentNoun,
+  formatAppointmentCount,
   formatEmptyMonth,
   formatMonthDayName,
   formatMonthLabel,
   formatMonthTotal,
+  formatWeekdayAndDay,
   monthAnnouncement,
   showAppointmentParams,
   type DayCount,
@@ -178,6 +181,24 @@ describe('textos do mês (CA-247; D-50, D-56)', () => {
     [5, '5 consultas no mês'],
   ])('total %i: "%s"', (total, text) => {
     expect(formatMonthTotal(total)).toBe(text)
+  })
+
+  it.each([
+    ['2026-12-16', 'Quarta, 16'],
+    ['2026-12-21', 'Segunda, 21'],
+    ['2026-12-05', 'Sábado, 5'],
+    ['2027-01-01', 'Sexta, 1'],
+  ])('dia da lista do celular: %s é "%s"', (day, text) => {
+    expect(formatWeekdayAndDay(day)).toBe(text)
+  })
+
+  it.each([
+    [1, 'consulta', '1 consulta'],
+    [2, 'consultas', '2 consultas'],
+    [12, 'consultas', '12 consultas'],
+  ])('palavra da contagem de %i: "%s"', (count, noun, text) => {
+    expect(appointmentNoun(count)).toBe(noun)
+    expect(formatAppointmentCount(count)).toBe(text)
   })
 
   it('mês vazio, sem e com profissional', () => {

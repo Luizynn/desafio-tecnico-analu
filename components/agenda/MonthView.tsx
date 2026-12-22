@@ -15,11 +15,11 @@ import {
   type RefObject,
 } from 'react'
 import {
+  appointmentNoun,
   dayOfMonthLabel,
   formatAppointmentCount,
   formatDayCountSpoken,
-  formatDayLong,
-  formatDayShort,
+  formatWeekdayAndDay,
   monthLong,
   weekdayLong,
   weekdayShort,
@@ -47,6 +47,8 @@ interface MonthCardProps {
   readonly busy: boolean
   /** Contagem de cada dia da grade (D-50, itens 2 e 3). */
   readonly countOf: (day: DayKey) => DayCount
+  /** Dias da lista do celular (`monthDaysWithAppointments`, D-55, item 1). */
+  readonly listDays: readonly DayKey[]
   /** "5 consultas no mês"; `null` enquanto o total não está completo. */
   readonly totalText: string | null
   /** Texto do mês sem consultas (D-56, item 3); `null` quando há consultas. */
@@ -65,8 +67,11 @@ interface MonthCardProps {
   readonly onOpenDay: (day: DayKey, button: HTMLElement) => void
   /** PageUp e PageDown: troca de mês e foca `day` no mês novo. */
   readonly onMonthStep: (step: -1 | 1, day: DayKey) => void
-  /** "Tentar de novo": busca de novo só as semanas que falharam. */
-  readonly onRetry: () => void
+  /**
+   * "Tentar de novo": busca de novo só as semanas que falharam. Recebe o
+   * botão, para a tela levar o foco ao título quando ele sumir (D-56, item 2).
+   */
+  readonly onRetry: (button: HTMLElement) => void
 }
 
 export function MonthCard({
@@ -77,6 +82,7 @@ export function MonthCard({
   status,
   busy,
   countOf,
+  listDays,
   totalText,
   emptyText,
   titleRef,
@@ -88,12 +94,6 @@ export function MonthCard({
   onRetry,
 }: MonthCardProps) {
   const titleId = useId()
-  const monthDaysWithCount = weeks
-    .flatMap((week) => weekDays(week))
-    .filter((day) => {
-      const count = countOf(day)
-      return isSameMonth(day, month) && typeof count === 'number' && count > 0
-    })
 
   return (
     <section
@@ -140,9 +140,9 @@ export function MonthCard({
           largura; `display: none` tira a outra da árvore de acessibilidade. */}
       <div className="desktop:hidden">
         {status === 'loading' && <SkeletonRows />}
-        {status === 'ready' && monthDaysWithCount.length > 0 && (
+        {status === 'ready' && listDays.length > 0 && (
           <ul aria-labelledby={titleId}>
-            {monthDaysWithCount.map((day) => (
+            {listDays.map((day) => (
               <MonthListItem
                 key={day}
                 day={day}
@@ -209,6 +209,37 @@ function CountText({
       visible={visibleCount(count)}
       spoken={`${formatDayCountSpoken(count)}${more ? ',' : ''}`}
     />
+  )
+}
+
+/**
+ * Contagem da célula da grade. Na célula estreita (conteúdo com menos de
+ * 60 px, de 760 px até uns 880 px de janela), "consultas" não cabe na linha:
+ * aí só o número aparece, e a palavra some da vista pela consulta de contêiner
+ * do botão (`@container`). A leitura é sempre a versão falada inteira
+ * ("4 consultas"), que contém o que se vê nas duas larguras (WCAG 2.5.3).
+ */
+function CellCountText({
+  count,
+  more,
+}: {
+  readonly count: DayCount
+  readonly more: boolean
+}) {
+  if (typeof count !== 'number' || count === 0) {
+    return <CountText count={count} more={more} />
+  }
+  return (
+    <>
+      <span aria-hidden="true">
+        {count}
+        <span className="@max-[3.75rem]:hidden"> {appointmentNoun(count)}</span>
+      </span>
+      <span className="sr-only">
+        {formatDayCountSpoken(count)}
+        {more ? ',' : ''}
+      </span>
+    </>
   )
 }
 
@@ -391,7 +422,7 @@ function MonthDayButton({
       onFocus={onFocus}
       onClick={(event) => onOpenDay(day, event.currentTarget)}
       className={[
-        'relative grid min-h-20 w-full grid-cols-[auto_minmax(0,1fr)] content-start items-baseline gap-x-1.5 gap-y-0.5 rounded-control border px-2 py-1.5 text-left hover:border-faint',
+        '@container relative grid min-h-20 w-full grid-cols-[auto_minmax(0,1fr)] content-start items-baseline gap-x-1.5 gap-y-0.5 rounded-control border px-2 py-1.5 text-left hover:border-faint',
         closed ? 'border-dashed bg-surface' : 'bg-card',
         isToday ? 'border-ink' : 'border-line',
       ].join(' ')}
@@ -410,7 +441,7 @@ function MonthDayButton({
           typeof count === 'number' && inMonth ? 'text-ink-2' : 'text-muted'
         }`}
       >
-        <CountText count={count} more={isToday || holiday !== undefined} />
+        <CellCountText count={count} more={isToday || holiday !== undefined} />
       </span>
       {isToday && (
         <>
@@ -435,9 +466,10 @@ function MonthDayButton({
 }
 
 /**
- * Item da lista do celular (D-55, item 2): "qua, 16 dez" e "4 consultas". O
- * nome é o da célula (D-50, item 7), montado do conteúdo como nela; o dia
- * curto visível dá lugar, na leitura, ao dia por extenso.
+ * Item da lista do celular (D-55, item 2): "Quarta, 16" e "4 consultas". O
+ * nome é o da célula (D-50, item 7), montado do conteúdo como nela: começa
+ * pelo texto visível ("Quarta, 16") e um pedaço `sr-only` completa o mês, que
+ * na tela já está no título do card (WCAG 2.5.3).
  */
 function MonthListItem({
   day,
@@ -460,13 +492,10 @@ function MonthListItem({
         onClick={(event) => onOpenDay(day, event.currentTarget)}
         className="relative grid min-h-touch w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-1.5 px-4 py-3 text-left hover:bg-line-2"
       >
-        <span
-          aria-hidden="true"
-          className="col-start-1 row-start-1 font-medium"
-        >
-          {formatDayShort(day)}
-        </span>
-        <span className="sr-only">{formatDayLong(day)},</span>{' '}
+        <span className="col-start-1 row-start-1 font-medium">
+          {formatWeekdayAndDay(day)}
+        </span>{' '}
+        <span className="sr-only">de {monthLong(day)},</span>{' '}
         <span className="col-start-3 row-span-2 row-start-1 pl-1.5 text-caption font-medium whitespace-nowrap text-ink-2">
           <CountText count={count} more={isToday || holiday !== undefined} />
         </span>
@@ -494,7 +523,11 @@ function MonthListItem({
 }
 
 /** Alguma semana falhou (D-56, item 2). Mesmas classes do erro do card do dia. */
-function MonthErrorBlock({ onRetry }: { readonly onRetry: () => void }) {
+function MonthErrorBlock({
+  onRetry,
+}: {
+  readonly onRetry: (button: HTMLElement) => void
+}) {
   return (
     <div
       role="alert"
@@ -510,7 +543,7 @@ function MonthErrorBlock({ onRetry }: { readonly onRetry: () => void }) {
       <button
         type="button"
         className={`${secondaryButtonClass} mt-3`}
-        onClick={onRetry}
+        onClick={(event) => onRetry(event.currentTarget)}
       >
         Tentar de novo
       </button>

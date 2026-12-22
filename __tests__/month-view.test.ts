@@ -14,6 +14,11 @@
  *      mesma regra da faixa (D-13).
  *  - monthTotal(appointments, day, professionalId): number
  *      Soma só os dias do mês de `day`.
+ *  - dayCountsForMonth(day, weekData, professionalId): Record<DayKey, DayCount>
+ *      A contagem de `countByDayForMonth` nas semanas que chegaram; 'loading'
+ *      e 'unavailable' nos dias das semanas que carregam ou falharam.
+ *  - monthDaysWithAppointments(month, countOf): DayKey[]
+ *      Dias do mês (sem as pontas) com contagem maior que zero (D-55).
  *  - monthGridTarget(month, focused, event): MonthGridTarget | null
  *      `month` é qualquer dia do mês mostrado; `event` é
  *      { key, ctrlKey, altKey, metaKey }.
@@ -35,10 +40,14 @@
  * A URL e os textos estão em month-url.test.ts.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { DayCount } from '@/lib/agenda-view'
 import {
   countByDayForMonth,
+  dayCountsForMonth,
+  monthDaysWithAppointments,
   monthGridTarget,
   monthTotal,
+  type MonthWeekData,
 } from '@/lib/month-view'
 import type { Appointment, Status } from '@/lib/types'
 import { monthWeeks, weekDays } from '@/lib/week'
@@ -167,6 +176,102 @@ describe('contagem por dia e total do mês (CA-230, CA-247; D-13)', () => {
 
   it('mês sem consultas tem total zero', () => {
     expect(monthTotal(appointments, '2027-03-01', 'all')).toBe(0)
+  })
+})
+
+describe('contagem com o estado de cada semana (CA-243, CA-244; D-56)', () => {
+  // Cada semana da grade de dezembro com as consultas dela, como no cache.
+  const weeks: Record<string, Appointment[]> = {
+    '2026-11-30': [appointment('nov', sp('2026-11-30T09:00'))],
+    '2026-12-14': [
+      appointment('a', sp('2026-12-16T08:30'), 'prof-1'),
+      appointment('b', sp('2026-12-16T09:00'), 'prof-2'),
+      appointment('cancelada', sp('2026-12-16T10:00'), 'prof-1', 'cancelled'),
+    ],
+    '2026-12-21': [appointment('vespera', sp('2026-12-24T09:00'), 'prof-2')],
+    '2026-12-28': [appointment('jan', sp('2027-01-02T09:00'))],
+  }
+  const byWeek = (week: string): MonthWeekData => weeks[week] ?? []
+  const appointments = Object.values(weeks).flat()
+
+  it('com todas as semanas, é a contagem de countByDayForMonth', () => {
+    const counts = dayCountsForMonth('2026-12-18', byWeek, 'all')
+    expect(counts).toEqual(
+      countByDayForMonth(appointments, '2026-12-18', 'all'),
+    )
+  })
+
+  it('semana que carrega dá "loading" e semana que falhou dá "unavailable"', () => {
+    const state: Record<string, MonthWeekData> = {
+      '2026-12-14': 'loading',
+      '2026-12-21': 'unavailable',
+    }
+    const counts = dayCountsForMonth(
+      '2026-12-18',
+      (week) => state[week] ?? byWeek(week),
+      'all',
+    )
+    expect(Object.keys(counts)).toEqual(
+      monthWeeks('2026-12-18').flatMap((week) => weekDays(week)),
+    )
+    for (const day of weekDays('2026-12-14')) {
+      expect(counts[day]).toBe('loading')
+    }
+    for (const day of weekDays('2026-12-21')) {
+      expect(counts[day]).toBe('unavailable')
+    }
+    expect(counts['2026-11-30']).toBe(1)
+    expect(counts['2026-12-01']).toBe(0)
+    expect(counts['2027-01-02']).toBe(1)
+  })
+
+  it.each([
+    ['all', 2, 1],
+    ['prof-1', 1, 0],
+    ['prof-2', 1, 1],
+  ])(
+    'filtro %s: dia 16 tem %i e dia 24 tem %i, sem as canceladas',
+    (professionalId, day16, day24) => {
+      const counts = dayCountsForMonth('2026-12-18', byWeek, professionalId)
+      expect(counts['2026-12-16']).toBe(day16)
+      expect(counts['2026-12-24']).toBe(day24)
+    },
+  )
+})
+
+describe('dias da lista do celular (CA-246; D-55, item 1)', () => {
+  const counts: Record<string, DayCount> = {
+    '2026-11-30': 3,
+    '2026-12-16': 4,
+    '2026-12-17': 0,
+    '2026-12-18': 1,
+    '2026-12-22': 'loading',
+    '2026-12-23': 'unavailable',
+    '2026-12-31': 2,
+    '2027-01-02': 5,
+  }
+  const countOf = (day: string): DayCount => counts[day] ?? 0
+
+  it('só os dias do mês com contagem maior que zero, em ordem de data', () => {
+    expect(monthDaysWithAppointments('2026-12-18', countOf)).toEqual([
+      '2026-12-16',
+      '2026-12-18',
+      '2026-12-31',
+    ])
+  })
+
+  it('as pontas da grade entram no mês delas', () => {
+    expect(monthDaysWithAppointments('2027-01-10', countOf)).toEqual([
+      '2027-01-02',
+    ])
+  })
+
+  it('mês sem consultas, ou ainda sem números, dá lista vazia', () => {
+    expect(monthDaysWithAppointments('2027-03-01', countOf)).toEqual([])
+    expect(monthDaysWithAppointments('2026-12-18', () => 'loading')).toEqual([])
+    expect(
+      monthDaysWithAppointments('2026-12-18', () => 'unavailable'),
+    ).toEqual([])
   })
 })
 

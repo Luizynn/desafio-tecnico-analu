@@ -98,16 +98,29 @@ export function formatListTitle(day: DayKey): string {
   return `Consultas · ${formatDayShort(day)}`
 }
 
+/**
+ * Dia da semana por extenso e número do dia: "Quarta, 16". Item da lista do
+ * mês no celular, onde o mês já está no título do card (D-55, item 2).
+ */
+export function formatWeekdayAndDay(day: DayKey): string {
+  return `${WEEKDAY_LONG[dayOfWeek(day)]}, ${dayParts(day).dayOfMonth}`
+}
+
 /** Dia por extenso para leitor de tela: "Quarta, 16 de dezembro". */
 export function formatDayLong(day: DayKey): string {
   const { dayOfMonth, monthIndex } = dayParts(day)
   return `${WEEKDAY_LONG[dayOfWeek(day)]}, ${dayOfMonth} de ${MONTH_LONG[monthIndex]}`
 }
 
+/** A palavra da contagem, no singular ou no plural: "consulta", "consultas". */
+export function appointmentNoun(count: number): 'consulta' | 'consultas' {
+  return count === 1 ? 'consulta' : 'consultas'
+}
+
 /** Contagem da faixa: "Nenhuma", "1 consulta", "8 consultas". */
 export function formatAppointmentCount(count: number): string {
   if (count === 0) return 'Nenhuma'
-  return count === 1 ? '1 consulta' : `${count} consultas`
+  return `${count} ${appointmentNoun(count)}`
 }
 
 /** Estado da contagem de um dia: o número, ou ainda carregando, ou sem dados (erro). */

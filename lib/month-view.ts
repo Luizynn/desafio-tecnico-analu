@@ -2,9 +2,12 @@
  * Regras da visão do mês (história 05, seção 5; D-50, D-52).
  *
  * Funções puras, sem React e sem relógio: a contagem de cada dia é a mesma da
- * faixa (D-13, `countByDayForStrip`), aplicada a cada semana da grade, e o
- * teclado da grade é uma tabela de "tecla e dia com foco" para "próximo foco".
+ * faixa (D-13, `countByDayForStrip`), aplicada a cada semana da grade e
+ * marcada com o estado da semana (carregando ou sem dados); a lista do
+ * celular sai dessa contagem; e o teclado da grade é uma tabela de "tecla e
+ * dia com foco" para "próximo foco".
  */
+import type { DayCount } from './agenda-view'
 import { countByDayForStrip, type AppointmentFilters } from './filters'
 import type { Appointment } from './types'
 import {
@@ -15,6 +18,7 @@ import {
   monthWeeks,
   startOfMonth,
   startOfWeek,
+  weekDays,
   type DayKey,
 } from './week'
 
@@ -50,6 +54,58 @@ export function monthTotal(
     if (isSameMonth(key, day)) total += count
   }
   return total
+}
+
+/**
+ * O que se sabe de uma semana da grade (D-54): as consultas dela, ou que ainda
+ * não chegou (`'loading'`), ou que a busca falhou sem dados (`'unavailable'`).
+ */
+export type MonthWeekData = readonly Appointment[] | 'loading' | 'unavailable'
+
+/**
+ * Contagem de cada dia da grade do mês de `day`, com o estado da semana dele
+ * (D-50, itens 2 e 3; D-56, itens 1 e 2): o número de `countByDayForMonth`
+ * nos dias das semanas que chegaram, `'loading'` nos da semana que ainda
+ * carrega e `'unavailable'` nos da semana que falhou. `weekData` recebe a
+ * segunda de cada linha da grade.
+ */
+export function dayCountsForMonth(
+  day: DayKey,
+  weekData: (weekStart: DayKey) => MonthWeekData,
+  professionalId: AppointmentFilters['professionalId'],
+): Record<DayKey, DayCount> {
+  const weeks = monthWeeks(day).map((week) => ({
+    week,
+    data: weekData(week),
+  }))
+  const loaded = weeks.flatMap(({ data }) =>
+    typeof data === 'string' ? [] : data,
+  )
+  const counts = countByDayForMonth(loaded, day, professionalId)
+  const result: Record<DayKey, DayCount> = {}
+  for (const { week, data } of weeks) {
+    for (const key of weekDays(week)) {
+      result[key] = typeof data === 'string' ? data : counts[key]
+    }
+  }
+  return result
+}
+
+/**
+ * Dias da lista do celular (D-55, item 1): só os do mês de `month` (sem as
+ * pontas da grade) com contagem maior que zero, em ordem de data. Dia que
+ * carrega ou sem dados não entra.
+ */
+export function monthDaysWithAppointments(
+  month: DayKey,
+  countOf: (day: DayKey) => DayCount,
+): DayKey[] {
+  return monthWeeks(month)
+    .flatMap((week) => weekDays(week))
+    .filter((day) => {
+      const count = countOf(day)
+      return isSameMonth(day, month) && typeof count === 'number' && count > 0
+    })
 }
 
 /** O que a grade precisa do `KeyboardEvent` (um `KeyboardEvent` serve). */
