@@ -1,5 +1,7 @@
 # Agenda com dropdown (Analu)
 
+**Versão publicada:** https://desafio-tecnico-analu.vercel.app
+
 ![Gravação da agenda usada só com o teclado: Tab até o botão ⋯ de uma consulta, Enter abre o menu de ações, as setas passam pelas ações habilitadas e a escolha muda o status da consulta na lista.](docs/gifs/menu-teclado.gif)
 
 Agenda semanal de uma clínica fictícia, com filtros guardados na URL e um menu de ações (⋯) por consulta feito do zero, acessível por teclado e leitor de tela.
@@ -389,5 +391,6 @@ Para conferir antes de enviar:
 
 - [ ] CI verde na `main` (lint, formatação, tipos, testes em 3 fusos, build e E2E).
 - [ ] Repositório público ou compartilhado com o avaliador.
+- [x] Versão publicada na Vercel, com o link no começo deste README.
 - [x] Link do protótipo no Figma Make na seção [Design](#design), aberto para qualquer pessoa com o link.
 - [ ] Decisões pendentes em `docs/decisoes.md` revistas (aprovar, mudar ou deixar como padrão).
