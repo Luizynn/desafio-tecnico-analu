@@ -59,7 +59,6 @@ import type { Clock } from '@/lib/clock'
 import type { Shortcut } from '@/lib/keyboard-shortcuts'
 import {
   dayCountsForMonth,
-  monthDaysWithAppointments,
   monthTotal,
   type MonthWeekData,
 } from '@/lib/month-view'
@@ -1187,7 +1186,8 @@ export function AgendaScreen({
       )}
       <header className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <div>
-          <p className={eyebrowClass}>
+          {/* No celular o sobretítulo sai: repete o título (D-58, item 2). */}
+          <p className={`${eyebrowClass} hidden desktop:block`}>
             <span aria-hidden="true" className="text-accent">
               —{' '}
             </span>
@@ -1202,13 +1202,16 @@ export function AgendaScreen({
             não cabem ao lado do título, descem juntas para a linha de baixo;
             se nem assim couberem (desktop estreito), o grupo fica numa linha
             acima da navegação, as duas alinhadas à direita. No celular, cada
-            parte ocupa a largura toda (D-53, item 5). */}
+            parte ocupa a largura toda (D-53, item 5; D-58, item 3). */}
         <div className="flex basis-full flex-wrap items-center justify-end gap-x-4 gap-y-2 desktop:ml-auto desktop:basis-auto">
           {/* Primeiro do bloco, antes de ‹ Hoje ›: decide o que eles fazem. */}
           <ViewSwitch view={view} onChange={switchView} />
-          {/* A navegação fica junta (D-48, item 3). No celular, o intervalo e
-              "Nova consulta" vão para linhas próprias dentro deste bloco. */}
-          <div className="flex basis-full flex-wrap items-center justify-end gap-x-4 gap-y-2 desktop:basis-auto desktop:flex-nowrap">
+          {/* A navegação fica junta (D-48, item 3). No celular é uma grade de
+              duas colunas e duas linhas (D-58, item 3): ‹ Hoje › à esquerda e
+              "?" à direita; embaixo, o intervalo à esquerda e "Nova consulta"
+              à direita. O intervalo e "Nova consulta" são `order-last`, então
+              descem para a segunda linha sem mudar a ordem do DOM e do Tab. */}
+          <div className="grid basis-full grid-cols-[1fr_auto] items-center gap-2 desktop:flex desktop:basis-auto desktop:flex-nowrap desktop:justify-end desktop:gap-x-4">
             <WeekNav
               unit={view}
               rangeLabel={
@@ -1228,22 +1231,23 @@ export function AgendaScreen({
               aria-label="Atalhos de teclado"
               aria-haspopup="dialog"
               title="Atalhos de teclado"
-              className={`${iconButtonClass} bg-card font-medium`}
+              className={`${iconButtonClass} justify-self-end bg-card font-medium`}
               onClick={openShortcutsHelp}
             >
               ?
             </button>
-            {/* Depois do "?" (D-48, item 1). No celular vai para uma linha própria,
-              de largura toda, abaixo do intervalo de datas (que também é
-              `order-last` e vem antes no DOM); no desktop fica na linha dos
-              botões. Só a ordem visual muda: o intervalo não recebe foco. */}
+            {/* Depois do "?" (D-48, item 1). No celular fica na linha do
+              intervalo de datas, encostado na borda direita (D-58, item 3; o
+              intervalo também é `order-last` e vem antes no DOM); no desktop
+              fica na linha dos botões. Só a ordem visual muda: o intervalo não
+              recebe foco. */}
             {canCreateAppointment && (
               <button
                 ref={newAppointmentButtonRef}
                 type="button"
                 aria-haspopup="dialog"
                 aria-disabled={!canOpenNewAppointment || undefined}
-                className={`${primaryButtonClass} order-last basis-full desktop:order-none desktop:basis-auto`}
+                className={`${primaryButtonClass} order-last justify-self-end max-desktop:whitespace-nowrap desktop:order-none`}
                 onClick={openNewAppointment}
               >
                 Nova consulta
@@ -1320,7 +1324,6 @@ export function AgendaScreen({
           status={monthStatus}
           busy={monthLoading}
           countOf={monthCountOf}
-          listDays={monthDaysWithAppointments(params.day, monthCountOf)}
           totalText={monthTotalCount ? formatMonthTotal(monthTotalCount) : null}
           emptyText={
             monthTotalCount === 0

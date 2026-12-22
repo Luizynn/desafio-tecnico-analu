@@ -4,13 +4,16 @@
  * `generateSeed(referenceDate)` gera sempre o mesmo resultado para a mesma data de
  * referência: usa um gerador pseudoaleatório (PRNG) com semente fixa e nunca lê o
  * relógio nem o fuso do processo. As consultas ficam espalhadas na semana anterior,
- * na atual e na seguinte (segunda a domingo, D-05), em horário comercial de São Paulo.
- * A conversão de fuso e o cálculo da semana vêm de `lib/`, os mesmos da agenda.
+ * na atual e na seguinte (segunda a domingo, D-05), em horário comercial de São Paulo,
+ * nunca em dia sem atendimento (domingo ou feriado, `isClinicClosed`, D-12 e D-59).
+ * A conversão de fuso, o cálculo da semana e os feriados vêm de `lib/`, os mesmos da
+ * agenda.
  *
  * Nomes e telefones são inventados. Os telefones seguem o padrão (11) 90000-00xx.
  */
 import { CLINIC_CLOSE_HOUR, CLINIC_OPEN_HOUR } from '@/lib/clinic-hours'
 import { fromClinicWallClock } from '@/lib/clinic-time'
+import { isClinicClosed } from '@/lib/holidays'
 import type { Appointment, Professional, Status } from '@/lib/types'
 import {
   addWeeks,
@@ -28,7 +31,6 @@ export interface Seed {
 const SEED = 20261218
 
 const SATURDAY_INDEX = 5
-const SUNDAY_INDEX = 6
 
 const PROFESSIONALS: readonly Professional[] = [
   { id: 'prof-1', name: 'Dra. Ana Exemplo', specialty: 'Clínica geral' },
@@ -149,17 +151,18 @@ export function generateSeed(referenceDate: Date): Seed {
     weekDays(weekStart).map((day, index) => ({
       day,
       isSaturday: index === SATURDAY_INDEX,
-      isSunday: index === SUNDAY_INDEX,
     })),
   )
 
   const slots: Slot[] = []
-  for (const { day, isSaturday, isSunday } of days) {
-    if (isSunday) continue // clínica fechada
+  for (const { day, isSaturday } of days) {
+    // Domingo e feriado: a clínica não atende (D-12), então nada é sorteado.
+    if (isClinicClosed(day)) continue
 
-    // Dias úteis têm de 2 a 4 consultas (3 semanas x 5 dias x 2 = 30 no mínimo);
-    // sábado tem de 0 a 2.
-    const count = isSaturday ? random.int(0, 2) : random.int(2, 4)
+    // Dias úteis abertos têm de 3 a 4 consultas e sábado, de 0 a 2 (D-59). Três
+    // semanas têm 15 dias úteis, e no máximo 3 deles caem em feriado (Finados, 15
+    // e 20 de novembro): com 3 consultas por dia útil, ficam pelo menos 36.
+    const count = isSaturday ? random.int(0, 2) : random.int(3, 4)
 
     // Cada consulta ocupa uma hora cheia diferente (8h a 17h) e dura no máximo
     // 60 minutos, então nunca há sobreposição e ninguém passa das 18h.
