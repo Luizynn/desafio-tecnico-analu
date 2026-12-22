@@ -271,3 +271,31 @@ for (const [name, width] of [
     await expectNoSeriousViolations()
   })
 }
+
+for (const width of [760, 900, 1280]) {
+  test(`desktop ${width} px: ‹, datas, "?" e "Nova consulta" na mesma linha (D-48, item 3)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await load(page)
+    await expectNoHorizontalScroll(page)
+    const header = page.getByRole('main').locator('header')
+    const controls = [
+      header.getByRole('button', { name: 'Semana anterior' }),
+      header.getByRole('button', { name: 'Hoje' }),
+      header.getByRole('button', { name: 'Próxima semana' }),
+      header.getByText(/^\d{1,2} \w{3} – \d{1,2} \w{3}$/),
+      header.getByRole('button', { name: 'Atalhos de teclado' }),
+      newButton(page),
+    ]
+    const centers: number[] = []
+    for (const control of controls) {
+      const box = await control.boundingBox()
+      expect(box, 'controle visível no cabeçalho').not.toBeNull()
+      centers.push(box!.y + box!.height / 2)
+    }
+    for (const center of centers) {
+      expect(Math.abs(center - centers[0])).toBeLessThanOrEqual(1)
+    }
+  })
+}

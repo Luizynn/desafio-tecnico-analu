@@ -1021,41 +1021,47 @@ export function AgendaScreen({
             Agenda da semana
           </h1>
         </div>
-        <WeekNav
-          rangeLabel={formatWeekRange(days)}
-          onPrevious={() => goToWeek(-1)}
-          onToday={() => goToWeek('today')}
-          onNext={() => goToWeek(1)}
-        />
-        {/* Depois de ‹ Hoje › e antes da faixa na ordem do Tab (D-41, item 1).
+        {/* Os controles ficam juntos: no desktop estreito (760 a ~1000 px) eles
+            descem em bloco para a linha de baixo, em vez de se separarem
+            (D-48, item 3). No celular, o intervalo e "Nova consulta" vão para
+            linhas próprias dentro deste bloco. */}
+        <div className="flex basis-full flex-wrap items-center justify-end gap-x-4 gap-y-2 desktop:ml-auto desktop:basis-auto desktop:flex-nowrap">
+          <WeekNav
+            rangeLabel={formatWeekRange(days)}
+            onPrevious={() => goToWeek(-1)}
+            onToday={() => goToWeek('today')}
+            onNext={() => goToWeek(1)}
+          />
+          {/* Depois de ‹ Hoje › e antes da faixa na ordem do Tab (D-41, item 1).
             Abre a ajuda mesmo com os atalhos desligados: é o caminho para religar. */}
-        <button
-          ref={shortcutsButtonRef}
-          type="button"
-          aria-label="Atalhos de teclado"
-          aria-haspopup="dialog"
-          title="Atalhos de teclado"
-          className={`${iconButtonClass} bg-card font-medium`}
-          onClick={openShortcutsHelp}
-        >
-          ?
-        </button>
-        {/* Depois do "?" (D-48, item 1). No celular vai para uma linha própria,
+          <button
+            ref={shortcutsButtonRef}
+            type="button"
+            aria-label="Atalhos de teclado"
+            aria-haspopup="dialog"
+            title="Atalhos de teclado"
+            className={`${iconButtonClass} bg-card font-medium`}
+            onClick={openShortcutsHelp}
+          >
+            ?
+          </button>
+          {/* Depois do "?" (D-48, item 1). No celular vai para uma linha própria,
             de largura toda, abaixo do intervalo de datas (que também é
             `order-last` e vem antes no DOM); no desktop fica na linha dos
             botões. Só a ordem visual muda: o intervalo não recebe foco. */}
-        {canCreateAppointment && (
-          <button
-            ref={newAppointmentButtonRef}
-            type="button"
-            aria-haspopup="dialog"
-            aria-disabled={!canOpenNewAppointment || undefined}
-            className={`${primaryButtonClass} order-last basis-full desktop:order-none desktop:basis-auto`}
-            onClick={openNewAppointment}
-          >
-            Nova consulta
-          </button>
-        )}
+          {canCreateAppointment && (
+            <button
+              ref={newAppointmentButtonRef}
+              type="button"
+              aria-haspopup="dialog"
+              aria-disabled={!canOpenNewAppointment || undefined}
+              className={`${primaryButtonClass} order-last basis-full desktop:order-none desktop:basis-auto`}
+              onClick={openNewAppointment}
+            >
+              Nova consulta
+            </button>
+          )}
+        </div>
       </header>
 
       <DayStrip

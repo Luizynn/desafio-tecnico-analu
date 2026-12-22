@@ -709,7 +709,7 @@ Termos usados aqui:
 - **Decisão:**
   1. **Ordem:** último item do cabeçalho, depois do botão "?" no DOM e na ordem do Tab: ‹, Hoje, ›, "?", "Nova consulta" e, depois, a faixa de dias.
   2. **Nome e papel:** texto visível e nome acessível "Nova consulta" (o mesmo texto, WCAG 2.5.3), sem ícone, com `aria-haspopup="dialog"`. Estilo de botão principal (`primaryButtonClass`); é o único botão principal da tela fora dos diálogos.
-  3. **Desktop** (760 px ou mais): na mesma linha de ‹ Hoje ›, do intervalo de datas e do "?", à direita, com a mesma altura.
+  3. **Desktop** (760 px ou mais): na mesma linha de ‹ Hoje ›, do intervalo de datas e do "?", à direita, com a mesma altura. Os controles ficam num bloco só: quando não cabem ao lado do título (de 760 a cerca de 1000 px), descem juntos para a linha de baixo, alinhados à direita, e nunca se separam.
   4. **Celular** (menos de 760 px, D-30): linha própria, largura toda e pelo menos 44 px de altura, logo abaixo da linha do intervalo de datas. Linhas, de cima para baixo: título; ‹ Hoje › e "?"; intervalo; "Nova consulta". O intervalo não recebe foco, então a ordem visual e a do Tab continuam iguais. A 320 px nada rola na horizontal.
   5. **Antes de os profissionais carregarem** (ou se a carga falhou), o botão fica com `aria-disabled="true"`, continua focável e não abre o modal.
   6. **Atalhos:** nenhum atalho novo. Com o modal aberto valem as regras gerais: nenhum atalho vale (D-38, item 3), e T, / e ? digitados em Paciente são texto (D-38, item 1). O painel de ajuda (D-41) não muda.
