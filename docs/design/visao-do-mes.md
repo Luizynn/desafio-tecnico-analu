@@ -136,7 +136,7 @@ PROFISSIONAL
 
 - **Grade:** `flex` em todas as larguras; `gap-0 p-0` no celular, nas linhas e na grade (`desktop:gap-1.5 desktop:p-3`).
 - **Cabeçalho dos dias:** um `aria-hidden` com "S", "T", "Q", "Q", "S", "S", "D" (`desktop:hidden`) e o "Seg" a "Dom" de hoje (`hidden desktop:inline`), mais o nome por extenso em `sr-only`. No celular, centralizado, `px-0 py-2`, `border-b border-line`.
-- **Célula:** botão `min-h-13` (52 px), conteúdo em coluna e centralizado, sem raio e sem borda própria no celular, só `border-r border-b border-line` (a sétima coluna sem a direita), para parecer uma tabela.
+- **Célula:** botão `min-h-[52px]` (com a raiz de 14 px, `min-h-13` daria só 45,5 px), conteúdo em coluna e centralizado, sem raio e sem borda própria no celular, só `border-r border-b border-line` (a sétima coluna sem a direita), para parecer uma tabela.
   1. Número (`text-body font-semibold`) numa caixa `size-6` centralizada. Hoje: `rounded-full bg-ink text-white` (16,95:1), no lugar do rótulo "HOJE" e da borda `ink`, que ficam só no desktop. A palavra "hoje" continua em `sr-only`.
   2. Contagem: só o algarismo (a palavra com `max-desktop:hidden`), em `rounded-tag bg-accent-soft px-1 text-caption font-medium text-accent-ink`. "…" e "—" sem selo, em `text-muted`. Zero: nada, mas a linha fica reservada para a altura não mudar.
   3. Feriado: nome com `max-desktop:sr-only`; número com `underline decoration-dashed underline-offset-4`.

@@ -78,7 +78,8 @@ Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do d
   - **Desfazer depois de cancelar (#38 a #40):** quando a API confirma o cancelamento, o aviso "Consulta de {paciente} cancelada." ganha o botão "Desfazer" (nome acessível "Desfazer cancelamento de {paciente}"). Sem prazo próprio: o botão vive o tempo do aviso e some ao trocar de dia, semana, filtro ou busca, ou quando outra mensagem substitui o aviso (D-34). O desfazer não é ação do menu nem otimista: a API fake guarda o status de antes de cada cancelamento e devolve a consulta a ele; enquanto isso, o botão mostra "Desfazendo…" e a linha "Salvando…". Deu certo: "Cancelamento desfeito. A consulta de {paciente} voltou para {status}." e o foco vai ao ⋯ da consulta (ou ao título do card). Falha simulada: alerta com o mesmo botão, para tentar de novo, e o foco nele. Recusa da API: o motivo, sem botão (D-35, D-36).
   - **Atalhos de teclado (#41 a #43):** ← e → trocam de semana, T vai para hoje, / leva à busca e ? abre a ajuda, que também abre pelo botão "?" do cabeçalho e tem a caixa para desligar os atalhos. Detalhes em [Atalhos de teclado](#atalhos-de-teclado) (D-37 a D-41).
   - **Nova consulta (#31 a #34):** o botão "Nova consulta" do cabeçalho abre um modal com Paciente, Profissional, Data e Horário; a consulta aparece na lista na hora (otimista) e, se a API falhar, sai da lista e o alerta oferece "Revisar". Detalhes em [Nova consulta](#nova-consulta) (D-42 a D-48).
-  - **Visão do mês (#50):** o controle "Semana | Mês" do cabeçalho troca a tela por um quadro do mês com quantas consultas cada dia tem (a mesma contagem da faixa); clicar num dia abre a semana com ele. A grade segue o padrão de grade do WAI-ARIA (uma parada de Tab, setas, Home, End, PageUp e PageDown) e, abaixo de 760 px, vira uma lista dos dias com consultas. Detalhes em [Visão do mês](#visão-do-mês) (D-49 a D-56).
+  - **Visão do mês (#50):** o controle "Semana | Mês" do cabeçalho troca a tela por um quadro do mês com quantas consultas cada dia tem (a mesma contagem da faixa); clicar num dia abre a semana com ele. A grade segue o padrão de grade do WAI-ARIA (uma parada de Tab, setas, Home, End, PageUp e PageDown) e, abaixo de 760 px, vira um calendário compacto de 7 colunas ("S T Q Q S S D") em que todo dia abre. Detalhes em [Visão do mês](#visão-do-mês) (D-49 a D-57).
+  - **Ajustes do celular (#60):** o cabeçalho ficou mais baixo (sem o sobretítulo e com o intervalo ao lado de "Nova consulta", D-58), e o seed não gera mais consulta em domingo nem em feriado (D-59).
 
 ## Regras do menu
 
@@ -154,15 +155,18 @@ Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código
 | D-45 | Validação em ordem, um erro por vez no campo; conflito conferido na tela com a semana em cache      | Pendente                      |
 | D-46 | Criação otimista; falha e recusa tiram a linha e o alerta oferece "Revisar"                         | Pendente                      |
 | D-47 | Depois de criar: filtros e tela não mudam, aviso com "Ver consulta" se ela não está na lista        | Pendente                      |
-| D-48 | Botão "Nova consulta" no fim do cabeçalho, depois do "?"; no celular em linha própria               | Pendente                      |
+| D-48 | Botão "Nova consulta" no fim do cabeçalho, depois do "?"; no celular ao lado do intervalo (D-58)    | Pendente                      |
 | D-49 | Visão do mês na URL com `visao=mes`; o mês vem do `dia`; trocar de mês vai ao dia 1 ou a hoje       | Pendente                      |
 | D-50 | Cada dia da grade mostra a contagem da faixa (D-13), hoje, domingo e feriado; total do mês          | Pendente                      |
 | D-51 | No mês saem faixa, lista, status e busca; fica o profissional; "Nova consulta" continua             | Pendente                      |
 | D-52 | Grade no padrão WAI-ARIA (tabindex móvel, setas, PageUp/PageDown); ← e → são da grade com foco nela | Pendente                      |
 | D-53 | Controle "Semana \| Mês" com dois botões `aria-pressed`, antes de ‹ Hoje ›                          | Pendente                      |
 | D-54 | O mês busca cada semana com a chave de cache da semana, sem método novo na API                      | Pendente                      |
-| D-55 | Abaixo de 760 px, lista dos dias com consultas no lugar da grade                                    | Pendente                      |
+| D-55 | Abaixo de 760 px, lista dos dias com consultas no lugar da grade                                    | Substituída pela D-57         |
 | D-56 | Carregando ("…"), erro numa semana ("—" e "Tentar de novo"), mês vazio e anúncio do total           | Pendente                      |
+| D-57 | Celular: a mesma grade, em 7 colunas "S T Q Q S S D" sem vão; todo dia abre; feriados na legenda    | Pendente                      |
+| D-58 | Cabeçalho compacto no celular: sem sobretítulo, intervalo e "Nova consulta" na mesma linha          | Pendente                      |
+| D-59 | Seed sem consultas em domingo e feriado; dia útil com 3 ou 4 consultas                              | Pendente                      |
 
 Decisões tomadas na implementação da fase 5, fora das D-xx:
 
@@ -267,7 +271,7 @@ A clínica fica em `America/Sao_Paulo` e o navegador pode estar em qualquer fuso
 
 Extra, não pedido no enunciado (issues #31 a #34; história 05, seção 4; D-42 a D-48).
 
-**Onde:** o botão "Nova consulta" é o último do cabeçalho, depois do "?" (no Tab: "Semana", "Mês", ‹, Hoje, ›, "?", "Nova consulta" e a faixa de dias). No celular fica numa linha própria, de largura toda, abaixo do intervalo de datas. Enquanto a lista de profissionais não chega, ele fica com `aria-disabled` e não abre (D-48).
+**Onde:** o botão "Nova consulta" é o último do cabeçalho, depois do "?" (no Tab: "Semana", "Mês", ‹, Hoje, ›, "?", "Nova consulta" e a faixa de dias). No celular fica na linha do intervalo de datas, encostado na borda direita (D-58). Enquanto a lista de profissionais não chega, ele fica com `aria-disabled` e não abre (D-48).
 
 **Campos:** Paciente (texto livre), Profissional (lista da API, que já vem com o profissional do filtro), Data (parte do dia selecionado, pulando passado, domingo e feriado) e Horário (de 08:00 a 17:30, de 30 em 30 min, sem escolha inicial). Não há campo de duração, de telefone nem de status: toda consulta criada dura 30 minutos e nasce "Aguardando confirmação" (D-42 a D-44).
 
@@ -288,7 +292,7 @@ São as mesmas regras e mensagens do remarcar: a parte de "horário válido" vir
 
 ## Visão do mês
 
-Extra, não pedido no enunciado (issue #50; história 05, seção 5; D-49 a D-56; spec em `docs/design/visao-do-mes.md`).
+Extra, não pedido no enunciado (issues #50 e #59; história 05, seção 5; D-49 a D-57; spec em `docs/design/visao-do-mes.md`).
 
 **Trocar de visão:** o grupo "Semana | Mês" é o primeiro do cabeçalho, antes de ‹ Hoje › (no Tab: "Semana", "Mês", ‹, "Hoje", ›, "?", "Nova consulta"). São dois botões com `aria-pressed`, e não rádios nem abas, para nenhuma seta trocar de visão sem querer (D-53). Trocar de visão só põe ou tira `visao=mes` da URL: ir e voltar leva à mesma semana, ao mesmo dia e aos mesmos filtros, com uma entrada nova no histórico. No mês, ‹ e › viram "Mês anterior" e "Próximo mês" e levam ao dia 1 do mês novo (ou a hoje, se ele estiver no mês); "Hoje" vai ao mês atual (D-49).
 
@@ -300,7 +304,7 @@ Extra, não pedido no enunciado (issue #50; história 05, seção 5; D-49 a D-56
 
 **Atalhos no mês** (D-52): fora da grade, ← e → trocam de mês e T vai ao mês atual; / não faz nada (não há busca na tela); ? abre a ajuda, com os textos do mês. Com o foco na grade, ← e → são dela, como na faixa de dias; T leva o foco ao dia de hoje. Desligar os atalhos não desliga as teclas da grade.
 
-**Celular** (D-55): abaixo de 760 px, no lugar da grade aparece uma lista só com os dias do mês que têm consultas ("Quarta, 16 · 4 consultas"; o nome acessível começa pelo texto visível e completa o mês), com itens de 44 px de altura, sem setas (Tab passa de um ao outro). O cabeçalho fica em linhas: título; "Semana | Mês" na largura toda; ‹ Hoje › e "?"; o mês; "Nova consulta". Nada rola na horizontal a 320 px.
+**Celular** (D-57, que substitui a lista da D-55): abaixo de 760 px a grade é a mesma do desktop (mesmos papéis, nomes, tabindex móvel e teclas), desenhada como um calendário: cabeçalho "S T Q Q S S D" (de segunda a domingo, D-05; o leitor de tela ouve "Segunda" a "Domingo"), sem vão entre as células e com linhas finas, como uma tabela. Cada célula mostra o número do dia e, embaixo, a contagem só em algarismo num selo; hoje é o número num círculo preenchido; domingo e feriado têm fundo cinza, e o feriado tem o número sublinhado e aparece numa legenda abaixo da grade ("25 · Natal"). O nome acessível da célula não muda. Todo dia abre, com ou sem consulta, inclusive os fechados e os de outro mês. As células têm 52 px de altura; a 320 px cada coluna tem uns 41 px de largura (exceção à D-30, acima do mínimo de 24 px da WCAG 2.5.8) e, a partir de 338 px, 44 px ou mais. Carregando, vazio e erro são os do desktop. O cabeçalho da página fica compacto (D-58): título; "Semana | Mês" na largura toda; ‹ Hoje › à esquerda e "?" à direita; o intervalo à esquerda e "Nova consulta" à direita. Sem o sobretítulo "Painel · Agenda", o `header` passa de uns 218 px para uns 184 px a 375 px. A ordem do Tab não muda e nada rola na horizontal a 320 px.
 
 **Carregando, erro e anúncio** (D-56): cada dia de uma semana que ainda não chegou mostra "…" e a grade fica com `aria-busy`. Se uma semana falhar, os dias dela mostram "—", aparece "Não foi possível carregar todas as consultas do mês" com "Tentar de novo" (que busca só as semanas que falharam) e o total não aparece. A região `aria-live` que já existe anuncia "5 consultas em dezembro de 2026" quando o mês fica pronto.
 
@@ -330,9 +334,9 @@ __tests__/, e2e/  testes
 
 - **Unidade (Vitest):** tabela D-07 completa com `it.each`, fronteiras de "já passou", `applyAction`, sugestão de remarcar, semana e virada de ano, feriados, filtros e busca, contagem da faixa, leitura e escrita da URL, posição do menu, seed e API fake. Nenhum teste depende do fuso do processo: a suíte passa igual com `TZ=Asia/Tokyo` e `TZ=America/New_York`.
 - **Integração (Vitest + Testing Library):** a tela com API fake e `now` fixo (carregando, vazio, erro, filtros, URL), o menu (ARIA, teclado, foco, itens desabilitados), as ações aplicadas (lista, contagem, foco e avisos), os diálogos de cancelar e remarcar, a atualização otimista com volta atrás, a nova consulta (modal, validação, criação otimista, "Ver consulta" e "Revisar"), a visão do mês (grade, contagens, teclado, atalhos, carregando, erro numa semana e mudanças da semana refletidas no mês) e o aviso de simulação de falha. O `<dialog>` do jsdom é um stub (`__tests__/helpers/dialog-stub.ts`); a API dos testes segura cada resposta até o teste liberar ou derrubar, sem depender de relógio nem de sorte.
-- **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px) e a visão do mês (só teclado, histórico, URL, lista no celular, cabeçalho e axe, `e2e/visao-mes.spec.ts`). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
+- **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px) e a visão do mês (só teclado, histórico, URL, calendário e cabeçalho compacto no celular e axe, `e2e/visao-mes.spec.ts`). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
 
-No total são 1021 testes de unidade e integração (Vitest) e 104 testes E2E em 11 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `__tests__/new-appointment.test.ts`, `__tests__/new-appointment-api.test.ts`, `__tests__/agenda-nova-consulta.test.tsx`, `__tests__/month-view.test.ts`, `__tests__/month-url.test.ts`, `__tests__/agenda-visao-mes.test.tsx`, `e2e/extras.spec.ts`, `e2e/atalhos.spec.ts`, `e2e/nova-consulta.spec.ts` e `e2e/visao-mes.spec.ts`.
+No total são 1027 testes de unidade e integração (Vitest) e 134 testes E2E em 11 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `__tests__/new-appointment.test.ts`, `__tests__/new-appointment-api.test.ts`, `__tests__/agenda-nova-consulta.test.tsx`, `__tests__/month-view.test.ts`, `__tests__/month-url.test.ts`, `__tests__/agenda-visao-mes.test.tsx`, `e2e/extras.spec.ts`, `e2e/atalhos.spec.ts`, `e2e/nova-consulta.spec.ts` e `e2e/visao-mes.spec.ts`.
 
 ## Design
 
@@ -347,7 +351,7 @@ Protótipo no Figma Make: [Analu · Agenda com dropdown](https://www.figma.com/m
 
 ## Dados fictícios
 
-Todos os nomes de pacientes, profissionais e da clínica, e todos os demais dados do seed (`data/seed.ts`), são inventados. Não há dado de nenhuma pessoa ou clínica real. As consultas são geradas em volta de hoje (semana anterior, atual e seguinte), com pelo menos 2 profissionais e 30 consultas (`__tests__/seed.test.ts`).
+Todos os nomes de pacientes, profissionais e da clínica, e todos os demais dados do seed (`data/seed.ts`), são inventados. Não há dado de nenhuma pessoa ou clínica real. As consultas são geradas em volta de hoje (semana anterior, atual e seguinte), nunca em domingo nem em feriado (D-59), com pelo menos 2 profissionais e 30 consultas (`__tests__/seed.test.ts`, que confere cada dia de 2026 e 2027 como data de referência).
 
 ## O que ficou de fora e por quê
 
@@ -374,7 +378,8 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 - **Aval das decisões D-31 a D-36** (atalho de remarcar e "Desfazer" no aviso). A D-34 contraria o "por alguns segundos" da issue #38: o "Desfazer" não tem prazo e some com qualquer troca de tela.
 - **Aval das decisões D-37 a D-41** (atalhos de teclado). Em aberto: a caixa de desligar também desliga ← e →, que a WCAG 2.1.4 não exige; e o botão "?" aparece também no celular.
 - **Aval das decisões D-42 a D-48** (nova consulta). Em aberto: a duração fixa de 30 minutos, o horário inicial vazio (em vez do "primeiro horário livre") e o conflito conferido na tela só na nova consulta (o remarcar continua conferindo só na API).
-- **Aval das decisões D-49 a D-56** (visão do mês). Em aberto: a D-51 diverge da issue #50 (no mês só o profissional muda a contagem; status e busca ficam escondidos); as setas param na borda da grade em vez de trocar de mês; e no celular um dia sem consulta não pode ser aberto pela visão do mês.
+- **Aval das decisões D-49 a D-56** (visão do mês). Em aberto: a D-51 diverge da issue #50 (no mês só o profissional muda a contagem; status e busca ficam escondidos); e as setas param na borda da grade em vez de trocar de mês.
+- **Aval das decisões D-57 a D-59** (celular e seed, issues #59 e #60). Em aberto: a semana do calendário começa na segunda ("S T Q Q S S D", D-05), e não no domingo como no pedido; e a 320 px os dias têm uns 41 px de largura, abaixo dos 44 px da D-30.
 - **Backend real:** ver "O que ficou de fora".
 
 ## Checklist de envio
