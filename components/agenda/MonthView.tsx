@@ -246,19 +246,38 @@ function CellCountText({
 /**
  * Rótulo "HOJE": no DOM em minúsculas, em maiúsculas pelo CSS, como na faixa.
  * `more`: vem o feriado depois, e a vírgula entra na leitura.
+ * `hideWhenNarrow` (célula da grade): na célula estreita (conteúdo com menos
+ * de 60 px) "HOJE" não cabe ao lado do número e some da vista, como a palavra
+ * "consultas"; hoje continua marcado pela borda escura e pelo
+ * `aria-current="date"`, e a leitura continua dizendo "hoje".
  */
 function TodayTag({
   className,
   more,
+  hideWhenNarrow = false,
 }: {
   readonly className: string
   readonly more: boolean
+  readonly hideWhenNarrow?: boolean
 }) {
+  const spoken = more ? 'hoje,' : 'hoje'
+  if (hideWhenNarrow) {
+    return (
+      <span
+        className={`font-mono text-micro text-accent-ink uppercase ${className}`}
+      >
+        <span aria-hidden="true" className="@max-[3.75rem]:hidden">
+          hoje
+        </span>
+        <span className="sr-only">{spoken}</span>
+      </span>
+    )
+  }
   return (
     <span
       className={`font-mono text-micro text-accent-ink uppercase ${className}`}
     >
-      <Spoken visible="hoje" spoken={more ? 'hoje,' : 'hoje'} />
+      <Spoken visible="hoje" spoken={spoken} />
     </span>
   )
 }
@@ -449,6 +468,7 @@ function MonthDayButton({
           <TodayTag
             className="col-start-2 row-start-1"
             more={holiday !== undefined}
+            hideWhenNarrow
           />
         </>
       )}
