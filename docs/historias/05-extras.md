@@ -7,6 +7,7 @@
   2. Desfazer após cancelar (#38 a #40). Reaproveita o aviso com ação da seção 1.
   3. Atalhos de teclado (#41 a #43). Reaproveita o `ModalDialog` (D-22) para o painel de ajuda.
   4. Nova consulta (#31 a #34). Reaproveita o casco e os campos do modal de remarcar (D-23 a D-26) e o aviso com ação (D-31, D-34, D-35).
+  5. Visão do mês (#50). Reaproveita as consultas por semana já em cache (D-54), a contagem da faixa (D-13) e a URL da D-14.
 
 ## Valores fixos usados nos critérios
 
@@ -765,3 +766,270 @@ E "Nova consulta" sai do item "Extra planejado, não feito" e de "Próximos pass
 - A D-44 deixa o horário inicial vazio, em vez do "primeiro horário livre" que a issue deixava em aberto.
 - A D-45 confere conflito na tela (com a semana em cache) só na nova consulta; o remarcar continua conferindo só na API. Se preferirem igualar, o remarcar muda junto e o CA-131 é revisto.
 - A D-46 mantém a atualização otimista que a issue #34 pede, ao contrário do remarcar (D-23, item 5), e por isso precisa do "Revisar" para não perder os dados na falha.
+
+---
+
+## Seção 5. Visão do mês (#50)
+
+- **Decisões usadas:** D-05, D-11, D-12, D-13, D-14, D-16, D-19, D-27, D-30, D-37 a D-41, D-44 a D-48, e as novas D-49 a D-56.
+- **Spec visual:** `docs/design/visao-do-mes.md` (controle "Semana | Mês", card do mês, grade, célula, estados, foco e celular).
+
+### História
+
+**Como** recepcionista da clínica,
+**quero** escolher ver o mês inteiro num quadro, com quantas consultas cada dia tem,
+**para** saber de relance quais dias estão cheios ou livres antes de marcar ou remarcar com o paciente ao telefone, e abrir o dia certo com um clique, sem passar semana por semana.
+
+### O que muda e o que não muda
+
+- Muda: o cabeçalho ganha o controle "Semana | Mês" (D-53). Na visão do mês, a faixa de dias e a lista do dia dão lugar a uma grade do mês com a contagem de cada dia (D-50, D-51). ‹ Hoje › e os atalhos ← → T passam a trocar de mês (D-49, D-52). Abrir um dia volta para a visão da semana com ele selecionado. Abaixo de 760 px, a grade vira uma lista dos dias com consultas (D-55). A URL ganha `visao=mes` (D-49).
+- Não muda: a visão da semana é a padrão e funciona exatamente como hoje. A contagem de cada dia é a da faixa (D-13). A `AgendaApi` não muda: o mês sai das semanas que a tela já busca (D-54). As ações continuam só no menu ⋯ da lista do dia. "Nova consulta", o aviso e o "Revisar" seguem as D-42 a D-48.
+
+### Fora do escopo desta seção
+
+- Arrastar consultas entre dias.
+- Criar consulta pela grade (clicar num dia nunca abre "Nova consulta", D-51, item 6).
+- Visão do dia, visão do ano, mini calendário e números de semana.
+- Nomes, horários ou status das consultas dentro das células (D-50, item 6).
+- Filtro de status e busca na visão do mês (D-51, item 3).
+- Atalho de teclado para trocar de visão (D-53, item 6).
+- Buscar o mês com um método novo da API (D-54).
+
+### Valores fixos desta seção
+
+- Os mesmos das seções 1 a 4: `agora` = sexta `2026-12-18T14:00:00-03:00`, profissionais `prof-1` (Dra. Ana Exemplo) e `prof-2` (Dr. Bruno Fictício) e as consultas de referência, todas na semana de `2026-12-14`. Novembro de 2026, as outras semanas de dezembro e janeiro e fevereiro de 2027 não têm consultas.
+- Contagens de referência (D-13): quarta 16 tem 4 (Marcos Lima está cancelado) e sexta 18 tem 1 (Rui Teixeira está cancelado). Total de dezembro: 5. Com `prof-1`: quarta 2, sexta 1, total 3. Com `prof-2`: quarta 2, sexta 0, total 2.
+- Grades de referência (D-50, item 1):
+  - dezembro de 2026: 5 linhas, de segunda 30 nov a domingo 3 jan; semanas `2026-11-30`, `2026-12-07`, `2026-12-14`, `2026-12-21` e `2026-12-28`;
+  - janeiro de 2027: 5 linhas, de 28 dez a 31 jan;
+  - novembro de 2026: 6 linhas, de 26 out a 6 dez;
+  - fevereiro de 2027: 4 linhas, de 1 a 28 fev, sem dias de outro mês.
+- Feriados que aparecem (D-12): 2 nov (Finados), 15 nov (Proclamação da República), 20 nov (Dia Nacional de Zumbi e da Consciência Negra), 25 dez (Natal) e 1 jan (Confraternização Universal).
+- "Abro a visão do mês" = clico em "Mês" a partir da semana de `2026-12-14` com a sexta selecionada, sem filtros, salvo quando o critério diz outra coisa. "Aperto →" segue a seção 3 (foco no corpo da página quando o critério não diz).
+- A API fake usa `latencyMs: 0` e `failureRate: 0`, salvo quando o critério diz outra coisa. Para falhar uma semana só, o teste usa uma API montada à mão que rejeita `listAppointments` daquela semana.
+- O CA-247 é teste de unidade. Os CA-246 e CA-248 rodam no navegador (Playwright). O CA-249 é conferido na revisão. Os outros podem rodar com Testing Library na largura de desktop.
+
+### Critérios de aceite
+
+**CA-226. Controle "Semana | Mês" no cabeçalho (D-53)**
+Dado a tela carregada na visão da semana,
+Quando ando com Tab pelo cabeçalho,
+Então os focos seguem nesta ordem: "Semana", "Mês", "Semana anterior", "Hoje", "Próxima semana", "Atalhos de teclado", "Nova consulta", e depois o primeiro dia da faixa.
+E "Semana" e "Mês" ficam num grupo com nome "Visão da agenda", são botões com texto visível igual ao nome, "Semana" tem `aria-pressed="true"` e "Mês" tem `aria-pressed="false"`.
+E os dois têm o anel de foco visível.
+
+**CA-227. Trocar para o mês e voltar (D-49, D-51, D-52, D-53)**
+Dado a semana de `2026-12-14` com a sexta selecionada, profissional `prof-1`, status "Confirmadas" e busca "marc",
+Quando clico em "Mês" (e, em outros testes, aperto Enter ou Espaço com o foco nele),
+Então o `h1` é "Agenda do mês", o intervalo é "dezembro de 2026", "Mês" tem `aria-pressed="true"`, o foco continua em "Mês", e a URL é `semana=2026-12-14&dia=2026-12-18&visao=mes&prof=prof-1&status=confirmed&q=marc`.
+E não existe na página o grupo "Dias da semana" nem o card "Consultas · sex, 18 dez"; existe uma grade com nome "Consultas · dezembro de 2026".
+E a troca criou uma entrada no histórico: Voltar leva à semana de `2026-12-14` com a sexta selecionada, "Confirmadas" e "marc", e Avançar leva de novo ao mês.
+E quando clico em "Mês" de novo, a URL não muda e nenhuma entrada nova entra no histórico.
+E quando clico em "Semana", a URL volta a ser `semana=2026-12-14&dia=2026-12-18&prof=prof-1&status=confirmed&q=marc`, com a mesma semana, o mesmo dia e o foco em "Semana".
+
+**CA-228. Recarregar, link direto e valor inválido (D-49)**
+Dado a URL do CA-227 na visão do mês,
+Quando recarrego a página,
+Então vejo a mesma visão do mês de dezembro, com o mesmo profissional.
+E quando abro `?visao=mes`, vejo dezembro de 2026 e a URL passa a ser `semana=2026-12-14&dia=2026-12-18&visao=mes`, sem entrada nova no histórico.
+E quando abro `?dia=2027-02-10&visao=mes`, vejo fevereiro de 2027 e a URL passa a ser `semana=2027-02-08&dia=2027-02-10&visao=mes`.
+E quando abro `?semana=2026-12-14&dia=2026-12-18&visao=semana` (e, em outros testes, `visao=abc` e `visao=`), vejo a visão da semana e a URL passa a ser `semana=2026-12-14&dia=2026-12-18`, sem entrada nova no histórico.
+E com `falhas=1` na URL, trocar de visão e de mês mantém `falhas=1` no fim (D-29).
+
+**CA-229. Linhas da grade e chamadas à API (D-50, D-54)**
+Dado a URL `?semana=2026-12-14&dia=2026-12-18&visao=mes` aberta direto,
+Quando a grade carrega,
+Então ela tem a linha de cabeçalho "Seg" a "Dom" (lidos como "Segunda" a "Domingo") e 5 linhas com 35 dias, do "Segunda, 30 de novembro…" ao "Domingo, 3 de janeiro…".
+E a API recebeu `listAppointments` uma vez para cada semana: `2026-11-30`, `2026-12-07`, `2026-12-14`, `2026-12-21` e `2026-12-28`, e nenhuma outra chamada de consultas.
+E nenhum método novo da `AgendaApi` foi chamado.
+E em outros testes, fevereiro de 2027 tem 4 linhas (1 a 28 fev, sem dias de outro mês, 4 chamadas) e novembro de 2026 tem 6 linhas (26 out a 6 dez, 6 chamadas).
+
+**CA-230. A contagem é a da faixa (D-50, D-13)**
+Dado a visão do mês de dezembro, profissional "Todos",
+Quando leio a grade,
+Então a quarta 16 mostra "4 consultas", a sexta 18 mostra "1 consulta", nenhum outro dia tem texto de contagem visível, e o cabeçalho do card mostra "5 consultas no mês".
+E com `prof-1`, a quarta mostra "2 consultas", a sexta "1 consulta" e o total é "3 consultas no mês".
+E com `prof-2`, a quarta mostra "2 consultas", a sexta não tem texto de contagem e o total é "2 consultas no mês".
+E com `status=confirmed&q=marc` na URL, os números são os mesmos de sem esses parâmetros.
+E quando abro a quarta, a faixa mostra "4 consultas" na quarta (o mesmo número).
+
+**CA-231. Hoje, domingo, feriado e outro mês (D-50)**
+Dado a visão do mês de dezembro,
+Quando leio os dias,
+Então o nome acessível da sexta 18 é "Sexta, 18 de dezembro, 1 consulta, hoje", ela tem `aria-current="date"` e mostra "HOJE"; nenhum outro dia tem `aria-current`.
+E o da quarta 16 é "Quarta, 16 de dezembro, 4 consultas".
+E o da sexta 25 é "Sexta, 25 de dezembro, nenhuma consulta, feriado: Natal", e ela mostra "Natal".
+E o do domingo 20 é "Domingo, 20 de dezembro, nenhuma consulta".
+E o da segunda 30 de novembro é "Segunda, 30 de novembro, nenhuma consulta" e o da sexta 1 de janeiro é "Sexta, 1 de janeiro, nenhuma consulta, feriado: Confraternização Universal".
+E os dias de 30 nov e de 1 a 3 jan estão marcados no DOM como de outro mês, e os domingos e o dia 25 como dia sem atendimento (atributos a cargo do planejamento; o visual segue a spec).
+
+**CA-232. Abrir um dia (D-49, D-52)**
+Dado a visão do mês de dezembro, sem filtros,
+Quando clico na quarta 16 (e, em outros testes, aperto Enter ou Espaço com o foco nela),
+Então vejo a visão da semana de `2026-12-14` com a quarta selecionada, "Semana" com `aria-pressed="true"`, e a URL é `semana=2026-12-14&dia=2026-12-16`.
+E o foco está no título "Consultas · qua, 16 dez", e a região `aria-live` diz "5 consultas em quarta, 16 de dezembro" (a lista conta a cancelada; a regra da D-13 vale para a grade e a faixa).
+E Voltar leva de novo à visão do mês de dezembro.
+E quando, em outro teste, clico no sábado 2 de janeiro (dia de outro mês), a URL é `semana=2026-12-28&dia=2027-01-02`.
+E com `prof-1` e `status=confirmed` na URL, abrir um dia os mantém.
+
+**CA-233. ‹ Hoje › trocam de mês (D-49, D-52)**
+Dado a visão do mês de dezembro,
+Quando leio os botões de navegação,
+Então ‹ e › se chamam "Mês anterior" e "Próximo mês" (na visão da semana continuam "Semana anterior" e "Próxima semana").
+E quando clico em "Próximo mês",
+Então vejo janeiro de 2027 (intervalo "janeiro de 2027", 5 linhas), a URL é `semana=2026-12-28&dia=2027-01-01&visao=mes` e o foco continua em "Próximo mês".
+E quando clico em "Mês anterior" duas vezes, vejo novembro de 2026 (6 linhas) e a URL é `semana=2026-10-26&dia=2026-11-01&visao=mes`.
+E quando clico em "Próximo mês", a URL é `semana=2026-12-14&dia=2026-12-18&visao=mes` (hoje está no mês).
+E dado fevereiro de 2027, quando clico em "Hoje", vejo dezembro de 2026 com `dia=2026-12-18`, ainda na visão do mês.
+E cada troca criou uma entrada no histórico, e profissional, status e busca da URL continuam os mesmos.
+
+**CA-234. Anúncio do mês (D-56)**
+Dado a semana de `2026-12-14` sem filtros,
+Quando abro a visão do mês,
+Então a região `aria-live="polite"` da tela diz "5 consultas em dezembro de 2026".
+E quando clico em "Próximo mês", ela diz "Carregando consultas…" enquanto janeiro carrega e "Nenhuma consulta em janeiro de 2027" depois.
+E quando, em dezembro, escolho `prof-1`, ela diz "3 consultas em dezembro de 2026".
+E quando clico em "Semana", ela diz "2 consultas em sexta, 18 de dezembro" (a frase de hoje, CA-190).
+E mover o foco dentro da grade não muda o texto da região; nenhuma outra região viva é criada e nenhum `role="alert"` aparece.
+
+**CA-235. Grade pelo teclado: Tab e setas (D-52)**
+Dado a visão do mês de dezembro e o foco no campo "Profissional",
+Quando aperto Tab,
+Então o foco vai para o dia "Sexta, 18 de dezembro…" (o `dia` da URL), que é o único dia da grade com `tabindex="0"`.
+E quando aperto →, o foco vai para o sábado 19; → de novo, domingo 20; → de novo, segunda 21 (linha de baixo); ↑, segunda 14; ←, domingo 13; ↓, domingo 20.
+E com o foco na segunda 30 de novembro, ← e ↑ não movem o foco; com o foco no domingo 3 de janeiro, → e ↓ não movem o foco.
+E nenhuma dessas teclas mudou a URL ou criou entrada no histórico, todas tiveram `preventDefault`, e a semana não mudou.
+E quando aperto Tab, o foco sai da grade (o próximo foco não é outro dia); e com Shift+Tab ele volta para o último dia focado.
+
+**CA-236. Grade pelo teclado: Home, End, PageUp e PageDown (D-52)**
+Dado a visão do mês de dezembro com o foco na quarta 16,
+Quando aperto Home,
+Então o foco vai para a segunda 14; e com End, para o domingo 20.
+E dado o foco na sexta 18, quando aperto PageDown,
+Então vejo janeiro de 2027, a URL é a mesma do "Próximo mês" do CA-233, uma entrada nova entra no histórico, e o foco vai para "Segunda, 18 de janeiro…".
+E quando aperto PageUp duas vezes, vejo novembro de 2026 e o foco está em "Quarta, 18 de novembro…".
+E dado janeiro de 2027 com o foco no domingo 31, quando aperto PageDown, o foco vai para "Domingo, 28 de fevereiro…".
+E com Ctrl (e, em outro teste, Alt) apertado, PageDown não troca de mês e o evento não teve `preventDefault` por causa da grade.
+
+**CA-237. Atalhos na visão do mês (D-52, D-37)**
+Dado a visão do mês de dezembro e o foco no corpo da página,
+Quando aperto →,
+Então acontece o mesmo que "Próximo mês" no CA-233 (janeiro, mesma URL, entrada nova no histórico), e o evento teve `preventDefault`.
+E quando aperto ←, volto para dezembro com `dia=2026-12-18`.
+E dado fevereiro de 2027, quando aperto T, vejo dezembro com `dia=2026-12-18`, ainda na visão do mês.
+E quando aperto /, nada muda, o foco não se move e o evento não teve `preventDefault`.
+E quando aperto ?, a ajuda abre com os itens, nesta ordem: ← "Mês anterior", → "Próximo mês", T "Ir para hoje", / "Buscar paciente, na visão da semana", ? "Abrir esta ajuda". Na visão da semana a ajuda continua como no CA-192.
+
+**CA-238. Grade e atalhos juntos (D-52, D-38, D-39, D-41)**
+Dado a visão do mês de dezembro com o foco na sexta 18 da grade,
+Quando aperto ← e →,
+Então o foco anda entre os dias (CA-235) e o mês não muda.
+E dado fevereiro de 2027 com o foco num dia da grade, quando aperto T, vejo dezembro e o foco vai para "Sexta, 18 de dezembro, 1 consulta, hoje".
+E quando aperto ? com o foco num dia, a ajuda abre; ao fechar, o foco volta para o mesmo dia.
+E dado os atalhos desligados (CA-195), com o foco no corpo da página, ←, →, T e ? não fazem nada; com o foco na grade, setas, Home, End, PageUp, PageDown, Enter e Espaço continuam funcionando.
+
+**CA-239. Filtros na visão do mês (D-51)**
+Dado a visão do mês de dezembro,
+Quando leio a área de filtros,
+Então existe o campo "Profissional" e não existem "Status", "Buscar paciente" nem "Limpar filtros".
+E quando escolho `prof-2`, as contagens mudam como no CA-230, a URL ganha `prof=prof-2`, uma entrada nova entra no histórico e a visão continua a do mês.
+E dado `status=confirmed&q=marc` na URL, quando troco de mês e depois abro um dia, os dois continuam na URL, e na semana o campo "Status" mostra "Confirmadas" e a busca mostra "marc".
+
+**CA-240. Nova consulta na visão do mês (D-51, D-44, D-46, D-47)**
+Dado a visão do mês de dezembro,
+Quando clico em "Nova consulta",
+Então o modal abre como no CA-200, com "Data" igual a `2026-12-18`.
+E dado novembro de 2026 (`dia=2026-11-01`), o modal abre com "Data" igual a `2026-12-18` (dia no passado, D-44).
+E dado dezembro e a API com `latencyMs: 1000`, quando crio "Lia Exemplo", Dra. Ana Exemplo, `2026-12-19`, 10:00,
+Então, antes da resposta, o modal fechou, o sábado 19 já mostra "1 consulta", o total é "6 consultas no mês" e o foco está em "Nova consulta".
+E quando a resposta chega, o aviso é "Consulta de Lia Exemplo criada para sáb, 19 dez, 10:00." com o botão "Ver consulta", e o foco continua em "Nova consulta".
+E quando clico em "Ver consulta", vejo a visão da semana, a URL é `semana=2026-12-14&dia=2026-12-19`, a lista mostra a Lia Exemplo e o foco vai para o ⋯ dela.
+E quando, em outro teste, tento criar com Dra. Ana Exemplo em `2026-12-18` às 15:00, o erro de conflito do CA-208 aparece no modal, antes de fechar.
+E quando, em outro teste, a criação falha (`failureRate: 1`), o sábado 19 volta a não ter contagem e aparece o alerta do CA-215 com "Revisar".
+
+**CA-241. Trocar de visão ou de mês tira o aviso (D-51, D-19)**
+Dado a visão da semana com o aviso "Consulta de Paula Reis cancelada." e o botão "Desfazer",
+Quando clico em "Mês",
+Então o aviso e o botão somem, e a Paula Reis continua "Cancelada".
+E dado o aviso do CA-240 com "Ver consulta" na visão do mês, quando clico em "Próximo mês" (e, em outros testes, em "Semana" ou escolho outro profissional), o aviso e o botão somem.
+
+**CA-242. O que muda na semana aparece no mês (D-54, D-27)**
+Dado a visão da semana e o cancelamento da Paula Reis já confirmado pela API,
+Quando abro a visão do mês,
+Então a sexta 18 não tem texto de contagem, o nome dela é "Sexta, 18 de dezembro, nenhuma consulta, hoje" e o total é "4 consultas no mês".
+E quando, em outro teste, remarco a Márcia Conceição para `2026-12-23` às 08:30 e abro o mês, a quarta 16 mostra "3 consultas" e a quarta 23 mostra "1 consulta".
+E quando, em outro teste, a API tem `latencyMs: 1000` e `failureRate: 1`, cancelo a Paula Reis e clico em "Mês" antes da resposta, a sexta 18 já não tem contagem; quando a falha chega, ela volta a mostrar "1 consulta" e aparece "Não foi possível cancelar. A consulta voltou para Aguardando." com `role="alert"` na visão do mês.
+
+**CA-243. Carregando (D-56)**
+Dado a API com `latencyMs: 1000` e a visão do mês de dezembro aberta direto pela URL,
+Quando a grade aparece, antes das respostas,
+Então todos os dias mostram "…" (por exemplo "Quarta, 16 de dezembro, carregando"), a grade tem `aria-busy="true"`, o total não aparece e a região viva diz "Carregando consultas…".
+E dado uma API em que a semana de `2026-12-14` responde antes das outras, quando ela chega, a quarta 16 mostra "4 consultas" enquanto os outros dias ainda mostram "…", e a grade continua com `aria-busy="true"`.
+E quando todas chegam, o `aria-busy` sai, aparece "5 consultas no mês" e a região diz "5 consultas em dezembro de 2026".
+
+**CA-244. Erro numa semana (D-56, D-54)**
+Dado uma API que rejeita `listAppointments('2026-12-21')` e responde as outras semanas,
+Quando abro a visão do mês de dezembro,
+Então os dias de 21 a 27 mostram "—" (por exemplo "Sexta, 25 de dezembro, contagem indisponível, feriado: Natal"), a quarta 16 mostra "4 consultas", e o total não aparece.
+E acima da grade aparece, com `role="alert"`, "Não foi possível carregar todas as consultas do mês", o texto "Verifique a conexão e tente de novo." e o botão "Tentar de novo".
+E a região viva não diz nenhum total.
+E quando a API volta a responder e clico em "Tentar de novo", só `listAppointments('2026-12-21')` é chamada de novo, o alerta some e aparece "5 consultas no mês".
+E quando, em outro teste, clico na terça 22 com o erro na tela, a visão da semana de `2026-12-21` abre (e tenta carregar de novo).
+
+**CA-245. Mês sem consultas (D-56)**
+Dado a visão do mês de janeiro de 2027,
+Quando a grade carrega,
+Então nenhum dia tem texto de contagem visível, e no lugar do total aparece "Nenhuma consulta em janeiro de 2027.", sem botão.
+E os dias continuam podendo ser abertos.
+E com `prof-2`, o texto é "Nenhuma consulta de Dr. Bruno Fictício em janeiro de 2027.".
+
+**CA-246. Celular: lista de dias e cabeçalho (D-55, D-53, D-30, navegador)**
+Dado as larguras 320 e 375 px e a visão do mês de dezembro,
+Quando meço a página,
+Então ela não rola na horizontal, não existe `role="grid"` na árvore de acessibilidade, e existe uma lista com 2 itens, nesta ordem: "Quarta, 16 de dezembro, 4 consultas" e "Sexta, 18 de dezembro, 1 consulta, hoje", que mostram "qua, 16 dez" com "4 consultas" e "sex, 18 dez" com "HOJE" e "1 consulta".
+E cada item ocupa a largura do card e tem pelo menos 44 px de altura, e tocar na quarta abre a semana como no CA-232.
+E o cabeçalho mostra, de cima para baixo: título; "Semana | Mês" na largura toda, cada botão com pelo menos 44×44 px; ‹ Hoje › e "?"; "dezembro de 2026"; "Nova consulta".
+E com o foco no item da quarta, quando aperto →, vejo janeiro e o foco vai para o título "Consultas · janeiro de 2027".
+E em janeiro de 2027 a lista dá lugar ao texto "Nenhuma consulta em janeiro de 2027.".
+E a 760 px a grade aparece e a lista não existe.
+
+**CA-247. Regras puras da visão do mês (unidade, D-49, D-50, D-52, D-56)**
+Dado as funções puras da visão do mês em `lib/` (nomes a cargo do planejamento),
+Quando leio e gravo a URL,
+Então `visao=mes` dá a visão do mês, e ausente, `semana`, `abc` e vazio dão a semana; a escrita só põe `visao=mes` na visão do mês, logo depois de `dia`, e as URLs da visão da semana são as mesmas de antes (os testes de `toAgendaSearch` continuam passando sem mudança).
+E a troca de mês dá, a partir de `dia=2026-12-18`: próximo `2027-01-01` (semana `2026-12-28`), anterior `2026-11-01` (semana `2026-10-26`), hoje `2026-12-18`; e a partir de `dia=2027-01-01`, anterior `2026-12-18`.
+E as semanas da grade são 5 a partir de `2026-11-30` para dezembro de 2026, 4 a partir de `2027-02-01` para fevereiro de 2027 e 6 a partir de `2026-10-26` para novembro de 2026, e o resultado é o mesmo com o processo em `TZ=Asia/Tokyo`.
+E a navegação da grade dá o destino de cada tecla do CA-235 e do CA-236, nada fora da grade, e o ajuste de PageDown de 31 jan 2027 para 28 fev e de 31 jan 2028 para 29 fev.
+E o total soma só os dias do mês, sem canceladas e sem `start` inválido (D-11), e os textos são "5 consultas no mês", "1 consulta no mês", "5 consultas em dezembro de 2026", "Nenhuma consulta em janeiro de 2027" e o nome falado da célula do D-50, item 7.
+
+**CA-248. axe e só teclado (navegador)**
+Dado a visão do mês de dezembro,
+Quando rodo o axe no desktop e a 375 px,
+Então ele não encontra violações sérias nem críticas.
+E num teste só com teclado, chego em "Mês" com Tab, aperto Enter, entro na grade com Tab, ando com as setas até a quarta 16, aperto Enter e vejo a lista da quarta com o foco no título do card.
+E os testes que contam Tabs desde o topo (`e2e/teclado.spec.ts`) passam com os dois Tabs a mais.
+
+**CA-249. README cita a visão do mês (revisão)**
+Dado o README depois desta seção,
+Quando o leio,
+Então ele tem a seção "Visão do mês" dizendo que é um extra (#50), como trocar de visão, o que cada dia mostra (a contagem da faixa, D-13), que status e busca não valem no mês, o teclado da grade e os atalhos no mês, o celular, e que o mês reaproveita as consultas por semana, sem método novo na API.
+E a tabela de decisões traz as D-49 a D-56.
+
+### Critérios das histórias anteriores que mudam
+
+- Ordem do Tab: o cabeçalho ganha duas paradas antes de ‹ ("Semana" e "Mês"). Os testes que contam Tabs desde o topo (`e2e/teclado.spec.ts`) precisam de dois Tabs a mais. CA-194 e CA-199 não mudam, porque começam em "Próxima semana" e em "?".
+- CA-192: continua valendo na visão da semana. Na visão do mês, os textos da lista são os do CA-237.
+- CA-109, CA-159, CA-168 e CA-218: continuam valendo. O CA-241 acrescenta trocar de visão, de mês e de profissional no mês às condições em que o aviso some.
+- CA-188: continua valendo. O CA-238 aplica a mesma regra à grade do mês.
+- CA-212 a CA-214: continuam valendo na visão da semana. Na visão do mês, "Ver consulta" sempre aparece e leva à semana (CA-240).
+- CA-39 a CA-44, CA-73 a CA-83 e CA-178: continuam valendo sem mudança, porque `visao` só aparece na URL da visão do mês.
+
+### Pendências
+
+- As decisões **D-49 a D-56 estão pendentes de aval**. Dependem delas: CA-227, CA-228, CA-232, CA-233 e CA-247 (D-49), CA-229 a CA-231, CA-245 e CA-247 (D-50), CA-239 a CA-242 (D-51), CA-232 e CA-235 a CA-238 (D-52), CA-226, CA-227 e CA-246 (D-53), CA-229, CA-242 e CA-244 (D-54), CA-246 (D-55), CA-234 e CA-243 a CA-245 (D-56).
+- A D-51, item 3, **diverge do texto da issue #50**, que fala em "filtros de profissional, status e busca valendo" na contagem do mês. Aqui só o profissional muda a contagem (D-13), e status e busca ficam escondidos no mês e guardados na URL. As alternativas seriam contar com todos os filtros, e aí o número do mês deixaria de bater com o da faixa, ou mostrar status e busca sem efeito. Precisa de aval explícito.
+- D-50, item 3: dia sem consulta não mostra texto na grade. A faixa continua mostrando "Nenhuma".
+- D-52, item 2: as setas param na borda da grade em vez de trocar de mês, como faz o calendário do APG; para trocar de mês pela grade, PageUp e PageDown.
+- D-53 amplia a D-48 (itens 1, 3 e 4): o grupo "Semana | Mês" vem antes de ‹ Hoje › e, no desktop estreito, pode ficar numa linha própria acima da navegação.
+- D-54: até 6 requisições ao abrir um mês; se um servidor real precisar de uma só, um método opcional por intervalo pode vir depois, sem mudar a tela.
+- D-55: no celular, um dia sem consulta não pode ser aberto pela visão do mês.
