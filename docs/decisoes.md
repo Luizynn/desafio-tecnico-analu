@@ -552,7 +552,7 @@ Termos usados aqui:
   1. Os atalhos vêm **ligados** por padrão.
   2. O painel de ajuda (D-41) tem a caixa de seleção **"Usar atalhos de teclado"**. Desmarcar desliga os cinco atalhos na hora, inclusive ← e →; marcar religa na hora, sem recarregar.
   3. A escolha fica no `localStorage` do navegador, na chave `agenda:atalhos`, com o valor `desligados`. Ligado = sem a chave. Ela é lida quando a tela abre. Se o `localStorage` não estiver disponível ou der erro, os atalhos ficam ligados e a escolha dura até recarregar, sem mensagem de erro.
-  4. Desligados, o botão "Atalhos" do cabeçalho continua abrindo o painel, que é o caminho para religar.
+  4. Desligados, o botão "?" do cabeçalho continua abrindo o painel, que é o caminho para religar.
   5. **Leitores de tela:** no modo de navegação do NVDA, do JAWS e do Narrador, e com a navegação rápida do VoiceOver, letras e setas ficam com o leitor e não chegam à página, então não há conflito; quem usa leitor abre a ajuda pelo botão. Os comandos do leitor com modificador (Insert, Caps Lock, Ctrl+Option) não chegam à página ou caem na D-38, item 4. Onde as teclas chegam à página (modo de foco), o desligar resolve.
   6. **Navegador:** com os atalhos ligados, / fora de um campo foca a busca da agenda em vez de abrir a Busca rápida do Firefox; desligados, o Firefox volta ao normal. Ctrl+F e Cmd+F não mudam. ← e → não tiram nada da página, que nunca rola na horizontal (D-30); com a navegação por cursor (F7) ligada, as setas trocariam de semana, e o desligar resolve.
 - **Motivo:** a WCAG 2.1.4 pede que um atalho de uma tecla de caractere (T, / e ?) possa ser desligado, remapeado ou valha só com o foco no componente. Só "não valer em campos" (D-38) protege quem digita, mas não quem usa comando de voz (uma palavra ditada fora de um campo vira uma sequência de teclas, e um "t" troca a semana) nem quem usa leitor de tela em modo de foco. Remapear pede uma tela de escolha de teclas e muitos testes. "Só com o foco no componente" contradiz a issue, que pede atalhos globais. Um controle de desligar é o menor caminho que atende a regra; guardar a escolha evita obrigar a pessoa a desligar a cada visita. Desligar também as setas, que a 2.1.4 não exige, deixa um controle só e uma frase só para explicar.
@@ -573,12 +573,12 @@ Termos usados aqui:
 - **Impacto no código:** depois da troca, conferir se o elemento com foco ainda está na página (como a volta atrás da D-27, item 7) e, se não estiver, focar o título do card.
 - **Impacto nos testes:** CA-189 e CA-190 (história 05).
 
-## D-41. Painel de ajuda (?) e botão "Atalhos"
+## D-41. Painel de ajuda (?) e botão "?"
 
 - **Data:** 2026-12-21
 - **Situação:** Pendente de aval
 - **Decisão:**
-  1. **Botão visível:** "Atalhos", no cabeçalho da agenda, logo depois do grupo ‹ Hoje › na ordem do Tab e antes da faixa de dias, em todas as larguras (44×44 px no celular, D-30). Nome acessível "Atalhos de teclado" (começa pelo texto visível, WCAG 2.5.3) e `aria-haspopup="dialog"`. Clique, Enter ou Espaço abrem o painel, com os atalhos ligados ou desligados.
+  1. **Botão visível:** "?", quadrado como ‹ e ›, logo depois do intervalo de datas, no cabeçalho da agenda, logo depois do grupo ‹ Hoje › na ordem do Tab e antes da faixa de dias, em todas as larguras (44×44 px no celular, D-30). Nome acessível "Atalhos de teclado" e dica (`title`) com o mesmo texto, para quem usa mouse; o "?" é um símbolo, como ‹ e ›, e não um rótulo de texto para a WCAG 2.5.3. Tem `aria-haspopup="dialog"`. O intervalo de datas tem a altura dos botões, para ficar alinhado com ‹ Hoje › e "?". Clique, Enter ou Espaço abrem o painel, com os atalhos ligados ou desligados.
   2. **Casco:** o painel usa o `ModalDialog` da D-22, sem mudanças nele: foco preso, resto da página inerte, Esc e clique no fundo fecham, regras de celular da D-30.
   3. **Conteúdo, nesta ordem:**
      - título (`h2`, nome do diálogo): "Atalhos de teclado";
@@ -587,7 +587,7 @@ Termos usados aqui:
      - caixa de seleção "Usar atalhos de teclado" (D-39), com a dica "Desligue se as teclas atrapalham o leitor de tela, o comando de voz ou outro programa. A escolha fica salva neste navegador." ligada por `aria-describedby`;
      - botão "Fechar".
   4. **Foco ao abrir:** no botão "Fechar", o controle que não muda nada (um Enter por reflexo só fecha). Tab dá a volta entre a caixa de seleção e "Fechar".
-  5. **Fechar:** "Fechar", Esc ou clique no fundo. Mudar a caixa de seleção não fecha. O foco volta para o elemento que tinha o foco antes de abrir, se ele ainda está na página e não era o corpo da página; senão, vai para o botão "Atalhos".
+  5. **Fechar:** "Fechar", Esc ou clique no fundo. Mudar a caixa de seleção não fecha. O foco volta para o elemento que tinha o foco antes de abrir, se ele ainda está na página e não era o corpo da página; senão, vai para o botão "?".
   6. Com o painel aberto, nenhum atalho vale (D-38, item 3), e ? não abre um segundo painel.
   7. Sem botão "×", sem ícones e sem tabela: a lista de descrição é a estrutura que o leitor de tela lê como "termo e definição", sem cabeçalhos de coluna para anunciar.
 - **Motivo:** ninguém descobre um atalho que não está escrito na tela; o botão resolve isso para quem não conhece o ?, e é o único caminho para religar os atalhos depois de desligados. Reaproveitar o `ModalDialog` traz de graça o foco preso, o Esc e o celular já testados. Pôr o foco inicial em "Fechar", e não na caixa, evita desligar os atalhos com um Espaço por engano. Devolver o foco a quem estava com ele é o padrão do WAI-ARIA para diálogos.

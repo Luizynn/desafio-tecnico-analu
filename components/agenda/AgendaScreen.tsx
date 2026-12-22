@@ -60,8 +60,8 @@ import { RescheduleDialog } from './RescheduleDialog'
 import { DayStrip } from './DayStrip'
 import { Filters } from './Filters'
 import { ShortcutsHelpDialog } from './ShortcutsHelpDialog'
-import { eyebrowClass, secondaryButtonClass } from './styles'
-import { WeekNav } from './WeekNav'
+import { eyebrowClass } from './styles'
+import { WeekNav, iconButtonClass } from './WeekNav'
 
 /** Espera depois da última tecla antes de anunciar o resultado da busca. */
 const ANNOUNCE_SEARCH_DELAY_MS = 300
@@ -706,12 +706,12 @@ export function AgendaScreen({
     input.setSelectionRange(end, end)
   }
 
-  /** ? ou botão "Atalhos" (D-41). */
+  /** ? ou botão "?" (D-41). */
   function openShortcutsHelp() {
     setDialog({ kind: 'shortcuts', returnFocusTo: document.activeElement })
   }
 
-  /** O foco volta para quem o tinha, se ainda existe e não era o corpo; senão, para o botão "Atalhos". */
+  /** O foco volta para quem o tinha, se ainda existe e não era o corpo; senão, para o botão "?". */
   function closeShortcutsHelp(returnFocusTo: Element | null) {
     closeDialog(() => {
       if (
@@ -768,10 +768,11 @@ export function AgendaScreen({
           type="button"
           aria-label="Atalhos de teclado"
           aria-haspopup="dialog"
-          className={secondaryButtonClass}
+          title="Atalhos de teclado"
+          className={`${iconButtonClass} bg-card font-medium`}
           onClick={openShortcutsHelp}
         >
-          Atalhos
+          ?
         </button>
       </header>
 

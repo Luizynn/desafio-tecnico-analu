@@ -316,7 +316,7 @@ E com `failureRate: 1` e `failOnlyOnChanges: true`, o desfazer falha com a mensa
 
 ### O que muda e o que não muda
 
-- Muda: cinco atalhos globais na tela da agenda (←, →, T, / e ?), um botão "Atalhos" no cabeçalho e um painel de ajuda com a lista e o controle para desligar.
+- Muda: cinco atalhos globais na tela da agenda (←, →, T, / e ?), um botão "?" no cabeçalho e um painel de ajuda com a lista e o controle para desligar.
 - Não muda: os botões ‹ Hoje ›, a busca, a faixa de dias, o menu ⋯ (D-21), os diálogos (D-22, D-23) e os avisos (D-19, D-31 a D-36) funcionam como hoje. Cada atalho faz exatamente o que o controle equivalente já faz (D-37). O "Desfazer" continua sem atalho (D-36, item 6).
 
 ### Fora do escopo desta seção
@@ -457,14 +457,14 @@ Quando aperto ?,
 Então o foco vai para "Fechar", Tab vai para a caixa de seleção e Tab de novo volta para "Fechar" (o foco não sai do diálogo, como no CA-118), e a página atrás não recebe foco nem clique.
 E quando clico em "Fechar" (e, em outros testes, aperto Esc ou clico no fundo),
 Então a ajuda fecha, o foco volta para o ⋯ da Márcia Conceição e nada mais mudou na tela.
-E quando, em outro teste, abro a ajuda pelo botão "Atalhos" e fecho, o foco volta para o botão "Atalhos".
-E quando, em outro teste, abro com ? com o foco no corpo da página e fecho, o foco vai para o botão "Atalhos".
+E quando, em outro teste, abro a ajuda pelo botão "?" e fecho, o foco volta para o botão "?".
+E quando, em outro teste, abro com ? com o foco no corpo da página e fecho, o foco vai para o botão "?".
 E marcar ou desmarcar a caixa não fecha a ajuda.
 
-**CA-194. Botão "Atalhos" no cabeçalho (D-41)**
+**CA-194. Botão "?" no cabeçalho (D-41)**
 Dado a tela carregada,
 Quando ando com Tab a partir do botão "Próxima semana",
-Então o próximo foco é um botão com texto visível "Atalhos", nome acessível "Atalhos de teclado" e `aria-haspopup="dialog"`, e o seguinte é o primeiro dia da faixa.
+Então o próximo foco é um botão com texto visível "?", nome acessível "Atalhos de teclado", dica (`title`) "Atalhos de teclado" e `aria-haspopup="dialog"`, e o seguinte é o primeiro dia da faixa.
 E quando clico nele (e, em outros testes, aperto Enter ou Espaço com o foco nele),
 Então a ajuda abre como no CA-183.
 E o botão tem o anel de foco visível.
@@ -473,7 +473,7 @@ E o botão tem o anel de foco visível.
 Dado a ajuda aberta,
 Quando desmarco "Usar atalhos de teclado" e fecho a ajuda,
 Então ←, →, T, / e ? não fazem nada: a semana e o dia não mudam, o foco não se move, a ajuda não abre e nenhum evento teve `preventDefault`.
-E o botão "Atalhos" continua abrindo a ajuda, agora com a caixa desmarcada.
+E o botão "?" continua abrindo a ajuda, agora com a caixa desmarcada.
 E quando marco a caixa de novo e fecho, → volta a trocar de semana na hora, sem recarregar.
 
 **CA-196. A escolha é lembrada entre visitas (D-39)**
@@ -486,8 +486,8 @@ Quando abro a tela, os atalhos estão ligados, desligar funciona até recarregar
 
 **CA-197. Celular e axe (D-30, navegador)**
 Dado as larguras 320 e 375 px,
-Quando meço a página com o botão "Atalhos" e, depois, com a ajuda aberta,
-Então a página não rola na horizontal, o botão "Atalhos", a linha da caixa de seleção e o botão "Fechar" têm pelo menos 44×44 px, e a ajuda cabe na janela com a margem do D-30 (rola por dentro se for preciso).
+Quando meço a página com o botão "?" e, depois, com a ajuda aberta,
+Então a página não rola na horizontal, o botão "?", a linha da caixa de seleção e o botão "Fechar" têm pelo menos 44×44 px, e a ajuda cabe na janela com a margem do D-30 (rola por dentro se for preciso).
 E o axe (`e2e/atalhos.spec.ts`, bloco "axe com a ajuda aberta") com a ajuda aberta, no desktop e a 375 px, não encontra violações sérias nem críticas.
 E num teste só com teclado (`e2e/atalhos.spec.ts`, bloco "só com teclado"), →, T, / com digitação de "paula", ? e o desligar pela caixa funcionam sem mouse.
 
@@ -501,19 +501,19 @@ E "Atalhos de teclado (#41 a #43)" sai de "O que ficou de fora" e de "Próximos 
 
 Resumo da D-41 para o designer e o engenheiro:
 
-- **Abre por:** ? (D-37) ou o botão "Atalhos" do cabeçalho. Funciona do mesmo jeito nos dois.
+- **Abre por:** ? (D-37) ou o botão "?" do cabeçalho. Funciona do mesmo jeito nos dois.
 - **Casco:** `ModalDialog` (D-22), sem mudanças nele: foco preso, página inerte, Esc e clique no fundo chamam o fechar, mesmas regras de celular.
 - **Ordem do conteúdo:** título (`h2`) "Atalhos de teclado"; descrição; lista de descrição com `<kbd>`; caixa de seleção com a dica ligada por `aria-describedby`; botão "Fechar".
-- **Foco:** ao abrir, em "Fechar". Ao fechar, de volta a quem tinha o foco antes, se ainda existe e não era o corpo da página; senão, no botão "Atalhos".
+- **Foco:** ao abrir, em "Fechar". Ao fechar, de volta a quem tinha o foco antes, se ainda existe e não era o corpo da página; senão, no botão "?".
 - **Sem:** botão "×" no canto, ícones, abas ou atalhos de outras telas.
 
 ### Critérios das histórias anteriores que mudam
 
 - Nenhum é substituído. Os CA-40 a CA-44 continuam valendo e os CA-178 a CA-181 os repetem pelo teclado.
-- A ordem do Tab ganha uma parada entre "Próxima semana" e a faixa de dias (o botão "Atalhos"). Os testes que contam Tabs desde o topo da página (`e2e/teclado.spec.ts`) precisam de um Tab a mais. Os CA-152 e CA-164 (Tab da busca para o botão do aviso) não mudam.
+- A ordem do Tab ganha uma parada entre "Próxima semana" e a faixa de dias (o botão "?"). Os testes que contam Tabs desde o topo da página (`e2e/teclado.spec.ts`) precisam de um Tab a mais. Os CA-152 e CA-164 (Tab da busca para o botão do aviso) não mudam.
 
 ### Pendências
 
 - As decisões **D-37 a D-41 estão pendentes de aval**. Dependem delas: CA-178 a CA-183 e CA-191 (D-37), CA-184 a CA-188 (D-38), CA-195 e CA-196 (D-39), CA-189 e CA-190 (D-40), CA-183 e CA-192 a CA-194 (D-41).
 - A D-39 desliga também ← e →, que a WCAG 2.1.4 não exige (não são teclas de caractere). Foi escolhido um controle só, mais simples de explicar; se preferirem, as setas podem ficar fora do interruptor.
-- A D-41 põe o botão "Atalhos" também no celular, onde quase ninguém tem teclado físico. Sem ele, quem desligasse os atalhos num tablet com teclado não teria como religar.
+- A D-41 põe o botão "?" também no celular, onde quase ninguém tem teclado físico. Sem ele, quem desligasse os atalhos num tablet com teclado não teria como religar.

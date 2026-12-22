@@ -76,7 +76,7 @@ Todos os itens do enunciado (`desafios/agenda-dropdown.md`, no repositório do d
 - **Extras (história 05):**
   - **Remarcar depois de "Não compareceu" (#44 a #46):** quando a API confirma o "Não compareceu", o aviso de sucesso ganha o botão "Remarcar" (nome acessível "Remarcar consulta de {paciente}"), que abre o mesmo modal de remarcar com a data sugerida. Funciona mesmo se a consulta saiu da lista pelo filtro. O botão não rouba o foco, fica entre a busca e o card do dia na ordem do Tab, e fechar o modal sem salvar devolve o foco a ele. Com outra ação salvando na mesma consulta, ele fica com `aria-disabled` e não abre nada. O aviso continua sem sumir por tempo (D-19, D-31 a D-33). O componente do aviso (`components/agenda/ActionNotice.tsx`) aceita até duas ações e é reaproveitado pelo "Desfazer".
   - **Desfazer depois de cancelar (#38 a #40):** quando a API confirma o cancelamento, o aviso "Consulta de {paciente} cancelada." ganha o botão "Desfazer" (nome acessível "Desfazer cancelamento de {paciente}"). Sem prazo próprio: o botão vive o tempo do aviso e some ao trocar de dia, semana, filtro ou busca, ou quando outra mensagem substitui o aviso (D-34). O desfazer não é ação do menu nem otimista: a API fake guarda o status de antes de cada cancelamento e devolve a consulta a ele; enquanto isso, o botão mostra "Desfazendo…" e a linha "Salvando…". Deu certo: "Cancelamento desfeito. A consulta de {paciente} voltou para {status}." e o foco vai ao ⋯ da consulta (ou ao título do card). Falha simulada: alerta com o mesmo botão, para tentar de novo, e o foco nele. Recusa da API: o motivo, sem botão (D-35, D-36).
-  - **Atalhos de teclado (#41 a #43):** ← e → trocam de semana, T vai para hoje, / leva à busca e ? abre a ajuda, que também abre pelo botão "Atalhos" do cabeçalho e tem a caixa para desligar os atalhos. Detalhes em [Atalhos de teclado](#atalhos-de-teclado) (D-37 a D-41).
+  - **Atalhos de teclado (#41 a #43):** ← e → trocam de semana, T vai para hoje, / leva à busca e ? abre a ajuda, que também abre pelo botão "?" do cabeçalho e tem a caixa para desligar os atalhos. Detalhes em [Atalhos de teclado](#atalhos-de-teclado) (D-37 a D-41).
 
 ## Regras do menu
 
@@ -145,7 +145,7 @@ Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código
 | D-38 | Onde os atalhos não valem: campos, menu ⋯ ou diálogo aberto, Ctrl/Alt/Cmd, setas na faixa de dias  | Pendente                      |
 | D-39 | WCAG 2.1.4: caixa para desligar os atalhos, lembrada no `localStorage`                             | Pendente                      |
 | D-40 | Foco e anúncio depois de cada atalho, iguais aos dos botões                                        | Pendente                      |
-| D-41 | Painel de ajuda (?) sobre o `ModalDialog` e botão "Atalhos" no cabeçalho                           | Pendente                      |
+| D-41 | Painel de ajuda (?) sobre o `ModalDialog` e botão "?" no cabeçalho                                 | Pendente                      |
 
 Decisões tomadas na implementação da fase 5, fora das D-xx:
 
@@ -184,13 +184,13 @@ Sem corte na borda: o painel é renderizado num portal em `<body>` com `position
 
 Valem em qualquer lugar da tela da agenda, fora das exceções abaixo (D-37):
 
-| Tecla | O que faz                                                                                               |
-| ----- | ------------------------------------------------------------------------------------------------------- |
-| ←     | Semana anterior, igual ao botão ‹ (mesma URL, mesma entrada no histórico, o aviso da ação some)         |
-| →     | Próxima semana, igual ao botão ›                                                                        |
-| T     | Vai para hoje (em São Paulo), igual ao botão "Hoje"; vale minúsculo e maiúsculo                         |
-| /     | Leva o foco ao campo "Buscar paciente" sem escrever a barra, com o cursor no fim do texto               |
-| ?     | Abre o painel "Atalhos de teclado" com a lista e a caixa de desligar (também abre pelo botão "Atalhos") |
+| Tecla | O que faz                                                                                         |
+| ----- | ------------------------------------------------------------------------------------------------- |
+| ←     | Semana anterior, igual ao botão ‹ (mesma URL, mesma entrada no histórico, o aviso da ação some)   |
+| →     | Próxima semana, igual ao botão ›                                                                  |
+| T     | Vai para hoje (em São Paulo), igual ao botão "Hoje"; vale minúsculo e maiúsculo                   |
+| /     | Leva o foco ao campo "Buscar paciente" sem escrever a barra, com o cursor no fim do texto         |
+| ?     | Abre o painel "Atalhos de teclado" com a lista e a caixa de desligar (também abre pelo botão "?") |
 
 As teclas são reconhecidas pelo caractere (`event.key`), então funcionam igual em ABNT2 e US (inclusive / com AltGr) e nos layouts em que a barra pede Shift (alemão, francês, espanhol, PT-PT): / foca a busca com ou sem Shift, e só ? abre a ajuda. Quando um atalho vale, a página chama `preventDefault` (a seta não rola, a barra não é escrita, a Busca rápida do Firefox não abre). O foco não se move, como no clique dos botões; se o elemento com foco sumiu com a troca (o ⋯ de uma consulta, o botão do aviso), ele vai para o título do card. O resultado é anunciado pela mesma região `aria-live` dos botões (D-40).
 
@@ -202,7 +202,7 @@ As teclas são reconhecidas pelo caractere (`event.key`), então funcionam igual
 - ← e → com o foco na faixa de dias (T, / e ? valem);
 - tecla segurada (segurar → troca uma semana só), composição de texto (IME, tecla morta) e tecla já tratada por outro componente.
 
-**Como desligar:** no painel (? ou botão "Atalhos"), desmarque "Usar atalhos de teclado". Desliga os cinco na hora, sem recarregar, e a escolha fica no navegador (`localStorage['agenda:atalhos'] = 'desligados'`; ligado = sem a chave). Se o `localStorage` não estiver disponível, os atalhos começam ligados e a escolha vale até recarregar. O botão "Atalhos" continua abrindo o painel com os atalhos desligados, para religar (D-39, D-41).
+**Como desligar:** no painel (? ou botão "?"), desmarque "Usar atalhos de teclado". Desliga os cinco na hora, sem recarregar, e a escolha fica no navegador (`localStorage['agenda:atalhos'] = 'desligados'`; ligado = sem a chave). Se o `localStorage` não estiver disponível, os atalhos começam ligados e a escolha vale até recarregar. O botão "?" continua abrindo o painel com os atalhos desligados, para religar (D-39, D-41).
 
 **Por quê:** a WCAG 2.1.4 (Character Key Shortcuts) pede que atalhos de uma tecla de caractere (T, / e ?) possam ser desligados. Não valer em campos protege quem digita, mas não quem usa comando de voz (uma palavra ditada fora de um campo vira teclas soltas) nem leitor de tela em modo de foco. Desligar também as setas deixa um controle só.
 
@@ -313,7 +313,7 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 - **Faixa de dias entre 760 e 1000 px:** decidir se vale mudar o CA-150 para manter a faixa rolável nessa largura.
 - **Extras:** "Nova consulta" (#31 a #34).
 - **Aval das decisões D-31 a D-36** (atalho de remarcar e "Desfazer" no aviso). A D-34 contraria o "por alguns segundos" da issue #38: o "Desfazer" não tem prazo e some com qualquer troca de tela.
-- **Aval das decisões D-37 a D-41** (atalhos de teclado). Em aberto: a caixa de desligar também desliga ← e →, que a WCAG 2.1.4 não exige; e o botão "Atalhos" aparece também no celular.
+- **Aval das decisões D-37 a D-41** (atalhos de teclado). Em aberto: a caixa de desligar também desliga ← e →, que a WCAG 2.1.4 não exige; e o botão "?" aparece também no celular.
 - **Backend real:** ver "O que ficou de fora".
 
 ## Checklist de envio

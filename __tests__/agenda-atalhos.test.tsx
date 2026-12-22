@@ -5,7 +5,7 @@
  * ficam no E2E (e2e/atalhos.spec.ts).
  *
  * Contrato assumido:
- * - Botão no cabeçalho com texto "Atalhos", nome acessível "Atalhos de
+ * - Botão no cabeçalho com texto "?", nome acessível "Atalhos de
  *   teclado" e `aria-haspopup="dialog"`; abre o painel.
  * - Painel: `<dialog>` "Atalhos de teclado" (h2) com descrição, `dl` de 5
  *   itens com `<kbd>`, caixa "Usar atalhos de teclado" (com dica por
@@ -940,11 +940,11 @@ describe('painel de ajuda (CA-192)', () => {
 })
 
 describe('botão "Atalhos" (CA-194)', () => {
-  it('tem texto "Atalhos", nome "Atalhos de teclado" e aria-haspopup="dialog"', async () => {
+  it('tem texto "?", nome "Atalhos de teclado" e aria-haspopup="dialog"', async () => {
     setup(FRIDAY)
     await ready()
     const button = helpButton()
-    expect(button).toHaveTextContent(/^Atalhos$/)
+    expect(button).toHaveTextContent(/^\?$/)
     expect(button).toHaveAttribute('aria-haspopup', 'dialog')
   })
 

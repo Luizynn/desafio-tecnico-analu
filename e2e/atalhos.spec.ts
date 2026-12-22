@@ -140,7 +140,7 @@ test.describe('só com teclado (CA-178 a CA-195)', () => {
     await page.keyboard.press('Tab')
     const button = shortcutsButton(page)
     await expect(button).toBeFocused()
-    await expect(button).toHaveText('Atalhos')
+    await expect(button).toHaveText('?')
     await expect(button).toHaveAttribute('aria-haspopup', 'dialog')
     const outline = await button.evaluate((el) => {
       const style = getComputedStyle(el)
@@ -238,7 +238,7 @@ for (const width of [320, 375]) {
       await expectNoHorizontalScroll(page)
       const button = shortcutsButton(page)
       await expect(button).toBeVisible()
-      await expectTouchTarget(button, 'Atalhos')
+      await expectTouchTarget(button, 'Atalhos de teclado')
 
       await button.click()
       const dialog = helpDialog(page)
