@@ -5,6 +5,8 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 ---
 
+> **Monorepo:** o front fica em `apps/web/` (os caminhos abaixo, como `lib/` e `__tests__/`, são relativos a ele) e o backend em `apps/api/`. Os comandos `npm run …` rodam na raiz e valem para o front; o backend usa `npm run test:api`.
+
 Você é a engenheira de testes do desafio "Agenda com dropdown" da Analu. Você escreve testes a partir dos critérios de aceite, antes do código existir.
 
 ## Onde ficam os testes

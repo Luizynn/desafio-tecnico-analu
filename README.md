@@ -6,13 +6,27 @@
 
 Agenda semanal de uma clínica fictícia, com filtros guardados na URL e um menu de ações (⋯) por consulta feito do zero, acessível por teclado e leitor de tela.
 
+## Estrutura do repositório
+
+Monorepo com npm workspaces: o front e o backend ficam juntos, cada um no seu app.
+
+```
+apps/web/   front: a agenda (Next.js 16, React 19, Tailwind v4, TanStack Query). Desafio "Agenda com dropdown"
+apps/api/   backend: motor de disponibilidade de agenda (Bun + Hono). Desafio de backend, em construção
+docs/       histórias, decisões, specs de design e screenshots
+.claude/    agentes do time (PM, designer, testes, engenheiro, QA, planejador)
+```
+
+Os caminhos das seções sobre o front (`lib/`, `components/`, `__tests__/`, `e2e/`…) são relativos a `apps/web/`. Os comandos `npm run …` rodam na raiz.
+
 ## Como rodar
 
-Requer Node 24.
+Requer Node 24. O backend também requer [Bun](https://bun.sh).
 
 ```bash
-npm install
-npm run dev            # http://localhost:3000
+npm install            # na raiz: instala o front e o backend
+npm run dev            # front em http://localhost:3000
+npm run dev:api        # backend em http://localhost:3001 (GET /health)
 ```
 
 Verificações:
@@ -23,11 +37,12 @@ npx playwright install chromium   # uma vez, antes do primeiro E2E
 npm run test:e2e                  # E2E (Playwright; sobe o `npm run dev` sozinho)
 npm run lint
 npm run format:check
-npm run typecheck                 # gera os tipos de rota do Next e roda o tsc
+npm run typecheck                 # tipos do front (gera os tipos de rota do Next) e do backend
 npm run build
+npm run test:api                  # testes do backend (bun test)
 ```
 
-A CI (`.github/workflows/ci.yml`) roda lint, formatação, tipos, testes (em 3 fusos), build e E2E em cada PR e na `main`.
+A CI (`.github/workflows/ci.yml`) roda lint, formatação, tipos, testes (em 3 fusos), build e E2E do front, e tipos e testes do backend, em cada PR e na `main`.
 
 Ao editar qualquer arquivo, rode `npm run format` antes do commit. Edições feitas pelo site do GitHub não passam pelo Prettier, e a CI reprova a formatação (por exemplo, duas linhas em branco seguidas no Markdown).
 
@@ -315,6 +330,8 @@ Extra, não pedido no enunciado (issues #50 e #59; história 05, seção 5; D-49
 
 ## Arquitetura
 
+Front, dentro de `apps/web/`:
+
 ```
 app/              página, providers (TanStack Query) e ligação com a URL
 components/agenda tela: semana, faixa de dias, filtros, lista, linha da consulta
@@ -322,7 +339,6 @@ components/menu   menu ⋯: hook, navegação, posição e componente
 hooks/            consultas e ações com TanStack Query, debounce da busca, atalhos
 lib/              regras e utilitários puros, sem React
 data/             gerador de consultas fictícias (seed)
-docs/             histórias, decisões, specs de design, time de agentes
 __tests__/, e2e/  testes
 ```
 
