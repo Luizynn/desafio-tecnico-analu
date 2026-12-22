@@ -82,14 +82,18 @@ export function rescheduleFailureMessage(appointment: Appointment): string {
 }
 
 /**
- * Recusa antes de mudar a tela, ao soltar (D-63, item 4). Esqueleto: A-T3.
+ * Recusa antes de mudar a tela, ao soltar (D-63, item 4): o dia e o horário
+ * do alvo, porque não há campo à vista com o valor errado, e o motivo de
+ * `validateReschedule` (já com ponto final). "A consulta de Paula Reis não foi
+ * remarcada para dom, 20 dez, 15:00. A clínica não atende aos domingos.
+ * Escolha outro dia."
  */
 export function rescheduleDropRefusedMessage(
-  _appointment: Appointment,
-  _start: Date,
-  _reason: string,
+  appointment: Appointment,
+  start: Date,
+  reason: string,
 ): string {
-  throw new Error('não implementado')
+  return `A consulta de ${appointment.patientName} não foi remarcada para ${formatRescheduledDate(start.toISOString())}. ${reason}`
 }
 
 /**

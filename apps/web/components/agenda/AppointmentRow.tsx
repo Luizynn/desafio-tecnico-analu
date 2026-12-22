@@ -1,9 +1,23 @@
 import { ActionMenu } from '@/components/menu/ActionMenu'
+import type { RowPressHandlers } from '@/hooks/useAppointmentDrag'
 import { patientInitials } from '@/lib/agenda-view'
 import type { Clock } from '@/lib/clock'
 import type { Action, Appointment, Professional, Status } from '@/lib/types'
 import { STATUS_LABEL } from '@/lib/types'
 import { formatClinicTime } from '@/lib/week'
+
+/** O arraste da linha: quem pode ser arrastada recebe os ouvintes do gesto. */
+export interface RowDrag extends RowPressHandlers {
+  /** Esta é a consulta sendo arrastada (fica esmaecida, D-65, item 2). */
+  readonly dragging: boolean
+}
+
+/**
+ * Linha que arrasta (`docs/design/arrastar.md`): cursor de pegar e, no toque,
+ * sem seleção de texto nem menu de contexto ao segurar.
+ */
+const DRAGGABLE_CLASS =
+  'cursor-grab pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]'
 
 /** Classes completas por status (identidade.md): o Tailwind só gera o que vê escrito. */
 const STATUS_PILL_CLASS: Readonly<Record<Status, string>> = {
@@ -25,6 +39,11 @@ interface AppointmentRowProps {
   /** Ação desta consulta salvando (D-27). */
   readonly pending: boolean
   readonly onAction: (appointment: Appointment, action: Action) => void
+  /**
+   * Presente só quando a linha pode ser arrastada (D-61, item 2). Só
+   * ouvintes e classes: nenhum atributo novo na linha (D-66, item 2).
+   */
+  readonly drag?: RowDrag
 }
 
 /**
@@ -38,12 +57,19 @@ export function AppointmentRow({
   getNow,
   pending,
   onAction,
+  drag,
 }: AppointmentRowProps) {
   const isCancelled = appointment.status === 'cancelled'
   const struck = isCancelled ? 'text-muted line-through' : 'text-ink'
 
   return (
-    <li className="grid grid-cols-[44px_1fr_44px] items-start gap-x-2.5 gap-y-1 border-b border-line-2 px-3 py-3 last:border-b-0 desktop:flex desktop:items-center desktop:gap-3.5 desktop:px-4">
+    <li
+      onPointerDown={drag?.onPointerDown}
+      onMouseDown={drag?.onMouseDown}
+      className={`grid grid-cols-[44px_1fr_44px] items-start gap-x-2.5 gap-y-1 border-b border-line-2 px-3 py-3 last:border-b-0 desktop:flex desktop:items-center desktop:gap-3.5 desktop:px-4 ${
+        drag ? DRAGGABLE_CLASS : ''
+      } ${drag?.dragging ? 'opacity-50' : ''}`}
+    >
       <span
         className={`font-mono text-body-sm font-medium desktop:w-11 desktop:shrink-0 ${struck}`}
       >
@@ -95,7 +121,8 @@ export function AppointmentRow({
         getNow={getNow}
         pending={pending}
         onAction={(action) => onAction(appointment, action)}
-        className="col-start-3 row-start-1"
+        // O ⋯ não arrasta: cursor normal mesmo numa linha que arrasta.
+        className="col-start-3 row-start-1 cursor-default"
       />
     </li>
   )

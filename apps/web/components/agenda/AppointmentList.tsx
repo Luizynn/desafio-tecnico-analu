@@ -2,7 +2,7 @@ import { useId, type Ref } from 'react'
 import type { EmptyState } from '@/lib/agenda-view'
 import type { Clock } from '@/lib/clock'
 import type { Action, Appointment, Professional } from '@/lib/types'
-import { AppointmentRow } from './AppointmentRow'
+import { AppointmentRow, type RowDrag } from './AppointmentRow'
 import { secondaryButtonClass } from './styles'
 
 const SKELETON_ROWS = 4
@@ -30,6 +30,8 @@ interface AppointmentListProps {
   readonly getNow: Clock
   readonly isPending: (appointment: Appointment) => boolean
   readonly onAction: (appointment: Appointment, action: Action) => void
+  /** O arraste de cada linha, ou `undefined` se ela não arrasta (D-61). */
+  readonly dragOf?: (appointment: Appointment) => RowDrag | undefined
 }
 
 /** Card da lista do dia (spec, seção 5, e estados carregando, vazio e erro). */
@@ -45,6 +47,7 @@ export function AppointmentList({
   getNow,
   isPending,
   onAction,
+  dragOf,
 }: AppointmentListProps) {
   const titleId = useId()
 
@@ -91,6 +94,7 @@ export function AppointmentList({
               getNow={getNow}
               pending={isPending(appointment)}
               onAction={onAction}
+              drag={dragOf?.(appointment)}
             />
           ))}
         </ul>

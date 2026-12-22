@@ -70,7 +70,8 @@ export function shortcutFor(
     context.disabled ||
     context.editableTarget ||
     context.menuOpen ||
-    context.dialogOpen
+    context.dialogOpen ||
+    context.dragging
   ) {
     return null
   }
