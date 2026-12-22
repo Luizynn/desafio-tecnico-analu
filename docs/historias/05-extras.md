@@ -146,6 +146,37 @@ Então ela não rola na horizontal, o texto do aviso aparece inteiro (quebrando 
 
 - Nenhum é substituído. O CA-105 (história 03) continua valendo: o texto do aviso de "Não compareceu" é o mesmo, só ganha o botão ao lado. O CA-109 continua valendo, e o CA-159 o estende ao botão.
 
+### Remarcar otimista (D-60)
+
+**CA-257. Salvar muda a tela na hora**
+Dado o modal de remarcar da Paula Reis com `2026-12-22` e 11:00, e a API segurando a resposta,
+Quando clico em "Salvar nova data",
+Então o modal fecha na hora, a Paula Reis sai da lista da sexta, a sexta mostra "Nenhuma", a tela continua na sexta, o foco vai para o ⋯ do Rui Teixeira (D-19) e a API recebeu uma única chamada, mas ainda não aparece aviso de sucesso.
+E quando a resposta chega,
+Então aparece "Consulta de Paula Reis remarcada para ter, 22 dez, 11:00.", e na terça 22 ela aparece às 11:00 com "Aguardando confirmação".
+E se escolho `2026-12-18` e 17:00, a linha dela muda para 17:00 na hora e mostra "Salvando…", com o ⋯ em `aria-disabled="true"`, até a resposta.
+
+**CA-258. Conflito na semana de destino em cache**
+Dado a semana de `2026-12-21` já aberta antes (no cache) e o modal de remarcar da Paula Reis (prof-1),
+Quando escolho `2026-12-22` e 10:30 e salvo,
+Então o modal continua aberto, aparece "Dra. Ana Exemplo já tem uma consulta das 10:00 às 11:00 neste dia. Escolha outro horário." abaixo de "Horário", o foco vai para "Horário" e nenhuma chamada à API é feita.
+
+**CA-259. Conflito numa semana fora do cache**
+Dado a semana de `2026-12-21` nunca aberta na tela,
+Quando remarco a Paula Reis para `2026-12-22` às 10:30,
+Então o modal fecha, a API recusa, a Paula Reis volta para a sexta às 15:00 e aparece, com `role="alert"`, "A consulta de Paula Reis não foi remarcada. Revise a data e o horário." com o botão "Revisar" (nome "Revisar remarcação de Paula Reis").
+E quando clico em "Revisar",
+Então o modal abre com `2026-12-22` e 10:30, a mensagem de conflito abaixo de "Horário" e o foco nele.
+
+**CA-260. Falha ao salvar a remarcação**
+Dado a API falhando,
+Quando salvo a remarcação da Paula Reis para `2026-12-22` às 11:00,
+Então o modal fecha, a Paula Reis volta para a sexta às 15:00 (a sexta volta a "1 consulta") e aparece, com `role="alert"`, "Não foi possível remarcar. A consulta voltou para sex, 18 dez, 15:00." com o botão "Revisar".
+E quando clico em "Revisar",
+Então o modal abre com `2026-12-22` e 11:00, sem erro, com o foco em "Salvar nova data". "Voltar" devolve o foco ao "Revisar" e o alerta continua.
+E quando salvo de novo,
+Então o alerta some na hora e, com a resposta, acontece o mesmo que no CA-257.
+
 ### Pendências
 
 - As decisões **D-31 a D-33 estão pendentes de aval**. Dependem delas: CA-151, CA-153, CA-157, CA-159 a CA-161 (D-31), CA-151 a CA-156 (D-32) e CA-158 (D-33).
@@ -1085,3 +1116,4 @@ Então nenhuma cai em domingo nem em feriado (`isClinicClosed`, dia de São Paul
 - As decisões **D-57 a D-59 estão pendentes de aval**. Dependem delas: CA-250 a CA-253 (D-57), CA-254 e CA-255 (D-58) e CA-256 (D-59).
 - D-57: a semana no celular começa na segunda ("S T Q Q S S D", D-05), e não no domingo como na grafia "D S T Q Q S S" do pedido. A 320 px os dias têm cerca de 41 px de largura (exceção à D-30).
 - O README (seções de decisões e "Celular") precisa acompanhar as D-57 a D-59.
+- A **D-60 está pendente de aval**. Dependem dela: CA-257 a CA-260, que substituem o CA-125, o CA-131 e o CA-134 da história 04.
