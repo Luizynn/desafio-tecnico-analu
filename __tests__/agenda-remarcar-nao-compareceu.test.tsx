@@ -13,6 +13,7 @@
  * - Fechar sem salvar devolve o foco ao botão do aviso (D-32, item 6).
  * - Consulta salvando outra ação: `aria-disabled="true"`, focável, não abre.
  * - Chamadas à API (gatedApi): 0 = não compareceu, 1 = cancelar/remarcar.
+ * - CA-160/161 como mudaram na seção 2: o aviso de Cancelar traz só "Desfazer".
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
@@ -130,7 +131,7 @@ describe('quando o botão aparece (CA-151, CA-157, CA-160)', () => {
     },
   )
 
-  it('cancelar pelo diálogo: aviso de sucesso sem botão', async () => {
+  it('cancelar pelo diálogo: aviso só com "Desfazer", sem "Remarcar" (CA-160, seção 2)', async () => {
     const gate = gatedApi()
     const { user } = renderScreen(FRIDAY, gate.api)
     await choose(user, 'Paula Reis', 'Cancelar')
@@ -142,6 +143,14 @@ describe('quando o botão aparece (CA-151, CA-157, CA-160)', () => {
     await gate.succeed(0)
     await avisoCom('Consulta de Paula Reis cancelada.')
     expect(anyShortcut()).toHaveLength(0)
+    expect(
+      screen.getAllByRole('button', { name: /^Desfazer cancelamento de / }),
+    ).toHaveLength(1)
+    expect(
+      screen.getByRole('button', {
+        name: 'Desfazer cancelamento de Paula Reis',
+      }),
+    ).toBeInTheDocument()
   })
 })
 
@@ -409,6 +418,12 @@ describe('consulta salvando outra ação (CA-161)', () => {
     await gate.succeed(1)
     await avisoCom('Consulta de Márcia Conceição cancelada.')
     expect(anyShortcut()).toHaveLength(0)
+    // Seção 2 (CA-161): o aviso final traz só o "Desfazer".
+    expect(
+      screen.getByRole('button', {
+        name: 'Desfazer cancelamento de Márcia Conceição',
+      }),
+    ).toBeInTheDocument()
   })
 
   it('Enter com o foco no botão também não abre o modal', async () => {

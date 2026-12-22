@@ -415,7 +415,7 @@ Termos usados aqui:
 ## D-31. Botão "Remarcar" no aviso de "Não compareceu"
 
 - **Data:** 2026-12-21
-- **Situação:** Pendente de aval
+- **Situação:** Pendente de aval. O item 6 foi substituído pela D-34, item 7 (2026-12-21).
 - **Decisão:**
   1. Só o aviso de sucesso de "Não compareceu" (`mark_no_show`) ganha o botão. Confirmar, Cancelar, Realizada e Remarcar continuam com o aviso só de texto.
   2. **Quando aparece:** junto com o aviso de sucesso, ou seja, só depois que a API confirma (D-27, item 4). Durante a atualização otimista não há botão. Na volta atrás (D-27, item 5) e na recusa pela regra (item 6) aparece o aviso de falha com `role="alert"`, sem botão.
@@ -452,3 +452,61 @@ Termos usados aqui:
 - **Motivo:** é justamente quando a linha sumiu que o atalho mais ajuda: sem ele, a recepção teria de trocar o filtro para achar a consulta. Mudar o filtro sozinho iria contra a D-19 (os filtros são escolha da recepção).
 - **Impacto no código:** o botão procura a consulta pelo id no cache da semana, não na lista filtrada.
 - **Impacto nos testes:** CA-158 (história 05).
+
+## D-34. "Desfazer" só depois de Cancelar, sem prazo próprio
+
+- **Data:** 2026-12-21
+- **Situação:** Pendente de aval. Substitui o item 6 da D-31.
+- **Decisão:**
+  1. **Escopo:** só o aviso de sucesso de Cancelar ganha o botão "Desfazer". Confirmar, Realizada, Não compareceu e Remarcar não têm desfazer.
+  2. **Quando aparece:** junto com o aviso "Consulta de {paciente} cancelada.", ou seja, só depois que a API confirma o cancelamento (D-27, item 4). Durante a atualização otimista não há botão; na volta atrás e na recusa (D-27, itens 5 e 6) aparece o aviso de falha, sem botão.
+  3. **Quanto tempo fica: sem prazo próprio.** O botão vive o mesmo tanto que o aviso (D-19, item 3): não some por tempo, nem ao perder o foco ou o hover. Some quando a recepção troca de dia, de semana, de profissional, de status ou digita na busca, e quando o aviso é substituído pela próxima mensagem (sucesso ou falha de qualquer ação, inclusive o resultado do próprio desfazer). Depois disso o cancelamento fica definitivo (D-07).
+  4. **Um por vez:** só o último cancelamento confirmado pode ser desfeito. Cancelar outra consulta troca o aviso e o botão passa a ser o dela.
+  5. **Diálogo de confirmação (D-22):** continua antes de cancelar. O "Desfazer" não pede confirmação (ele não destrói nada). Com um diálogo ou modal aberto, o resto da página fica inerte e o botão não recebe foco nem clique.
+  6. **Atalho de teclado:** não tem (D-36, item 6).
+  7. **Convivência com o "Remarcar" do aviso (troca a D-31, item 6):** como o "Desfazer" vale só para Cancelar, nenhum aviso tem dois botões hoje. O componente continua aceitando até duas ações, para uso futuro.
+- **Motivo:**
+  - Cancelar é a única ação que o produto trata como destrutiva (D-22) e, sem desfazer, um engano não tem volta pela tela. É o escopo da issue #38. Realizada também é final pela D-07, mas não passa por diálogo e o erro é raro; fica para depois, e o modelo da D-35 serve para ela se for pedida.
+  - A issue fala em "alguns segundos". Um prazo de 10 s, para seguir a WCAG 2.2.1, precisaria de pausar, estender ou desligar. Pausar com foco ou hover não basta: no toque não existe hover, e quem usa leitor de tela costuma ler o aviso sem pôr o foco no botão. Uma contagem visível com "estender" seria mais um controle e mais testes de relógio. Deixar o botão viver o tempo do aviso atende a 2.2.1 sem controle nenhum, reaproveita a regra que já existe (D-19, D-31) e é o mais simples.
+  - O risco de "desfazer muito tempo depois" é limitado: qualquer navegação, filtro ou nova ação tira o botão. Não há efeito externo do cancelamento no escopo (aviso ao paciente, por exemplo), que exigiria um prazo de verdade.
+- **Consequências que aceitamos:**
+  - Se a recepção troca de dia logo depois de cancelar, perde o desfazer. Contraria o texto da issue ("por alguns segundos"); precisa de aval.
+  - Corrida conhecida: com o desfazer de A ainda pendente, a recepção pode cancelar B. Quando a resposta do desfazer de A chega, ela substitui o aviso de B e o "Desfazer" de B some. Segue a regra do item 3 (o resultado mais recente substitui o anterior), e a latência da API fake é curta.
+- **Impacto no código:** a ação do aviso só é criada no caminho de sucesso de `cancel`, guardando o id da consulta. Nenhum temporizador.
+- **Impacto nos testes:** CA-163, CA-168, CA-169, CA-173 e CA-174 (história 05).
+
+## D-35. O que o "Desfazer" faz: volta ao status anterior, guardado pela API
+
+- **Data:** 2026-12-21
+- **Situação:** Pendente de aval. Abre uma exceção controlada à D-07.
+- **Decisão:**
+  1. **Modelo:** o desfazer **não é uma ação do menu** e não entra em `ACTIONS`, `getAvailableActions` nem na tabela da D-07 (uma Cancelada continua com as 5 ações desabilitadas). É uma operação à parte, com uma função pura em `lib/appointment-rules.ts` (`undoCancellation(appointment, previousStatus)`, nome sugerido) que só aceita consulta `cancelled` e `previousStatus` em `awaiting_confirmation`, `confirmed` ou `no_show` (os únicos status de onde Cancelar sai, D-07), e devolve `{ ok, appointment | reason }` como a D-08. Data inválida dá `ok: false` (D-11).
+  2. **Quem guarda o status anterior é a API**, não a tela. A API fake anota, a cada cancelamento que ela aplica, o status de antes daquela consulta. O desfazer manda só o id (método novo da `AgendaApi`, nome a cargo do planejamento). Sem anotação (consulta já cancelada nos dados, já desfeita, ou que não está cancelada), a API recusa com `ActionRefusedError("Este cancelamento não pode mais ser desfeito.")`. Desfazer com sucesso apaga a anotação. Assim a tela não consegue "desfazer" para um status qualquer, por exemplo Realizada.
+  3. **Volta exatamente para o status anterior** (Aguardando confirmação, Confirmada ou Não compareceu), com o mesmo início. Nenhum outro campo muda.
+  4. **Se o horário passou entre cancelar e desfazer**, volta assim mesmo para o status de antes, sem conferir `now`. Uma "Aguardando confirmação" que já passou é um estado que a D-07 já cobre (linha 6): o menu não deixa mais confirmar e oferece Realizada, Não compareceu, Remarcar e Cancelar. Bloquear ou trocar o status aqui criaria uma regra nova sem ganho: a recepção resolve pelo menu.
+  5. **Não é otimista.** Ao clicar, a pílula continua "Cancelada" até a API responder; a linha mostra "Salvando…" e o ⋯ dela fica com `aria-disabled="true"` (mesmo bloqueio da D-27, item 9), e o botão mostra "Desfazendo…" com `aria-disabled="true"`. Clique duplo faz uma chamada só.
+  6. **Sucesso:** a consulta volta no cache (lista, filtros e contagem da faixa pelas D-13, D-15 e D-19) e o aviso passa a ser "Cancelamento desfeito. A consulta de {paciente} voltou para {status anterior}.", sem botão, com o status na forma curta da D-28 (Aguardando, Confirmada, Não compareceu). Os filtros não mudam; se a consulta volta a passar pelo filtro, ela reaparece na lista.
+  7. **Falha simulada:** nada muda (a consulta nunca saiu de "Cancelada"). Aparece "Não foi possível desfazer o cancelamento. A consulta continua Cancelada." com `role="alert"`, e o botão "Desfazer" **continua** na caixa do alerta, para tentar de novo. É a única falha com botão (o resto da D-27 e da D-28 segue sem).
+  8. **Recusa pela API:** aparece o `reason` com `role="alert"`, sem botão (tentar de novo daria a mesma recusa).
+  9. A falha sorteada de `?falhas=1` vale para o desfazer, que é uma alteração (D-29).
+- **Motivo:** tratar o desfazer como operação separada mantém a D-07 intacta e testável como está, e deixa a exceção num lugar só. Guardar o status anterior na API, e não confiar no que a tela manda, é o que impede usar o desfazer para burlar a regra. Não ser otimista evita a consulta reaparecer na lista filtrada e sumir de novo numa falha, e deixa a falha com um texto simples ("continua Cancelada"). Manter o botão na falha é necessário porque, sem ele, uma falha simulada tornaria o engano definitivo.
+- **Consequências que aceitamos:**
+  - O desfazer não confere conflito de horário (D-26). Na mesma tela isso não acontece: só uma remarcação poderia ocupar o horário liberado, e qualquer remarcação salva troca o aviso e tira o botão. Entre abas ou usuários diferentes ficaria possível, mas não há concorrência no escopo.
+  - A anotação da API fake vive só na memória e some ao recarregar, junto com o aviso.
+- **Impacto no código:** função pura nova em `lib/appointment-rules.ts`; método novo na `AgendaApi` e na API fake, com a anotação por id preenchida no caminho de `cancel`; no hook, um caminho de "espera a resposta" como o de remarcar (`applyAndWait`), com o mesmo controle de pendentes; textos novos em `lib/action-feedback.ts`.
+- **Impacto nos testes:** CA-165 a CA-167, CA-170 a CA-172, CA-176 e CA-177 (história 05).
+
+## D-36. Foco e teclado do botão "Desfazer"
+
+- **Data:** 2026-12-21
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **Não rouba o foco**, como na D-32, item 1: quando o aviso aparece, o foco fica onde a D-19 e a D-27 deixaram.
+  2. **Ordem do Tab** e **anúncio**: os da D-32, itens 2 e 4 (depois da busca, antes do card; a região `role="status"` só com o texto, o botão fora dela). Na falha, o mesmo vale para a região `role="alert"`.
+  3. **Nome acessível:** texto visível "Desfazer" e nome "Desfazer cancelamento de {paciente}" (começa pelo texto visível, WCAG 2.5.3). Salvando: texto visível "Desfazendo…" e nome "Desfazendo cancelamento de {paciente}".
+  4. **Depois do sucesso:** o botão some. Se o foco estava nele (ou se perdeu), vai para o ⋯ da consulta que voltou, se ela está na lista; senão, para o título do card do dia. Se a recepção já tinha ido para outro lugar, o foco não se move (D-27, item 7).
+  5. **Depois da falha simulada:** o botão continua (D-35, item 7) e o foco fica nele. **Depois da recusa:** o botão some e o foco segue o item 4 (a consulta continua Cancelada; ⋯ dela se está na lista, senão título).
+  6. **Sem atalho de teclado.** Ctrl+Z (ou Cmd+Z) já desfaz a digitação no campo de busca e ninguém descobre um atalho que não está escrito na tela; uma tecla solta esbarraria na WCAG 2.1.4. O botão fica a um Tab da busca, o que basta.
+- **Motivo:** o mesmo da D-32 para não puxar o foco. Mandar o foco para a consulta que voltou responde "onde ela está?" e é de onde a recepção continua; manter o foco no botão na falha deixa tentar de novo com um Enter.
+- **Impacto no código:** o cálculo do foco depois do desfazer reaproveita `findMenuButton` e o título do card; a falha precisa manter o mesmo botão (mesmo `data-notice-action`) para devolver o foco a ele.
+- **Impacto nos testes:** CA-163 a CA-165 e CA-170 a CA-172 (história 05).

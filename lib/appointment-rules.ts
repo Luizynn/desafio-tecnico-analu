@@ -275,3 +275,40 @@ function nextOpenDay(wall: WallClock): number {
   }
   return candidate
 }
+
+// ---------------------------------------------------------------------------
+// Desfazer um cancelamento (D-35)
+//
+// Não é uma ação do menu: fica fora de `ACTIONS` e da tabela da D-07, que
+// continua dizendo que uma Cancelada não pode ser alterada. É a única exceção,
+// e ela mora só aqui.
+// ---------------------------------------------------------------------------
+
+/** Status de onde Cancelar pode sair (D-07), os únicos para onde se volta. */
+const UNDOABLE_PREVIOUS_STATUSES: ReadonlySet<Status> = new Set<Status>([
+  'awaiting_confirmation',
+  'confirmed',
+  'no_show',
+])
+
+/**
+ * Devolve a consulta cancelada ao status que ela tinha antes (D-35, item 3),
+ * com o mesmo início e sem mexer na recebida. Não confere `now`: se o horário
+ * passou entre cancelar e desfazer, volta assim mesmo e o menu da D-07 cuida
+ * do resto (D-35, item 4). Quem diz qual era o status anterior é a API.
+ */
+export function undoCancellation(
+  appointment: Appointment,
+  previousStatus: Status,
+): ApplyResult {
+  if (!hasValidStart(appointment)) {
+    return { ok: false, reason: INVALID_START_REASON }
+  }
+  if (appointment.status !== 'cancelled') {
+    return { ok: false, reason: 'Só consultas canceladas podem ser desfeitas' }
+  }
+  if (!UNDOABLE_PREVIOUS_STATUSES.has(previousStatus)) {
+    return { ok: false, reason: 'Este cancelamento não pode ser desfeito' }
+  }
+  return { ok: true, appointment: { ...appointment, status: previousStatus } }
+}

@@ -9,6 +9,8 @@
  *   consulta volta para a versão de antes.
  * - Remarcar não é otimista (D-23): a tela espera a API e só então põe a
  *   consulta no cache da semana de origem e no da de destino.
+ * - Desfazer um cancelamento também espera a API (D-35, item 5), com o mesmo
+ *   controle de pendentes: a pílula continua "Cancelada" até a resposta.
  *
  * Mexer no cache (e não numa cópia) faz a lista, os filtros e a contagem da
  * faixa mudarem juntos, sem buscar a semana de novo.
@@ -124,14 +126,17 @@ export function useAppointmentAction(api: AgendaApi) {
       : api.applyAppointmentAction(appointment.id, action, now)
   }
 
-  /** Remarcar (D-23): espera a resposta e só então muda o cache. */
+  /**
+   * Remarcar (D-23) e desfazer (D-35): espera a resposta e só então muda o
+   * cache. Enquanto isso a consulta fica pendente ("Salvando…").
+   */
   async function applyAndWait(
-    variables: AppointmentActionVariables,
+    appointment: Appointment,
+    request: () => Promise<Appointment>,
   ): Promise<Appointment> {
-    const { appointment } = variables
     setPending(appointment.id, true)
     try {
-      const updated = await callApi(variables)
+      const updated = await request()
       writeToCache(appointment, updated)
       return updated
     } finally {
@@ -191,14 +196,41 @@ export function useAppointmentAction(api: AgendaApi) {
       throw new ActionInProgressError()
     }
     return variables.action === 'reschedule'
-      ? applyAndWait(variables)
+      ? applyAndWait(variables.appointment, () => callApi(variables))
       : applyOptimistically(variables, callbacks)
   }
+
+  /**
+   * Desfaz o cancelamento (D-35). Manda só o id: a API sabe o status de antes.
+   * Rejeita com `ActionInProgressError` se a consulta já está salvando (clique
+   * duplo faz uma chamada só, D-35, item 5).
+   */
+  async function undoCancellation(
+    appointment: Appointment,
+    now: Date,
+  ): Promise<Appointment> {
+    if (pendingRef.current.has(appointment.id)) {
+      throw new ActionInProgressError()
+    }
+    const undo = api.undoCancellation
+    if (!undo) throw new Error('Esta API não desfaz cancelamentos')
+    const cancelled = currentVersion(appointment)
+    return applyAndWait(cancelled, () => undo.call(api, cancelled.id, now))
+  }
+
+  /** A API sabe desfazer um cancelamento (D-35). */
+  const canUndoCancellation = typeof api.undoCancellation === 'function'
 
   /** Lido na hora (ref), para bloquear antes da próxima renderização. */
   function isPending(id: string): boolean {
     return pendingRef.current.has(id)
   }
 
-  return { applyAppointmentAction, pendingIds, isPending }
+  return {
+    applyAppointmentAction,
+    undoCancellation,
+    canUndoCancellation,
+    pendingIds,
+    isPending,
+  }
 }
