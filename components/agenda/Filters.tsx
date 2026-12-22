@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, type Ref } from 'react'
 import { STATUS_FILTER_LABEL } from '@/lib/agenda-view'
 import { STATUSES, type Professional, type Status } from '@/lib/types'
 import type { AgendaParams } from '@/lib/url-state'
@@ -14,6 +14,8 @@ interface FiltersProps {
   readonly onProfessionalChange: (id: AgendaParams['professionalId']) => void
   readonly onStatusChange: (status: AgendaParams['status']) => void
   readonly onQueryChange: (query: string) => void
+  /** Campo "Buscar paciente", para o atalho / levar o foco a ele (D-37). */
+  readonly searchInputRef?: Ref<HTMLInputElement>
 }
 
 function isStatusFilter(value: string): value is AgendaParams['status'] {
@@ -29,6 +31,7 @@ export function Filters({
   onProfessionalChange,
   onStatusChange,
   onQueryChange,
+  searchInputRef,
 }: FiltersProps) {
   return (
     <div className="mb-4 grid grid-cols-2 gap-2.5 desktop:flex desktop:flex-wrap desktop:items-end">
@@ -68,7 +71,11 @@ export function Filters({
         </select>
       </label>
 
-      <SearchField query={query} onQueryChange={onQueryChange} />
+      <SearchField
+        query={query}
+        onQueryChange={onQueryChange}
+        inputRef={searchInputRef}
+      />
     </div>
   )
 }
@@ -83,9 +90,11 @@ export function Filters({
 function SearchField({
   query,
   onQueryChange,
+  inputRef,
 }: {
   query: string
   onQueryChange: (query: string) => void
+  inputRef?: Ref<HTMLInputElement>
 }) {
   const [draft, setDraft] = useState(query)
   // Valores enviados que a URL ainda não devolveu, do mais antigo ao mais novo.
@@ -109,6 +118,7 @@ function SearchField({
     <label className="col-span-2 flex min-w-0 flex-col gap-1 desktop:flex-1">
       <span className={eyebrowClass}>Buscar paciente</span>
       <input
+        ref={inputRef}
         type="search"
         className={fieldClass}
         placeholder="Nome do paciente"

@@ -5,6 +5,7 @@
 - **Seções:**
   1. Remarcar depois de "Não compareceu" (#44 a #46).
   2. Desfazer após cancelar (#38 a #40). Reaproveita o aviso com ação da seção 1.
+  3. Atalhos de teclado (#41 a #43). Reaproveita o `ModalDialog` (D-22) para o painel de ajuda.
 
 ## Valores fixos usados nos critérios
 
@@ -295,3 +296,224 @@ E com `failureRate: 1` e `failOnlyOnChanges: true`, o desfazer falha com a mensa
 - As decisões **D-34 a D-36 estão pendentes de aval**. Dependem delas: CA-163, CA-168, CA-169, CA-173 e CA-174 (D-34), CA-165 a CA-167 e CA-170 a CA-172, CA-176, CA-177 (D-35), CA-163 a CA-165 e CA-170 a CA-172 (D-36).
 - A D-34 contraria o texto da issue #38 ("por alguns segundos"): o botão não tem prazo próprio. Precisa de aval explícito.
 - A D-35 abre uma exceção controlada à D-07 (uma Cancelada volta a um status anterior), fora do menu e só pela operação de desfazer.
+
+---
+
+## Seção 3. Atalhos de teclado (#41 a #43)
+
+- **Decisões usadas:** D-05, D-14, D-19, D-21, D-22, D-29, D-30, D-34, D-36 (item 6, continua valendo), e as novas D-37 a D-41.
+- **Spec do painel de ajuda:** nesta seção ("Painel de ajuda") e na D-41. Cores, medidas e classes ficam com o designer, só com os tokens e componentes que já existem.
+
+### História
+
+**Como** recepcionista da clínica que passa o dia na agenda,
+**quero** trocar de semana, voltar para hoje e ir para a busca com uma tecla, e ver a lista dessas teclas quando esquecer,
+**para** atender o telefone e achar a consulta sem tirar a mão do teclado e sem caçar os botões ‹ Hoje › e o campo de busca.
+
+**Como** pessoa que usa leitor de tela ou comando de voz,
+**quero** poder desligar esses atalhos,
+**para** que uma tecla solta ou uma palavra ditada não troque a semana sem eu pedir (WCAG 2.1.4).
+
+### O que muda e o que não muda
+
+- Muda: cinco atalhos globais na tela da agenda (←, →, T, / e ?), um botão "?" no cabeçalho e um painel de ajuda com a lista e o controle para desligar.
+- Não muda: os botões ‹ Hoje ›, a busca, a faixa de dias, o menu ⋯ (D-21), os diálogos (D-22, D-23) e os avisos (D-19, D-31 a D-36) funcionam como hoje. Cada atalho faz exatamente o que o controle equivalente já faz (D-37). O "Desfazer" continua sem atalho (D-36, item 6).
+
+### Fora do escopo desta seção
+
+- Atalhos para as ações do menu (Confirmar, Cancelar etc.), para dia anterior e seguinte, ou para o "Desfazer".
+- Setas dentro da faixa de dias (navegação por setas entre os dias). A D-38, item 5, só reserva as setas nela.
+- Trocar as teclas (remapear), atalhos com Ctrl, Alt ou Cmd, e sequências de teclas (por exemplo "g" e depois "h").
+- `aria-keyshortcuts`, dicas de tecla nos botões (tooltip ou `title`) e indicação de tecla dentro do campo de busca.
+- Guardar a escolha de ligar ou desligar por pessoa (não há login) ou sincronizar entre abas abertas.
+
+### Valores fixos desta seção
+
+- Os mesmos das seções 1 e 2 (`agora`, semana de `2026-12-14`, profissionais e consultas de referência). Na semana de `2026-12-21` não há consultas.
+- Antes de cada teste o `localStorage` está vazio, então os atalhos estão ligados (D-39, item 1).
+- "Aperto →" é um `keydown` com `key` igual a `ArrowRight`, sem modificadores e sem `repeat`, com o foco onde o critério diz. Quando o critério não diz, o foco está no corpo da página (`document.body`).
+- O CA-187 é teste de unidade; o CA-197 roda no navegador (Playwright); o CA-198 é conferido na revisão. Os outros podem rodar com Testing Library.
+
+### Critérios de aceite
+
+**CA-178. → vai para a próxima semana, como o botão (D-37)**
+Dado a semana de `2026-12-14` com a sexta `2026-12-18` selecionada, profissional `prof-1`, status "Confirmadas" e busca "marc",
+Quando aperto →,
+Então vejo a semana "21 dez – 27 dez" com a segunda `2026-12-21` selecionada, profissional, status e busca continuam os mesmos, e a URL é `semana=2026-12-21&dia=2026-12-21&prof=prof-1&status=confirmed&q=marc` (o mesmo do CA-40 e do CA-44).
+E a troca criou uma entrada no histórico: Voltar do navegador leva de novo à semana de `2026-12-14` com a sexta selecionada.
+E o evento teve `preventDefault`.
+
+**CA-179. ← vai para a semana anterior e, na semana atual, seleciona hoje (D-37)**
+Dado a semana de `2026-12-21` aberta,
+Quando aperto ←,
+Então vejo a semana "14 dez – 20 dez" com a sexta `2026-12-18` (hoje) selecionada (CA-42).
+E quando aperto ← de novo,
+Então vejo a semana "7 dez – 13 dez" com a segunda `2026-12-07` selecionada (CA-41).
+E com `?falhas=1` na URL, as duas trocas mantêm `falhas=1` (D-29).
+
+**CA-180. T vai para hoje, como o botão "Hoje" (D-37)**
+Dado a semana de `2026-12-21` com a quarta `2026-12-23` selecionada e profissional `prof-2`,
+Quando aperto T (e, em outros testes, `t` minúsculo e `T` com Shift),
+Então vejo a semana de `2026-12-14` com a sexta `2026-12-18` selecionada, e o profissional continua `prof-2`.
+E dado a semana atual com a quarta selecionada,
+Quando aperto T,
+Então a semana não muda e a sexta passa a ser o dia selecionado (CA-43).
+
+**CA-181. "Hoje" do T é o de São Paulo, com o navegador em outro fuso (D-05, D-37)**
+Dado o processo em `TZ=Asia/Tokyo`, `agora` = `2026-12-20T23:30:00-03:00` (domingo 20 em São Paulo, já segunda 21 em Tóquio) e a semana de `2026-12-07` aberta,
+Quando aperto T,
+Então vejo a semana "14 dez – 20 dez" com o domingo `2026-12-20` selecionado e marcado como "HOJE", igual ao que o botão "Hoje" faz com o mesmo relógio.
+
+**CA-182. / leva à busca sem escrever a barra (D-37)**
+Dado a quarta selecionada, busca "marc", o aviso "Consulta de Márcia Conceição marcada como realizada." na tela e o foco no ⋯ da Márcia Conceição,
+Quando aperto /,
+Então o foco vai para o campo "Buscar paciente", o campo continua "marc" (sem "/"), o cursor fica no fim do texto e nada fica selecionado.
+E a URL não muda, nenhuma entrada nova entra no histórico e o aviso continua na tela.
+E o evento teve `preventDefault` (assim a Busca rápida do Firefox não abre, D-39, item 7).
+
+**CA-183. ? abre a ajuda (D-37, D-41)**
+Dado a tela carregada,
+Quando aperto ? (`key` igual a `?`, com Shift),
+Então abre um diálogo com nome "Atalhos de teclado" e o foco no botão "Fechar".
+E o campo de busca continua vazio e o evento teve `preventDefault`.
+E quando, em outro teste, a tecla chega como `key` igual a `/` com `shiftKey` (a barra dos layouts alemão, francês, espanhol e PT-PT), o foco vai para a busca como no CA-182 e a ajuda não abre.
+
+**CA-184. Dentro de campos as teclas são do campo (D-38)**
+Dado o foco no campo "Buscar paciente" vazio,
+Quando digito "t/?" e aperto ← e →,
+Então o campo mostra "t/?", o cursor anda dentro do texto, a semana não muda e a ajuda não abre.
+E dado o foco no seletor "Profissional" (e, em outro teste, no "Status"),
+Quando aperto ←, →, T, / e ?,
+Então a semana continua a mesma, o foco continua no seletor e a ajuda não abre (o que o seletor faz com a tecla é do navegador).
+E nesses casos nenhum evento teve `preventDefault` por causa dos atalhos.
+
+**CA-185. Menu ⋯ aberto: os atalhos não valem e o menu não muda (D-38, D-21)**
+Dado a quarta selecionada e o menu da Márcia Conceição aberto com o foco em "Remarcar",
+Quando aperto ←, →, T, / e ?,
+Então o menu continua aberto, o foco continua em "Remarcar", a semana e o dia não mudam, o foco não vai para a busca e a ajuda não abre.
+E quando aperto seta para baixo, o foco vai para o próximo item habilitado, como antes (CA-88 a CA-97).
+
+**CA-186. Diálogo aberto: os atalhos não valem (D-38)**
+Dado o diálogo "Cancelar a consulta?" da Paula Reis aberto, com o foco em "Manter consulta",
+Quando aperto ←, →, T, / e ?,
+Então o diálogo continua aberto com o foco em "Manter consulta", a semana não muda e a ajuda não abre.
+E quando aperto Esc, o diálogo fecha como no CA-119.
+E o mesmo vale com o modal "Remarcar consulta" aberto (foco em "Nova data" e, em outro teste, em "Horário") e com o próprio painel de ajuda aberto (? não abre um segundo painel).
+
+**CA-187. Modificadores, tecla segurada e composição (unidade, D-38)**
+Dado a função pura que traduz a tecla, os modificadores e o contexto em atalho (`shortcutFromKey`, nome sugerido, em `lib/keyboard-shortcuts.ts`),
+Quando recebe ← ou → com Ctrl, Alt, Meta ou Shift; T com Ctrl, Alt ou Meta; / ou ? com Ctrl ou Meta; qualquer tecla com `repeat` verdadeiro, com `isComposing` verdadeiro, com `key` igual a `Dead` ou `Process`, ou com o evento já tratado (`defaultPrevented`),
+Então devolve "nenhum atalho".
+E quando recebe `t`, `T`, `/` sem Shift, `/` com Shift, `?`, ← e → sem modificadores, devolve, na ordem, hoje, hoje, busca, busca, ajuda, semana anterior e próxima semana.
+E quando recebe `/` com Ctrl e Alt e o estado `AltGraph` ligado (AltGr+Q no ABNT2 do Windows), devolve busca.
+E quando o contexto é campo de texto ou de escolha, menu aberto, diálogo aberto ou atalhos desligados, devolve "nenhum atalho" para qualquer tecla; e quando o contexto é faixa de dias, devolve "nenhum atalho" só para ← e →.
+E na tela, segurar → (um `keydown` normal seguido de três com `repeat`) troca uma semana só.
+
+**CA-188. Faixa de dias: as setas não trocam de semana (D-38)**
+Dado a semana de `2026-12-14` e o foco no dia quarta da faixa,
+Quando aperto ← e →,
+Então a semana não muda, o foco continua na quarta e nenhum evento teve `preventDefault` (no celular o navegador pode rolar a faixa).
+E quando aperto T, a sexta passa a ser o dia selecionado; quando aperto /, o foco vai para a busca; e quando aperto ? (em outro teste), a ajuda abre.
+E a ordem do Tab na faixa continua a mesma de hoje (um botão por dia).
+
+**CA-189. Foco depois de ←, → e T (D-40)**
+Dado o foco no botão "Próxima semana",
+Quando aperto →,
+Então a semana muda e o foco continua no botão "Próxima semana".
+E dado a sexta selecionada e o foco no ⋯ da Paula Reis,
+Quando aperto →,
+Então a linha dela sai da tela e o foco vai para o título do card do dia (o mesmo destino da D-19 com lista vazia).
+E dado o aviso "Consulta de Paula Reis cancelada." com o foco no botão "Desfazer",
+Quando aperto ←,
+Então o aviso some (CA-168) e o foco vai para o título do card do dia.
+E dado o foco no corpo da página, depois de qualquer um dos três o foco continua no corpo da página.
+
+**CA-190. O resultado é anunciado pela região que já existe (D-40)**
+Dado a semana de `2026-12-14` com a sexta selecionada, sem filtros,
+Quando aperto →,
+Então a região `aria-live="polite"` da tela passa a dizer "Nenhuma consulta em segunda, 21 de dezembro".
+E quando aperto T,
+Então ela passa a dizer "2 consultas em sexta, 18 de dezembro" (a lista conta a cancelada; a regra da D-13 vale só para a faixa).
+E nenhuma outra região viva é criada e nenhum `role="alert"` aparece.
+
+**CA-191. Trocar de semana pelo atalho tira o aviso, como o botão (D-34, D-37)**
+Dado o aviso "Consulta de Paula Reis cancelada." com o botão "Desfazer",
+Quando aperto ← (e, em outro teste, →),
+Então o aviso e o botão somem e a Paula Reis continua "Cancelada" (o mesmo do CA-168).
+E quando, em outro teste, aperto / com o mesmo aviso na tela,
+Então o foco vai para a busca e o aviso e o botão "Desfazer" continuam.
+
+**CA-192. O painel de ajuda mostra a lista e o controle (D-41)**
+Dado a ajuda aberta,
+Quando leio o diálogo,
+Então ele tem `aria-modal="true"`, nome "Atalhos de teclado" (vindo do título) e descrição "Valem fora dos campos de texto e de escolha, com o menu ⋯ e os diálogos fechados.".
+E tem uma lista de descrição (`dl`) com 5 itens, nesta ordem, cada tecla dentro de `<kbd>`: ← "Semana anterior", → "Próxima semana", T "Ir para hoje", / "Buscar paciente", ? "Abrir esta ajuda".
+E as setas são lidas como "Seta para a esquerda" e "Seta para a direita" (o símbolo fica escondido do leitor de tela).
+E tem uma caixa de seleção "Usar atalhos de teclado", marcada, com a descrição "Desligue se as teclas atrapalham o leitor de tela, o comando de voz ou outro programa. A escolha fica salva neste navegador." e o botão "Fechar". Não há outros controles.
+
+**CA-193. Abrir e fechar a ajuda devolve o foco a quem estava com ele (D-41)**
+Dado a quarta selecionada e o foco no ⋯ da Márcia Conceição,
+Quando aperto ?,
+Então o foco vai para "Fechar", Tab vai para a caixa de seleção e Tab de novo volta para "Fechar" (o foco não sai do diálogo, como no CA-118), e a página atrás não recebe foco nem clique.
+E quando clico em "Fechar" (e, em outros testes, aperto Esc ou clico no fundo),
+Então a ajuda fecha, o foco volta para o ⋯ da Márcia Conceição e nada mais mudou na tela.
+E quando, em outro teste, abro a ajuda pelo botão "?" e fecho, o foco volta para o botão "?".
+E quando, em outro teste, abro com ? com o foco no corpo da página e fecho, o foco vai para o botão "?".
+E marcar ou desmarcar a caixa não fecha a ajuda.
+
+**CA-194. Botão "?" no cabeçalho (D-41)**
+Dado a tela carregada,
+Quando ando com Tab a partir do botão "Próxima semana",
+Então o próximo foco é um botão com texto visível "?", nome acessível "Atalhos de teclado", dica (`title`) "Atalhos de teclado" e `aria-haspopup="dialog"`, e o seguinte é o primeiro dia da faixa.
+E quando clico nele (e, em outros testes, aperto Enter ou Espaço com o foco nele),
+Então a ajuda abre como no CA-183.
+E o botão tem o anel de foco visível.
+
+**CA-195. Desligar os atalhos (D-39)**
+Dado a ajuda aberta,
+Quando desmarco "Usar atalhos de teclado" e fecho a ajuda,
+Então ←, →, T, / e ? não fazem nada: a semana e o dia não mudam, o foco não se move, a ajuda não abre e nenhum evento teve `preventDefault`.
+E o botão "?" continua abrindo a ajuda, agora com a caixa desmarcada.
+E quando marco a caixa de novo e fecho, → volta a trocar de semana na hora, sem recarregar.
+
+**CA-196. A escolha é lembrada entre visitas (D-39)**
+Dado os atalhos desligados pelo CA-195,
+Quando recarrego a página,
+Então a caixa continua desmarcada, → não troca de semana e o `localStorage` tem `agenda:atalhos` igual a `desligados`.
+E quando religo, a chave `agenda:atalhos` sai do `localStorage`.
+E dado um `localStorage` que lança erro ao ler e ao gravar,
+Quando abro a tela, os atalhos estão ligados, desligar funciona até recarregar e nenhuma mensagem de erro aparece.
+
+**CA-197. Celular e axe (D-30, navegador)**
+Dado as larguras 320 e 375 px,
+Quando meço a página com o botão "?" e, depois, com a ajuda aberta,
+Então a página não rola na horizontal, o botão "?", a linha da caixa de seleção e o botão "Fechar" têm pelo menos 44×44 px, e a ajuda cabe na janela com a margem do D-30 (rola por dentro se for preciso).
+E o axe (`e2e/atalhos.spec.ts`, bloco "axe com a ajuda aberta") com a ajuda aberta, no desktop e a 375 px, não encontra violações sérias nem críticas.
+E num teste só com teclado (`e2e/atalhos.spec.ts`, bloco "só com teclado"), →, T, / com digitação de "paula", ? e o desligar pela caixa funcionam sem mouse.
+
+**CA-198. README documenta os atalhos (revisão)**
+Dado o README depois desta seção,
+Quando o leio,
+Então ele tem a seção "Atalhos de teclado" com as 5 teclas e o que fazem, onde não valem (campos, menu aberto, diálogo aberto, setas na faixa de dias, com Ctrl, Alt ou Cmd), como desligar e por quê (WCAG 2.1.4), e a tabela de decisões traz as D-37 a D-41.
+E "Atalhos de teclado (#41 a #43)" sai de "O que ficou de fora" e de "Próximos passos".
+
+### Painel de ajuda
+
+Resumo da D-41 para o designer e o engenheiro:
+
+- **Abre por:** ? (D-37) ou o botão "?" do cabeçalho. Funciona do mesmo jeito nos dois.
+- **Casco:** `ModalDialog` (D-22), sem mudanças nele: foco preso, página inerte, Esc e clique no fundo chamam o fechar, mesmas regras de celular.
+- **Ordem do conteúdo:** título (`h2`) "Atalhos de teclado"; descrição; lista de descrição com `<kbd>`; caixa de seleção com a dica ligada por `aria-describedby`; botão "Fechar".
+- **Foco:** ao abrir, em "Fechar". Ao fechar, de volta a quem tinha o foco antes, se ainda existe e não era o corpo da página; senão, no botão "?".
+- **Sem:** botão "×" no canto, ícones, abas ou atalhos de outras telas.
+
+### Critérios das histórias anteriores que mudam
+
+- Nenhum é substituído. Os CA-40 a CA-44 continuam valendo e os CA-178 a CA-181 os repetem pelo teclado.
+- A ordem do Tab ganha uma parada entre "Próxima semana" e a faixa de dias (o botão "?"). Os testes que contam Tabs desde o topo da página (`e2e/teclado.spec.ts`) precisam de um Tab a mais. Os CA-152 e CA-164 (Tab da busca para o botão do aviso) não mudam.
+
+### Pendências
+
+- As decisões **D-37 a D-41 estão pendentes de aval**. Dependem delas: CA-178 a CA-183 e CA-191 (D-37), CA-184 a CA-188 (D-38), CA-195 e CA-196 (D-39), CA-189 e CA-190 (D-40), CA-183 e CA-192 a CA-194 (D-41).
+- A D-39 desliga também ← e →, que a WCAG 2.1.4 não exige (não são teclas de caractere). Foi escolhido um controle só, mais simples de explicar; se preferirem, as setas podem ficar fora do interruptor.
+- A D-41 põe o botão "?" também no celular, onde quase ninguém tem teclado físico. Sem ele, quem desligasse os atalhos num tablet com teclado não teria como religar.

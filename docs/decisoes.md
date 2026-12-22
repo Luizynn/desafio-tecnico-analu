@@ -510,3 +510,87 @@ Termos usados aqui:
 - **Motivo:** o mesmo da D-32 para não puxar o foco. Mandar o foco para a consulta que voltou responde "onde ela está?" e é de onde a recepção continua; manter o foco no botão na falha deixa tentar de novo com um Enter.
 - **Impacto no código:** o cálculo do foco depois do desfazer reaproveita `findMenuButton` e o título do card; a falha precisa manter o mesmo botão (mesmo `data-notice-action`) para devolver o foco a ele.
 - **Impacto nos testes:** CA-163 a CA-165 e CA-170 a CA-172 (história 05).
+
+## D-37. Os cinco atalhos de teclado e o que cada um faz
+
+- **Data:** 2026-12-21
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **← e →** fazem exatamente o que os botões "Semana anterior" e "Próxima semana" fazem, e **T** faz o que o botão "Hoje" faz: a mesma troca (`changeWeek`) com o mesmo relógio da tela. Vale tudo da D-14, item 3 (o dia vira a segunda da nova semana, ou hoje se for a semana atual; profissional, status e busca continuam), da D-14, item 6 (cada troca cria uma entrada no histórico) e da D-29 (`falhas` continua na URL). Uma troca pedida antes de a anterior chegar à tela parte da anterior (← ← rápido anda duas semanas), e o mesmo vale para dia, filtro e busca mudados logo depois de uma troca (ficam na semana nova). O aviso da ação some como no clique (CA-109, D-34, item 3). Se o botão mudar um dia, o atalho muda junto.
+  2. **"Hoje" do T** é a data de hoje em São Paulo pelo relógio da tela, o mesmo que o botão "Hoje" e o destaque "HOJE" da faixa usam (D-05), seja qual for o fuso do navegador. T vale minúsculo e maiúsculo (Shift ou Caps Lock).
+  3. **/** leva o foco para o campo "Buscar paciente" sem escrever a barra (a tecla é consumida), com ou sem Shift: em vários layouts a própria barra pede Shift (alemão, francês, espanhol e PT-PT). O texto que já estava no campo continua, o cursor fica no fim e nada fica selecionado; a busca, a URL e o aviso não mudam.
+  4. **?** abre o painel de ajuda (D-41). Só o caractere "?" abre a ajuda: uma tecla informada como "/" é sempre a busca, mesmo com Shift.
+  5. As teclas são reconhecidas pelo caractere que produzem (`event.key`), não pela posição física (`event.code`) nem pelo Shift, para funcionar igual em ABNT2, US e outros layouts. No ABNT2 e no US, ? é Shift + a tecla da barra; no alemão, / é Shift + 7 e ? é Shift + ß.
+  6. Quando um atalho vale, a página chama `preventDefault` (a seta não rola nada, a barra não é escrita, a Busca rápida do Firefox não abre). Quando não vale (D-38, D-39), não chama.
+  7. Não há outros atalhos: nada para as ações do menu, para dia anterior e seguinte, nem para o "Desfazer" (a D-36, item 6, continua valendo).
+- **Motivo:** quem usa a agenda o dia todo troca de semana e procura paciente o tempo inteiro, e os botões ficam longe da lista. Fazer o atalho chamar a mesma troca dos botões garante que não exista um segundo comportamento para testar e manter (URL, histórico, aviso e foco ficam iguais). As letras e símbolos escolhidos são os de costume em aplicações web (/ para buscar, ? para ajuda). Reconhecer pelo caractere evita que ? e / falhem no ABNT2.
+- **Impacto no código:** um único ouvinte de `keydown` na tela da agenda. A tradução de tecla, modificadores e contexto em atalho é uma função pura em `lib/` (nome a cargo do planejamento, sugestão: `shortcutFromKey` em `lib/keyboard-shortcuts.ts`); a tela só resolve o contexto (D-38) e chama as mesmas funções dos botões e o `focus()` do campo de busca. Até os `params` novos chegarem da URL, a tela guarda a mudança pedida e parte dela (`PendingParamsChange` em `AgendaScreen`).
+- **Consequência que aceitamos:** trocas mais rápidas do que a URL consegue aplicar andam todas as semanas, mas viram uma entrada só no histórico. O `router.push` do Next aplica a URL numa transição e grava a entrada quando ela termina; dois `push` na mesma transição (← ← rápido, duplo clique em ›) gravam uma entrada só, com a última semana. Trocar o `router.push` por `window.history.pushState` (que o Next integra ao router) grava uma entrada por troca, mas a URL passa a mudar antes de a tela desenhar a semana nova, e o E2E `e2e/home.spec.ts` ("Próxima semana" grava a semana na URL) lê a semana logo depois da URL e fica instável; fica para quando esse teste puder esperar a tela.
+- **Impacto nos testes:** CA-178 a CA-183 e CA-191 (história 05).
+
+## D-38. Onde os atalhos não valem
+
+- **Data:** 2026-12-21
+- **Situação:** Pendente de aval
+- **Decisão:** nenhum atalho vale, e a tecla faz o que faria sem eles, nestes casos:
+  1. **Foco num campo de texto ou de escolha:** `input` de qualquer tipo, `textarea`, `select`, elemento editável (`contenteditable`) e elementos com papel `textbox`, `combobox`, `listbox`, `spinbutton` ou `slider`. Assim T, / e ? são escritos na busca e as setas andam o cursor.
+  2. **Menu ⋯ aberto:** existe na página um botão com `aria-haspopup="menu"` e `aria-expanded="true"`, esteja o foco onde estiver. As teclas do menu (D-21) continuam iguais, e ← e → não fazem nada dentro dele.
+  3. **Diálogo aberto:** qualquer `<dialog>` aberto (cancelar, remarcar ou a própria ajuda). Esc continua com o diálogo.
+  4. **Ctrl, Alt ou Meta (Cmd) pressionados:** nenhum atalho vale, para não tirar atalhos do navegador e do sistema (Alt+← e Cmd+← voltam a página, Ctrl+T e Cmd+T abrem aba, Ctrl+Option é o VoiceOver). Exceção: AltGr (`getModifierState('AltGraph')`), que em alguns layouts é o jeito de digitar / (ABNT2 no Windows: AltGr+Q). **Shift** vale em T, / e ?, porque faz parte do caractere, e não vale em ← e →, porque Shift+seta seleciona texto.
+  5. **Setas com o foco na faixa de dias** (grupo "Dias da semana"): ← e → não trocam de semana; T, / e ? valem. Hoje a faixa não usa setas (é um grupo de botões navegado por Tab, `docs/design/agenda.md`), mas no celular ela rola na horizontal e o navegador pode rolá-la com as setas. A exceção também deixa as setas livres caso a faixa passe a ter navegação por setas entre os dias.
+  6. **Tecla segurada** (`repeat`), **composição de texto** (`isComposing`, tecla morta ou IME) e **evento já tratado** por outro componente (`defaultPrevented`). Segurar → troca uma semana só, em vez de criar dezenas de entradas no histórico e de buscas na API.
+- **Motivo:** o atalho de uma tecla só é seguro quando nunca disputa a tecla com quem está digitando ou usando um controle que já tem teclado próprio (menu, diálogo, seletor). Conferir o menu e o diálogo pela página, e não só pelo foco, cobre o instante em que o foco ainda não chegou neles. A lista de papéis cobre os controles nativos de hoje e os que a tela pode ganhar, sem depender de qual elemento recebeu o evento. ← e → não são teclas de caractere e não entram na WCAG 2.1.4, mas a regra dos modificadores evita brigar com Voltar do navegador.
+- **Consequência que aceitamos:** com o foco no ⋯ de uma consulta (fechado), ← e → trocam de semana. O ⋯ só usa seta para cima e para baixo (D-21), então não há conflito, mas a linha some e o foco segue a D-40.
+- **Impacto no código:** o contexto (campo, menu aberto, diálogo aberto, faixa de dias, desligado) é resolvido na tela a partir do alvo do evento e do documento, e entra como dado na função pura da D-37.
+- **Impacto nos testes:** CA-184 a CA-188 (história 05).
+
+## D-39. WCAG 2.1.4: um controle para desligar os atalhos, lembrado no navegador
+
+- **Data:** 2026-12-21
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. Os atalhos vêm **ligados** por padrão.
+  2. O painel de ajuda (D-41) tem a caixa de seleção **"Usar atalhos de teclado"**. Desmarcar desliga os cinco atalhos na hora, inclusive ← e →; marcar religa na hora, sem recarregar.
+  3. A escolha fica no `localStorage` do navegador, na chave `agenda:atalhos`, com o valor `desligados`. Ligado = sem a chave. Ela é lida quando a tela abre. Se o `localStorage` não estiver disponível ou der erro, os atalhos ficam ligados e a escolha dura até recarregar, sem mensagem de erro.
+  4. Desligados, o botão "?" do cabeçalho continua abrindo o painel, que é o caminho para religar.
+  5. **Leitores de tela:** no modo de navegação do NVDA, do JAWS e do Narrador, e com a navegação rápida do VoiceOver, letras e setas ficam com o leitor e não chegam à página, então não há conflito; quem usa leitor abre a ajuda pelo botão. Os comandos do leitor com modificador (Insert, Caps Lock, Ctrl+Option) não chegam à página ou caem na D-38, item 4. Onde as teclas chegam à página (modo de foco), o desligar resolve.
+  6. **Navegador:** com os atalhos ligados, / fora de um campo foca a busca da agenda em vez de abrir a Busca rápida do Firefox; desligados, o Firefox volta ao normal. Ctrl+F e Cmd+F não mudam. ← e → não tiram nada da página, que nunca rola na horizontal (D-30); com a navegação por cursor (F7) ligada, as setas trocariam de semana, e o desligar resolve.
+- **Motivo:** a WCAG 2.1.4 pede que um atalho de uma tecla de caractere (T, / e ?) possa ser desligado, remapeado ou valha só com o foco no componente. Só "não valer em campos" (D-38) protege quem digita, mas não quem usa comando de voz (uma palavra ditada fora de um campo vira uma sequência de teclas, e um "t" troca a semana) nem quem usa leitor de tela em modo de foco. Remapear pede uma tela de escolha de teclas e muitos testes. "Só com o foco no componente" contradiz a issue, que pede atalhos globais. Um controle de desligar é o menor caminho que atende a regra; guardar a escolha evita obrigar a pessoa a desligar a cada visita. Desligar também as setas, que a 2.1.4 não exige, deixa um controle só e uma frase só para explicar.
+- **Consequências que aceitamos:** a escolha vale por navegador, não por pessoa (não há login), e uma aba já aberta só percebe a mudança feita em outra aba depois de recarregar.
+- **Impacto no código:** leitura e gravação da preferência isoladas (com `try`), em `lib/` ou num hook pequeno; nenhuma outra parte lê o `localStorage`.
+- **Impacto nos testes:** CA-195 e CA-196 (história 05).
+
+## D-40. Foco e anúncio depois de cada atalho
+
+- **Data:** 2026-12-21
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **←, → e T:** o foco não se move, como no clique dos botões. Se o elemento com foco deixou de existir com a troca (o ⋯ de uma consulta que não está na nova lista, o botão do aviso que sumiu, "Limpar filtros"), o foco vai para o título do card do dia, o mesmo destino da D-19 com lista vazia. Se o foco estava no corpo da página, continua lá.
+  2. **Anúncio:** a região `aria-live="polite"` que a tela já tem anuncia o resultado, igual ao clique nos botões (por exemplo "Nenhuma consulta em segunda, 21 de dezembro"). Nenhuma região nova, nenhum `role="alert"`. Se nada muda (T com hoje já selecionado), nada novo é anunciado.
+  3. **/:** o foco no campo já é anunciado pelo leitor de tela ("Buscar paciente", campo de pesquisa). Nada a mais.
+  4. **?:** o foco ao abrir e ao fechar o painel está na D-41.
+- **Motivo:** o atalho é a mesma troca dos botões, então o anúncio também deve ser o mesmo; a região atual já diz o dia e a quantidade de consultas, que é o que importa depois de trocar de semana. Levar o foco para o título quando ele se perde segue a regra que a tela já usa e evita que quem usa teclado volte ao topo da página.
+- **Impacto no código:** depois da troca, conferir se o elemento com foco ainda está na página (como a volta atrás da D-27, item 7) e, se não estiver, focar o título do card.
+- **Impacto nos testes:** CA-189 e CA-190 (história 05).
+
+## D-41. Painel de ajuda (?) e botão "?"
+
+- **Data:** 2026-12-21
+- **Situação:** Pendente de aval
+- **Decisão:**
+  1. **Botão visível:** "?", quadrado como ‹ e ›, logo depois do intervalo de datas, no cabeçalho da agenda, logo depois do grupo ‹ Hoje › na ordem do Tab e antes da faixa de dias, em todas as larguras (44×44 px no celular, D-30). Nome acessível "Atalhos de teclado" e dica (`title`) com o mesmo texto, para quem usa mouse; o "?" é um símbolo, como ‹ e ›, e não um rótulo de texto para a WCAG 2.5.3. Tem `aria-haspopup="dialog"`. O intervalo de datas tem a altura dos botões, para ficar alinhado com ‹ Hoje › e "?". Clique, Enter ou Espaço abrem o painel, com os atalhos ligados ou desligados.
+  2. **Casco:** o painel usa o `ModalDialog` da D-22, sem mudanças nele: foco preso, resto da página inerte, Esc e clique no fundo fecham, regras de celular da D-30.
+  3. **Conteúdo, nesta ordem:**
+     - título (`h2`, nome do diálogo): "Atalhos de teclado";
+     - descrição do diálogo: "Valem fora dos campos de texto e de escolha, com o menu ⋯ e os diálogos fechados.";
+     - lista de descrição (`dl`), cada tecla em `<kbd>`: ← "Semana anterior", → "Próxima semana", T "Ir para hoje", / "Buscar paciente", ? "Abrir esta ajuda". Nas setas, o símbolo fica escondido do leitor de tela, que lê "Seta para a esquerda" e "Seta para a direita";
+     - caixa de seleção "Usar atalhos de teclado" (D-39), com a dica "Desligue se as teclas atrapalham o leitor de tela, o comando de voz ou outro programa. A escolha fica salva neste navegador." ligada por `aria-describedby`;
+     - botão "Fechar".
+  4. **Foco ao abrir:** no botão "Fechar", o controle que não muda nada (um Enter por reflexo só fecha). Tab dá a volta entre a caixa de seleção e "Fechar".
+  5. **Fechar:** "Fechar", Esc ou clique no fundo. Mudar a caixa de seleção não fecha. O foco volta para o elemento que tinha o foco antes de abrir, se ele ainda está na página e não era o corpo da página; senão, vai para o botão "?".
+  6. Com o painel aberto, nenhum atalho vale (D-38, item 3), e ? não abre um segundo painel.
+  7. Sem botão "×", sem ícones e sem tabela: a lista de descrição é a estrutura que o leitor de tela lê como "termo e definição", sem cabeçalhos de coluna para anunciar.
+- **Motivo:** ninguém descobre um atalho que não está escrito na tela; o botão resolve isso para quem não conhece o ?, e é o único caminho para religar os atalhos depois de desligados. Reaproveitar o `ModalDialog` traz de graça o foco preso, o Esc e o celular já testados. Pôr o foco inicial em "Fechar", e não na caixa, evita desligar os atalhos com um Espaço por engano. Devolver o foco a quem estava com ele é o padrão do WAI-ARIA para diálogos.
+- **Consequência que aceitamos:** o botão aparece também no celular, onde quase ninguém tem teclado físico; sem ele, quem desligasse os atalhos num tablet com teclado não teria como religar.
+- **Impacto no código:** um componente novo do painel sobre o `ModalDialog` e um botão no cabeçalho; o fechar devolve o foco depois que o diálogo sai da tela, como os outros diálogos (a página fica inerte enquanto ele está aberto).
+- **Impacto nos testes:** CA-183 e CA-192 a CA-194 (história 05).

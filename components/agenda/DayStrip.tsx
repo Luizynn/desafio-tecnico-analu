@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type Ref } from 'react'
 import {
   dayOfMonthLabel,
   formatDayCount,
@@ -19,6 +19,8 @@ interface DayStripProps {
   /** Contagem de cada dia (D-13), ou o estado de carregamento. */
   readonly countOf: (day: DayKey) => DayCount
   readonly onSelectDay: (day: DayKey) => void
+  /** Grupo da faixa: nele as setas não trocam de semana (D-38, item 5). */
+  readonly ref?: Ref<HTMLDivElement>
 }
 
 /**
@@ -38,6 +40,7 @@ export function DayStrip({
   today,
   countOf,
   onSelectDay,
+  ref,
 }: DayStripProps) {
   const selectedRef = useRef<HTMLButtonElement>(null)
 
@@ -56,6 +59,7 @@ export function DayStrip({
 
   return (
     <div
+      ref={ref}
       role="group"
       aria-label="Dias da semana"
       className="-mx-3.5 mt-5 mb-4 flex snap-x snap-mandatory scroll-px-3.5 gap-2 overflow-x-auto overscroll-x-contain px-3.5 pb-1 desktop:mx-0 desktop:grid desktop:grid-cols-7 desktop:overflow-visible desktop:px-0 desktop:pb-0"
