@@ -274,10 +274,13 @@ for (const width of [320, 375]) {
       await wednesday.focus()
       await page.keyboard.press('ArrowRight')
       await expect(heading(page, 'Consultas · janeiro de 2027')).toBeFocused()
+      // Dentro do card: a região viva (sr-only, 1×1 px, que o Playwright
+      // conta como visível) também diz essa frase (CA-234, D-56, item 4).
       await expect(
-        page.getByText('Nenhuma consulta em janeiro de 2027').filter({
-          visible: true,
-        }),
+        page
+          .getByRole('region', { name: 'Consultas · janeiro de 2027' })
+          .getByText('Nenhuma consulta em janeiro de 2027')
+          .filter({ visible: true }),
       ).toHaveCount(1)
       await expect(
         page.getByRole('list', { name: 'Consultas · janeiro de 2027' }),
