@@ -156,12 +156,12 @@ E "Revisar" abre o modal com `2026-12-19` e 15:00, a mensagem da API abaixo de "
 **CA-274. Fantasma, linha de origem e alvos (D-65)**
 Dado a sexta 18 selecionada,
 Quando começo a arrastar a Paula Reis e ainda não soltei,
-Então um fantasma com "15:00 · Paula Reis" segue o ponteiro, a linha da Paula Reis continua no lugar, esmaecida, e o cursor é `grabbing`.
+Então um fantasma com "15:00 · Paula Reis" segue o ponteiro, a linha da Paula Reis continua no lugar, com contorno tracejado e o texto com o contraste de sempre, e o cursor é `grabbing`.
 E segunda 14 a quinta 17 e o domingo 20 mostram "Indisponível"; o sábado 19 não mostra; a sexta (origem) não ganha texto.
 E quando o ponteiro está sobre o sábado, ele mostra "Soltar aqui" e borda de destaque; quando está sobre o domingo, o domingo continua com "Indisponível" e o cursor é `not-allowed`.
 E no CA-270, durante o arraste da Márcia Conceição, o sábado mostra "Indisponível".
 E os nomes acessíveis dos dias da faixa não mudam durante o arraste ("Indisponível" e "Soltar aqui" ficam fora da leitura).
-E ao soltar ou cancelar, o fantasma, os textos e o esmaecido somem.
+E ao soltar ou cancelar, o fantasma, os textos e o contorno somem.
 
 **CA-275. Atalhos, menu e recarga durante o arraste (D-64)**
 Dado a Paula Reis sendo arrastada,

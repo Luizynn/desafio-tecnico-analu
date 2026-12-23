@@ -19,7 +19,7 @@ A história entra depois das 01 a 05 e não pode quebrar nenhum critério delas.
 - [ ] A-T1 · designer · docs: especificar o visual do arrastar e soltar (obrigatório)
       CA: 274, 265, 279 · D: 65, 64, 30
       Arquivos: docs/design/arrastar.md
-      Pronto quando: estão definidos, só com tokens existentes, o fantasma "{hora} · {paciente}" (posição no mouse e acima do dedo no toque, preso na janela), a linha de origem esmaecida, os estados de cada dia (origem, válido, inválido com "Indisponível", sob o ponteiro com "Soltar aqui"), inclusive sobre o dia selecionado, feriado e HOJE, os cursores `grab`, `grabbing` e `not-allowed`, e o layout a 320 e 375 px sem rolagem horizontal; textos visuais `aria-hidden`; sem animação; a linha não ganha alça nem muda de layout
+      Pronto quando: estão definidos, só com tokens existentes, o fantasma "{hora} · {paciente}" (posição no mouse e acima do dedo no toque, preso na janela), a linha de origem marcada sem perder contraste, os estados de cada dia (origem, válido, inválido com "Indisponível", sob o ponteiro com "Soltar aqui"), inclusive sobre o dia selecionado, feriado e HOJE, os cursores `grab`, `grabbing` e `not-allowed`, e o layout a 320 e 375 px sem rolagem horizontal; textos visuais `aria-hidden`; sem animação; a linha não ganha alça nem muda de layout
 
 - [ ] A-T2 · testes · test: regra do alvo, texto da recusa e geometria do arraste (obrigatório)
       CA: 277, 266, 267 a 271 (textos), 264, 275 · D: 63, 64, 67

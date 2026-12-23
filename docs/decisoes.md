@@ -982,7 +982,10 @@ Termos usados aqui:
   4. **Soltar** (botão do mouse ou dedo levantado) sobre um dia da faixa segue a D-62 e a D-63.
   5. **Cancelar sem mudar nada:** Esc (com `preventDefault`), soltar fora dos dias da faixa (D-62, item 3), `pointercancel`, a janela perder o foco, a largura da janela mudar, ou a linha arrastada sumir da lista (por exemplo, uma busca da semana que a tirou). Nada é anunciado, e o foco fica onde estava.
   6. **Durante o arraste,** só Esc faz algo pelo teclado. Os atalhos da D-37 não valem (←, →, T, / e ? não fazem nada), para a lista e a faixa não mudarem debaixo do ponteiro. Começar a arrastar com um menu ⋯ aberto fecha o menu, como qualquer clique numa área que não recebe foco (D-21, item 5), e o arraste segue.
-  7. **Rolagem automática:** com o ponteiro a até 48 px da borda de cima ou de baixo da janela, a página rola naquela direção; no celular, com o ponteiro sobre a faixa a até 48 px da borda esquerda ou direita dela, a faixa rola na horizontal. A rolagem para quando o ponteiro sai da borda, ao soltar e ao cancelar.
+  7. **Rolagem automática:** com o ponteiro a até 48 px da borda de cima ou de baixo da janela, a página rola naquela direção; no celular, com o ponteiro sobre a faixa a até 48 px da borda esquerda ou direita dela, a faixa rola na horizontal. A rolagem para quando o ponteiro sai da borda, ao soltar e ao cancelar. Detalhes vindos da implementação:
+     - passo fixo de 12 px por quadro (uns 720 px/s);
+     - com o ponteiro sobre a faixa, a página só rola se a faixa estiver cortada por aquela borda; no celular a faixa fica colada no alto e o centro dos dias está a uns 40 px do topo, então a regra literal tiraria o alvo de baixo do dedo;
+     - a borda onde o arraste começou só rola a página depois que o ponteiro sai dela uma vez, para a página não sair andando quando se segura uma linha perto da base da tela.
   8. Durante o arraste nenhum texto da página fica selecionado.
 - **Motivo:** pegar pela linha inteira é o que "arrastar a consulta" quer dizer, e não muda o layout do celular, já medido nos critérios da D-30, da D-48 e da D-58. A distância mínima separa clique de arraste, e o ⋯ fica de fora para o menu (o centro do desafio) nunca disputar o gesto. No toque, segurar antes de arrastar é o jeito comum de não roubar a rolagem da lista; 400 ms é curto para não cansar e longo para não disparar numa rolagem. Esc é o cancelar que a issue pede e o que todo arraste de sistema faz. Os atalhos ficam parados porque mudar de semana no meio do arraste tiraria a linha e os alvos de baixo do ponteiro. A rolagem automática é o que deixa chegar à faixa quando a lista é longa ou quando a faixa rola na horizontal no celular.
 - **Consequência que aceitamos:** no toque, quem não conhece o "segurar" não descobre o arraste; o caminho principal continua sendo o menu ⋯ (D-66). No toque, as linhas arrastáveis deixam de permitir selecionar o nome do paciente com o dedo.
@@ -995,7 +998,7 @@ Termos usados aqui:
 - **Situação:** Pendente de aval. A spec visual fica em `docs/design/arrastar.md`, a escrever a partir daqui, com os tokens que já existem.
 - **Decisão:**
   1. **Fantasma:** um cartão pequeno com "{hora} · {paciente}" (por exemplo "15:00 · Paula Reis") segue o ponteiro, com posição fixa e preso dentro da janela (nunca alarga a página). No toque, ele fica um pouco acima do dedo, para o dedo não cobrir o texto. É `aria-hidden="true"`.
-  2. **Linha de origem:** continua no lugar, esmaecida, até soltar ou cancelar.
+  2. **Linha de origem:** continua no lugar, com fundo cinza e contorno tracejado, até soltar ou cancelar. O texto não esmaece, para manter o contraste de 4,5:1 (o axe acusaria `color-contrast`).
   3. **Alvos, durante todo o arraste** (estado da D-63, item 3):
      - origem (o dia selecionado): sem mudança;
      - válido: borda de destaque discreta, sem texto;
@@ -1027,7 +1030,7 @@ Termos usados aqui:
 - **Data:** 2026-12-22
 - **Situação:** Pendente de aval.
 - **Decisão:**
-  1. O arraste é feito com Pointer Events (`pointerdown`, `pointermove`, `pointerup`, `pointercancel`) e captura do ponteiro (`setPointerCapture`), que funcionam igual para mouse, caneta e toque. Para o toque, um ouvinte de `touchmove` não passivo impede a rolagem só enquanto o arraste está ativo (D-64, item 3).
+  1. O arraste é feito com Pointer Events (`pointerdown`, `pointermove`, `pointerup`, `pointercancel`) e captura do ponteiro (`setPointerCapture`), que funcionam igual para mouse, caneta e toque. Para o toque, um ouvinte de `touchmove` não passivo impede a rolagem só enquanto o arraste está ativo (D-64, item 3). O ouvinte é registrado no `document` desde a montagem, porque o navegador decide no `touchstart` se os `touchmove` daquele toque podem ser cancelados; fora do arraste ele não faz nada.
   2. **Sem a API HTML5 de drag and drop** (`draggable`, `dragstart`, `drop`): ela não funciona com toque nos navegadores móveis que importam aqui e não deixa controlar a imagem do arraste nem o cancelar com Esc de forma igual entre navegadores.
   3. **Sem biblioteca** (dnd-kit, react-dnd e outras). Um alvo só (os 7 dias), sem reordenar listas e sem soltar entre listas: o código próprio é curto. É a mesma linha do menu feito do zero.
   4. Qual dia está sob o ponteiro e a rolagem automática são funções puras (posição do ponteiro e retângulos dos dias), testadas sem navegador.
