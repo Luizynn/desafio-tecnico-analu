@@ -1,7 +1,8 @@
 /**
  * Geometria do gesto de arrastar (D-64, D-67): quando um movimento vira
- * arraste e qual dia da faixa está sob o ponteiro. Funções puras; quem lê os
- * eventos e o DOM é `hooks/useAppointmentDrag.ts`.
+ * arraste, qual dia da faixa está sob o ponteiro, onde fica o fantasma e para
+ * onde a rolagem automática anda. Funções puras; quem lê os eventos e o DOM é
+ * `hooks/useAppointmentDrag.ts`.
  */
 import type { DayKey } from './week'
 
@@ -9,6 +10,8 @@ import type { DayKey } from './week'
 export const MOUSE_DRAG_THRESHOLD_PX = 5
 /** Toque: mexer esta distância antes de segurar é rolagem, não arraste (D-64, item 3). */
 export const TOUCH_SLOP_PX = 8
+/** Toque: tempo segurando parado para o arraste começar (D-64, item 3). */
+export const TOUCH_HOLD_MS = 400
 
 export interface Point {
   readonly x: number
@@ -96,4 +99,67 @@ export function ghostPosition({
 /** Entre a margem e `max`; numa janela menor que o fantasma, vale a margem. */
 function clamp(value: number, max: number): number {
   return Math.max(GHOST_MARGIN_PX, Math.min(value, max))
+}
+
+/** Distância das bordas em que a rolagem automática liga (D-64, item 7). */
+export const AUTO_SCROLL_EDGE_PX = 48
+
+/** Para onde rolar: -1 para cima (ou esquerda), 1 para baixo (ou direita), 0 parado. */
+export type ScrollStep = -1 | 0 | 1
+
+export interface AutoScrollInput {
+  /** Onde está o ponteiro. */
+  readonly point: Point
+  /** Altura visível da janela. */
+  readonly viewportHeight: number
+  /** Retângulo da faixa dos dias, ou `null` se ela não está na tela. */
+  readonly strip: DayRect['rect'] | null
+}
+
+/**
+ * Quanto da faixa pode ficar cortado pela borda da janela e ela ainda contar
+ * como inteira à vista: o layout tem posições fracionárias, e
+ * `scrollIntoView` costuma deixar meio pixel para fora.
+ */
+const STRIP_CUT_TOLERANCE_PX = 1
+
+/**
+ * Rolagem automática durante o arraste (D-64, item 7; CA-280). A página anda
+ * com o ponteiro a até 48 px (inclusive) da borda de cima ou de baixo da
+ * janela. A faixa anda na horizontal só com o ponteiro sobre ela (mesma regra
+ * de `dayAtPoint`: esquerda e topo inclusivos), a até 48 px da borda esquerda
+ * ou direita dela. A direita é exclusiva, então a borda direita da faixa é o
+ * último pixel antes de `right`.
+ *
+ * Com o ponteiro sobre a faixa, a página só rola enquanto a faixa estiver
+ * cortada pela borda daquele lado. No celular a faixa costuma ficar colada no
+ * alto da janela, com metade dos dias dentro dos 48 px: sem essa exceção, a
+ * página rolaria para cima e tiraria os dias de baixo do dedo, justo quando
+ * ele chegou ao alvo.
+ */
+export function autoScrollDirection({
+  point,
+  viewportHeight,
+  strip,
+}: AutoScrollInput): { page: ScrollStep; strip: ScrollStep } {
+  let page: ScrollStep = 0
+  if (point.y <= AUTO_SCROLL_EDGE_PX) page = -1
+  else if (point.y >= viewportHeight - AUTO_SCROLL_EDGE_PX) page = 1
+
+  let horizontal: ScrollStep = 0
+  const overStrip =
+    strip !== null &&
+    point.x >= strip.left &&
+    point.x < strip.right &&
+    point.y >= strip.top &&
+    point.y < strip.bottom
+  if (overStrip) {
+    if (point.x <= strip.left + AUTO_SCROLL_EDGE_PX) horizontal = -1
+    else if (point.x >= strip.right - AUTO_SCROLL_EDGE_PX) horizontal = 1
+
+    const cutAtTop = strip.top < -STRIP_CUT_TOLERANCE_PX
+    const cutAtBottom = strip.bottom > viewportHeight + STRIP_CUT_TOLERANCE_PX
+    if ((page === -1 && !cutAtTop) || (page === 1 && !cutAtBottom)) page = 0
+  }
+  return { page, strip: horizontal }
 }

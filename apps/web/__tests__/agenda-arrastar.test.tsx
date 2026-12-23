@@ -8,7 +8,7 @@
  *   "Indisponível" (dia inválido) ou "Soltar aqui" (dia válido sob o ponteiro,
  *   com a classe `bg-accent-soft` no botão), ambos `aria-hidden`; o nome
  *   acessível do dia não muda.
- * - Linha (`<li>`): classe `cursor-grab` quando arrasta e `opacity-50` enquanto
+ * - Linha (`<li>`): classe `cursor-grab` quando arrasta e `outline-dashed` (sem esmaecer o texto, CA-278) enquanto
  *   é arrastada; nenhum atributo novo.
  * - Fantasma: `aria-hidden="true"`, texto "{hora} · {paciente}", montado só
  *   durante o arraste, com `left` e `top` em `style` (mouse: x + 12 e
@@ -740,13 +740,13 @@ describe('durante o arraste (CA-274)', () => {
     expect(fantasma('15:00 · Paula Reis')!.style.top).toBe('492px')
   })
 
-  it('a linha de origem continua no lugar, esmaecida, e o cursor é de arraste', async () => {
+  it('a linha de origem continua no lugar, com contorno tracejado, e o cursor é de arraste', async () => {
     renderScreen(FRIDAY, gatedApi().api)
     await ready()
     await comecarArrasto(PAULA)
 
-    expect(await rowOf(PAULA)).toHaveClass('opacity-50')
-    expect(await rowOf('Rui Teixeira')).not.toHaveClass('opacity-50')
+    expect(await rowOf(PAULA)).toHaveClass('outline-dashed')
+    expect(await rowOf('Rui Teixeira')).not.toHaveClass('outline-dashed')
     expect(document.documentElement).toHaveAttribute('data-drag', 'ativo')
   })
 
@@ -850,7 +850,7 @@ describe('durante o arraste (CA-274)', () => {
     end(pointer)
 
     expectNoDragMarks()
-    expect(await rowOf(PAULA)).not.toHaveClass('opacity-50')
+    expect(await rowOf(PAULA)).not.toHaveClass('outline-dashed')
   })
 })
 

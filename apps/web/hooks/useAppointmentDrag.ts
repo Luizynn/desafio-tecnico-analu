@@ -18,10 +18,16 @@
  * 3. `pointerup` sobre um dia que não é a origem: a tela recebe `onDrop`. Em
  *    qualquer outro lugar, o arraste acaba sem fazer nada.
  *
- * O toque (segurar 400 ms, D-64, item 3) e a rolagem automática (item 7)
- * ficam para a A-T8: até lá, `pointerType: 'touch'` não começa arraste. O
- * estado guarda `pointerType` e o fantasma já sabe se posicionar acima do
- * dedo, para o toque entrar sem mudar o desenho do hook.
+ * No toque (D-64, item 3) muda só o passo 2: o arraste começa depois de
+ * segurar parado por 400 ms. Mexer 8 px ou mais antes disso é rolagem e a
+ * linha deixa de estar apertada; o navegador rola como sempre (e costuma
+ * mandar `pointercancel`, que também solta a linha). Com o arraste começado,
+ * a página não rola com o dedo: um `touchmove` não passivo dá
+ * `preventDefault`, só enquanto o arraste está ativo (D-67, item 1).
+ *
+ * Durante o arraste, com o ponteiro perto da borda de cima ou de baixo da
+ * janela, ou das laterais da faixa, a página ou a faixa rolam sozinhas (D-64,
+ * item 7), num laço de `requestAnimationFrame` que para ao sair da borda.
  */
 import {
   useCallback,
@@ -32,12 +38,17 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react'
+import { dismissOpenMenu } from '@/components/menu/useMenuButton'
 import type { DragDayState } from '@/lib/drag-target'
 import {
+  TOUCH_HOLD_MS,
+  autoScrollDirection,
+  cancelsTouchHold,
   dayAtPoint,
   ghostPosition,
   startsMouseDrag,
   type Point,
+  type ScrollStep,
 } from '@/lib/drag-gesture'
 import type { Appointment } from '@/lib/types'
 import type { DayKey } from '@/lib/week'
@@ -72,7 +83,7 @@ export interface UseAppointmentDragOptions {
   readonly onDrop: (appointment: Appointment, day: DayKey) => void
 }
 
-/** Uma linha apertada (antes do limiar) ou sendo arrastada. */
+/** Uma linha apertada (antes do limiar ou do segurar) ou sendo arrastada. */
 interface Session {
   readonly appointment: Appointment
   readonly pointerId: number
@@ -81,16 +92,33 @@ interface Session {
   /** A linha, que recebe a captura do ponteiro. */
   readonly row: HTMLElement
   point: Point
-  /** Passou do limiar: o arraste começou. */
+  /** Passou do limiar (ou do segurar, no toque): o arraste começou. */
   active: boolean
   states: Readonly<Record<DayKey, DragDayState>> | null
   overDay: DayKey | null
   /** Largura da janela no começo: mudar a largura cancela (D-64, item 5). */
   viewportWidth: number
+  /** Toque: o temporizador dos 400 ms, enquanto o dedo segura. */
+  holdTimer: ReturnType<typeof setTimeout> | null
+  /**
+   * Borda de cima (-1) ou de baixo (1) da janela onde o arraste começou, que
+   * só passa a rolar a página depois que o ponteiro sai dela uma vez; 0
+   * quando não há. Pegar uma linha colada na base da tela (comum com o
+   * polegar) não deve sair rolando a lista para longe da faixa antes de o
+   * dedo se mexer.
+   */
+  startEdge: ScrollStep
 }
 
 /** Elementos da linha que têm ação própria e não começam arraste (o ⋯). */
 const INTERACTIVE_SELECTOR = 'button, a[href], input, select, textarea'
+
+/**
+ * Quanto a página ou a faixa andam a cada quadro da rolagem automática
+ * (cerca de 720 px por segundo a 60 quadros): rápido para cruzar uma lista
+ * longa, devagar para ainda dar tempo de parar sobre o dia certo.
+ */
+const AUTO_SCROLL_STEP_PX = 12
 
 export function useAppointmentDrag(options: UseAppointmentDragOptions): {
   readonly drag: AppointmentDrag | null
@@ -106,6 +134,14 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
 
   const session = useRef<Session | null>(null)
   const ghost = useRef<HTMLElement | null>(null)
+  /** Quadro agendado da rolagem automática, ou `null` com ela parada. */
+  const scrollFrame = useRef<number | null>(null)
+  /**
+   * Linha arrastável tocada por último com o dedo. Enquanto o último
+   * ponteiro a descer foi um dedo nela, o menu de contexto e a seleção de
+   * texto do toque segurado ficam bloqueados (D-64, item 3).
+   */
+  const touchedRow = useRef<HTMLElement | null>(null)
   const [drag, setDrag] = useState<AppointmentDrag | null>(null)
 
   /**
@@ -140,6 +176,11 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
   const stop = useCallback(() => {
     const current = session.current
     session.current = null
+    if (scrollFrame.current !== null) {
+      cancelAnimationFrame(scrollFrame.current)
+      scrollFrame.current = null
+    }
+    if (current?.holdTimer != null) clearTimeout(current.holdTimer)
     if (current?.active) {
       try {
         current.row.releasePointerCapture(current.pointerId)
@@ -165,12 +206,83 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
       return dayAtPoint(point, days)
     }
 
+    /** Recalcula o dia sob o ponteiro e só renderiza se ele mudou. */
+    function updateOverDay(current: Session) {
+      const overDay = dayUnder(current.point)
+      if (overDay === current.overDay) return
+      current.overDay = overDay
+      setDrag((previous) => previous && { ...previous, overDay })
+    }
+
+    /** Para onde a página e a faixa devem rolar com o ponteiro onde está. */
+    function edgeDirection(current: Session) {
+      const strip = latest.current.dayStripRef.current
+      const direction = autoScrollDirection({
+        point: current.point,
+        viewportHeight: document.documentElement.clientHeight,
+        strip: strip?.getBoundingClientRect() ?? null,
+      })
+      if (current.startEdge === 0) return direction
+      // Ainda na borda onde o arraste começou: ela não rola a página.
+      if (direction.page === current.startEdge) {
+        return { ...direction, page: 0 as const }
+      }
+      current.startEdge = 0
+      return direction
+    }
+
+    /**
+     * Um quadro da rolagem automática (D-64, item 7). Rola a página e a faixa
+     * um passo na direção da borda e agenda o próximo quadro. Para sozinho
+     * quando nada mais anda: o ponteiro saiu da borda ou a rolagem chegou ao
+     * fim. O próximo `pointermove` na borda liga de novo.
+     */
+    function autoScrollFrame() {
+      scrollFrame.current = null
+      const current = session.current
+      if (!current?.active) return
+      const direction = edgeDirection(current)
+      let moved = false
+      if (direction.page !== 0) {
+        // `scrollTop` em vez de `scrollBy`: o jsdom dos testes não tem
+        // `scrollBy`, e atribuir uma posição fora do limite só para no limite.
+        const page = document.scrollingElement ?? document.documentElement
+        const before = page.scrollTop
+        page.scrollTop = before + direction.page * AUTO_SCROLL_STEP_PX
+        moved = page.scrollTop !== before
+      }
+      const strip = latest.current.dayStripRef.current
+      if (direction.strip !== 0 && strip) {
+        const before = strip.scrollLeft
+        strip.scrollLeft = before + direction.strip * AUTO_SCROLL_STEP_PX
+        moved = moved || strip.scrollLeft !== before
+      }
+      if (!moved) return
+      // Rolou: os dias mudaram de lugar debaixo do ponteiro parado.
+      updateOverDay(current)
+      scrollFrame.current = requestAnimationFrame(autoScrollFrame)
+    }
+
+    /** Liga a rolagem automática se o ponteiro está numa borda. */
+    function autoScrollIfAtEdge(current: Session) {
+      if (scrollFrame.current !== null) return
+      const direction = edgeDirection(current)
+      if (direction.page === 0 && direction.strip === 0) return
+      scrollFrame.current = requestAnimationFrame(autoScrollFrame)
+    }
+
     function begin(current: Session) {
       const states = latest.current.dayStatesFor(current.appointment)
       current.active = true
+      current.holdTimer = null
       current.states = states
       current.overDay = dayUnder(current.point)
       current.viewportWidth = window.innerWidth
+      current.startEdge = edgeDirection(current).page
+      // Um menu ⋯ aberto fecha ao começar o arraste (D-64, item 6). Com o
+      // mouse ele já fechou no `mousedown` (clique fora); o toque segurado
+      // não gera `mousedown`, então quem fecha é o arraste.
+      dismissOpenMenu()
       // Com a captura, o `pointerup` e o `click` vão para a linha, e soltar
       // sobre um dia não "clica" nele (o que trocaria o dia selecionado).
       try {
@@ -183,6 +295,33 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
         states,
         overDay: current.overDay,
       })
+      autoScrollIfAtEdge(current)
+    }
+
+    /**
+     * Toque: depois de 400 ms com o dedo parado, o arraste começa. Mexer
+     * antes disso cancela a espera (`handlePointerMove`).
+     */
+    function waitForHold(current: Session) {
+      current.holdTimer = setTimeout(() => {
+        if (session.current === current && !current.active) begin(current)
+      }, TOUCH_HOLD_MS)
+    }
+
+    /** Um ponteiro desceu em qualquer lugar da página. */
+    function handlePointerDown(event: PointerEvent) {
+      if (event.pointerType !== 'touch') touchedRow.current = null
+      const current = session.current
+      // A linha acabou de ser apertada por este mesmo ponteiro.
+      if (!current || event.pointerId === current.pointerId) {
+        if (current?.pointerType === 'touch' && !current.holdTimer) {
+          waitForHold(current)
+        }
+        return
+      }
+      // Um segundo dedo (ou outro ponteiro) cancela (D-64, item 3): pinça e
+      // zoom não viram arraste.
+      stop()
     }
 
     function handlePointerMove(event: PointerEvent) {
@@ -190,22 +329,25 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
       if (!current || event.pointerId !== current.pointerId) return
       current.point = { x: event.clientX, y: event.clientY }
       if (!current.active) {
-        if (startsMouseDrag(current.origin, current.point)) begin(current)
+        if (current.pointerType === 'touch') {
+          // O dedo andou antes do segurar: é rolagem, não arraste.
+          if (cancelsTouchHold(current.origin, current.point)) stop()
+        } else if (startsMouseDrag(current.origin, current.point)) {
+          begin(current)
+        }
         return
       }
       placeGhost()
-      const overDay = dayUnder(current.point)
-      if (overDay === current.overDay) return
-      current.overDay = overDay
-      setDrag((previous) => previous && { ...previous, overDay })
+      updateOverDay(current)
+      autoScrollIfAtEdge(current)
     }
 
     function handlePointerUp(event: PointerEvent) {
       const current = session.current
       if (!current || event.pointerId !== current.pointerId) return
       if (!current.active) {
-        // Clique ou movimento curto: não era arraste (CA-264).
-        session.current = null
+        // Clique, toque curto ou movimento curto: não era arraste (CA-264).
+        stop()
         return
       }
       const day = dayUnder({ x: event.clientX, y: event.clientY })
@@ -219,6 +361,40 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
 
     function handlePointerCancel(event: PointerEvent) {
       if (session.current?.pointerId === event.pointerId) stop()
+    }
+
+    // Não passivo de propósito: só assim o `preventDefault` impede a página
+    // de rolar com o dedo durante o arraste (D-67, item 1). Fica registrado
+    // desde o começo porque o Chrome decide no `touchstart` se os
+    // `touchmove` daquele toque podem ser cancelados; fora do arraste ele não
+    // faz nada e o dedo rola a página como sempre.
+    function handleTouchMove(event: TouchEvent) {
+      const current = session.current
+      if (current?.active && current.pointerType === 'touch') {
+        if (event.cancelable) event.preventDefault()
+      }
+    }
+
+    /** O alvo está numa linha segurada com o dedo, fora do ⋯? */
+    function inTouchedRow(target: EventTarget | null): boolean {
+      const row = touchedRow.current
+      return (
+        row !== null &&
+        target instanceof Node &&
+        row.contains(target) &&
+        !(target instanceof Element && target.closest(INTERACTIVE_SELECTOR))
+      )
+    }
+
+    // Segurar o dedo numa linha que arrasta não abre o menu de contexto do
+    // sistema (Android) nem começa a selecionar o texto (D-64, item 3). O
+    // menu de contexto do botão direito do mouse continua como sempre.
+    function handleContextMenu(event: MouseEvent) {
+      if (inTouchedRow(event.target)) event.preventDefault()
+    }
+
+    function handleSelectStart(event: Event) {
+      if (inTouchedRow(event.target)) event.preventDefault()
     }
 
     // Fase de captura: o Esc é do arraste e não chega à busca, ao menu nem
@@ -245,20 +421,28 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
       }
     }
 
+    window.addEventListener('pointerdown', handlePointerDown)
     window.addEventListener('pointermove', handlePointerMove)
     window.addEventListener('pointerup', handlePointerUp)
     window.addEventListener('pointercancel', handlePointerCancel)
     window.addEventListener('blur', handleWindowBlur)
     window.addEventListener('resize', handleResize)
+    document.addEventListener('touchmove', handleTouchMove, { passive: false })
+    document.addEventListener('contextmenu', handleContextMenu)
+    document.addEventListener('selectstart', handleSelectStart)
     document.addEventListener('keydown', handleKeyDown, true)
     return () => {
+      window.removeEventListener('pointerdown', handlePointerDown)
       window.removeEventListener('pointermove', handlePointerMove)
       window.removeEventListener('pointerup', handlePointerUp)
       window.removeEventListener('pointercancel', handlePointerCancel)
       window.removeEventListener('blur', handleWindowBlur)
       window.removeEventListener('resize', handleResize)
+      document.removeEventListener('touchmove', handleTouchMove)
+      document.removeEventListener('contextmenu', handleContextMenu)
+      document.removeEventListener('selectstart', handleSelectStart)
       document.removeEventListener('keydown', handleKeyDown, true)
-      session.current = null
+      stop()
     }
   }, [placeGhost, stop])
 
@@ -289,10 +473,17 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
       onPointerDown(event) {
         if (session.current) return
         // Só o botão principal (D-64, item 2): o direito e o do meio têm
-        // outros usos.
+        // outros usos. No toque, só o primeiro dedo.
         if (!event.isPrimary || event.button !== 0) return
-        // O toque (segurar 400 ms) entra com a A-T8.
-        if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return
+        const { pointerType } = event
+        if (
+          pointerType !== 'mouse' &&
+          pointerType !== 'pen' &&
+          pointerType !== 'touch'
+        ) {
+          return
+        }
+        if (pointerType === 'touch') touchedRow.current = event.currentTarget
         // Apertar no ⋯ nunca começa arraste: o menu não disputa o gesto.
         if (
           event.target instanceof Element &&
@@ -302,10 +493,12 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
         }
         if (!latest.current.canStart(appointment)) return
         const point = { x: event.clientX, y: event.clientY }
+        // No toque, a espera dos 400 ms começa quando o `pointerdown` chega
+        // à janela (`handlePointerDown`), onde o hook tem o temporizador.
         session.current = {
           appointment,
           pointerId: event.pointerId,
-          pointerType: event.pointerType,
+          pointerType,
           origin: point,
           row: event.currentTarget,
           point,
@@ -313,6 +506,8 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
           states: null,
           overDay: null,
           viewportWidth: window.innerWidth,
+          holdTimer: null,
+          startEdge: 0,
         }
       },
       onMouseDown(event) {

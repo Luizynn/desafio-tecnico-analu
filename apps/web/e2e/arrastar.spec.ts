@@ -433,7 +433,14 @@ test.describe('toque, 375 px (CA-279)', () => {
 
     await expect(menuButtons(page)).toHaveCount(before.length - 1)
     // O foco vai para o ⋯ sem a página pular (D-66, item 4).
-    expect(await page.evaluate(() => window.scrollY)).toBe(scrollY)
+    // A linha sai da lista ao soltar e o documento pode encolher: o navegador
+    // limita o scrollY ao novo máximo. O que importa é a página não ter pulado.
+    const maxScrollY = await page.evaluate(
+      () => document.documentElement.scrollHeight - window.innerHeight,
+    )
+    expect(await page.evaluate(() => window.scrollY)).toBe(
+      Math.min(scrollY, maxScrollY),
+    )
     await expectRescheduled(page, chosen, before, countOnTarget)
   })
 
@@ -587,8 +594,14 @@ test.describe('rolagem automática, 375×560 px (CA-280)', () => {
     const box = (await strip(page).boundingBox())!
     await touch.move({ x: box.x + box.width - 20, y: box.y + box.height / 2 })
     await expect(day(page, SATURDAY)).toBeInViewport({ ratio: 0.9 })
-    await touch.move(await center(day(page, SATURDAY)))
-    await expect(day(page, SATURDAY)).toContainText('Soltar aqui')
+    // Com o dedo ainda na borda a faixa segue andando depois de o sábado
+    // aparecer: o dedo volta ao centro atual do sábado até ele virar o alvo.
+    await expect
+      .poll(async () => {
+        await touch.move(await center(day(page, SATURDAY)))
+        return day(page, SATURDAY).innerText()
+      })
+      .toContain('Soltar aqui')
     await touch.up()
 
     await expectRescheduled(page, chosen, before, countOnTarget)

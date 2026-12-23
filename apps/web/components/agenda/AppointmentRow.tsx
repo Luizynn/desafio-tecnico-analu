@@ -8,7 +8,7 @@ import { formatClinicTime } from '@/lib/week'
 
 /** O arraste da linha: quem pode ser arrastada recebe os ouvintes do gesto. */
 export interface RowDrag extends RowPressHandlers {
-  /** Esta é a consulta sendo arrastada (fica esmaecida, D-65, item 2). */
+  /** Esta é a consulta sendo arrastada (fica marcada, D-65, item 2). */
   readonly dragging: boolean
 }
 
@@ -18,6 +18,14 @@ export interface RowDrag extends RowPressHandlers {
  */
 const DRAGGABLE_CLASS =
   'cursor-grab pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]'
+
+/**
+ * Linha sendo arrastada (D-65, item 2): fundo cinza e contorno tracejado. Sem
+ * `opacity`, que derrubaria o contraste do texto abaixo de 4,5:1 (o axe acusa
+ * `color-contrast`, CA-278); `text-ink` sobre `bg-line-2` mantém o contraste.
+ */
+const DRAGGING_CLASS =
+  'bg-line-2 outline-dashed outline-2 -outline-offset-2 outline-line-strong'
 
 /** Classes completas por status (identidade.md): o Tailwind só gera o que vê escrito. */
 const STATUS_PILL_CLASS: Readonly<Record<Status, string>> = {
@@ -68,7 +76,7 @@ export function AppointmentRow({
       onMouseDown={drag?.onMouseDown}
       className={`grid grid-cols-[44px_1fr_44px] items-start gap-x-2.5 gap-y-1 border-b border-line-2 px-3 py-3 last:border-b-0 desktop:flex desktop:items-center desktop:gap-3.5 desktop:px-4 ${
         drag ? DRAGGABLE_CLASS : ''
-      } ${drag?.dragging ? 'opacity-50' : ''}`}
+      } ${drag?.dragging ? DRAGGING_CLASS : ''}`}
     >
       <span
         className={`font-mono text-body-sm font-medium desktop:w-11 desktop:shrink-0 ${struck}`}

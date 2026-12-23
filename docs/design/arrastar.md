@@ -7,7 +7,7 @@
 
 ## Anatomia
 
-1. **Linha de origem:** a consulta que está sendo arrastada, no lugar de sempre, esmaecida.
+1. **Linha de origem:** a consulta que está sendo arrastada, no lugar de sempre, com fundo cinza e contorno tracejado (o texto não esmaece).
 2. **Fantasma:** cartão flutuante "{hora} · {paciente}".
 3. **Alvos:** os 7 dias da faixa.
 
@@ -17,16 +17,16 @@ A linha não ganha alça, ícone, controle nem muda de layout. ‹ Hoje ›, lis
 
 Somar às classes de hoje:
 
-| Estado                                                      | Classes                                                                              |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Não arrasta (Cancelada, Realizada, data inválida, salvando) | nenhuma (cursor normal)                                                              |
-| Arrasta                                                     | `cursor-grab pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]` |
-| Sendo arrastada                                             | as de "Arrasta" mais `opacity-50`                                                    |
+| Estado                                                      | Classes                                                                                         |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Não arrasta (Cancelada, Realizada, data inválida, salvando) | nenhuma (cursor normal)                                                                         |
+| Arrasta                                                     | `cursor-grab pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none]`            |
+| Sendo arrastada                                             | as de "Arrasta" mais `bg-line-2 outline-dashed outline-2 -outline-offset-2 outline-line-strong` |
 
 - Botão ⋯: a `className` passa a `col-start-3 row-start-1 cursor-default`.
 - Sem `touch-none`: deslizar sobre a linha continua rolando a página.
 - Sem hover novo na linha.
-- `opacity-50` só dura o arraste; a mesma informação está no fantasma, com contraste cheio.
+- O contorno tracejado só dura o arraste. O texto não esmaece: `opacity` derrubaria o contraste abaixo de 4,5:1 e o axe acusa `color-contrast` (CA-278). `bg-line-2` com `text-ink` mantém o contraste.
 - No mouse, evitar a seleção de texto e a perda de foco pelo evento (CA-263), não por CSS.
 
 ## Fantasma
@@ -116,7 +116,7 @@ html[data-drag='invalido'] * {
 - **Carregando:** a linha com "Salvando…" não arrasta.
 - **Vazio:** sem linhas, não há o que arrastar.
 - **Erro e sucesso:** os avisos de hoje (`aviso-com-acao.md`). Nada novo.
-- **Soltar ou cancelar:** fantasma, rótulos, bordas, `opacity-50` e `data-drag` somem na hora.
+- **Soltar ou cancelar:** fantasma, rótulos, bordas, o contorno tracejado e `data-drag` somem na hora.
 - **Sem animação** nem `transition`.
 
 ## Celular: 320 e 375px (D-30)
