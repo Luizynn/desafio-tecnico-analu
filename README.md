@@ -48,7 +48,7 @@ Ao editar qualquer arquivo, rode `npm run format` antes do commit. Edições fei
 
 ## Checklist do enunciado
 
-Itens do enunciado (`desafios/agenda-dragndrop.md`, "Agenda com drag n drop", no repositório do desafio; antes `desafios/agenda-dropdown.md`). Todos estão feitos, menos o entregável novo de arrastar e soltar, que está em construção ([história 06](docs/historias/06-arrastar.md)). Testes em `__tests__/` (Vitest) e `e2e/` (Playwright).
+Itens do enunciado (`desafios/agenda-dragndrop.md`, "Agenda com drag n drop", no repositório do desafio; antes `desafios/agenda-dropdown.md`). Todos estão feitos, inclusive o entregável novo de arrastar e soltar ([história 06](docs/historias/06-arrastar.md)). Testes em `__tests__/` (Vitest) e `e2e/` (Playwright).
 
 | Item do enunciado                                        | Onde está                                                                                                                             | Testes                                                                                            |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -123,7 +123,7 @@ Itens do enunciado (`desafios/agenda-dragndrop.md`, "Agenda com drag n drop", no
 
 ## Decisões de borda
 
-Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. Todas as decisões em vigor foram revistas e aprovadas.
+Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. As decisões D-01 a D-60 foram revistas e aprovadas; as D-61 a D-67 (arrastar e soltar) aguardam aval.
 
 | #    | Decisão                                                                                             | Situação                      |
 | ---- | --------------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -187,6 +187,13 @@ Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código
 | D-58 | Cabeçalho compacto no celular: sem sobretítulo, intervalo e "Nova consulta" na mesma linha          | Aprovada                      |
 | D-59 | Seed sem consultas em domingo e feriado; dia útil com 3 ou 4 consultas                              | Aprovada                      |
 | D-60 | Remarcar otimista: o modal fecha na hora; falha e recusa voltam atrás com "Revisar"                 | Aprovada                      |
+| D-61 | Arrastar é remarcar, pelo caminho otimista da D-60; só arrasta quem tem "Remarcar" habilitado       | Pendente de aval              |
+| D-62 | Solta-se nos 7 dias da faixa da semana; origem não faz nada; sem outra semana nem visão do mês      | Pendente de aval              |
+| D-63 | Mesmo horário de parede e duração; dia inválido recusa com o motivo e "Revisar"                     | Pendente de aval              |
+| D-64 | Gesto: 5 px no mouse, segurar 400 ms no toque; Esc e outros cancelam; rolagem automática a 48 px    | Pendente de aval              |
+| D-65 | Fantasma "{hora} · {paciente}", origem com contorno tracejado, "Soltar aqui" e "Indisponível"       | Pendente de aval              |
+| D-66 | WCAG 2.5.7 pelo "Remarcar" do menu; sem arraste por teclado; foco pela D-19 sem rolar               | Pendente de aval              |
+| D-67 | Pointer Events com captura, sem biblioteca e sem a API HTML5 de drag and drop                       | Pendente de aval              |
 
 Decisões tomadas na implementação da fase 5, fora das D-xx:
 
@@ -371,9 +378,9 @@ __tests__/, e2e/  testes
 
 - **Unidade (Vitest):** tabela D-07 completa com `it.each`, fronteiras de "já passou", `applyAction`, sugestão de remarcar, semana e virada de ano, feriados, filtros e busca, contagem da faixa, leitura e escrita da URL, posição do menu, seed e API fake. Nenhum teste depende do fuso do processo: a suíte passa igual com `TZ=Asia/Tokyo` e `TZ=America/New_York`.
 - **Integração (Vitest + Testing Library):** a tela com API fake e `now` fixo (carregando, vazio, erro, filtros, URL), o menu (ARIA, teclado, foco, itens desabilitados), as ações aplicadas (lista, contagem, foco e avisos), os diálogos de cancelar e remarcar, a atualização otimista com volta atrás, a nova consulta (modal, validação, criação otimista, "Ver consulta" e "Revisar"), a visão do mês (grade, contagens, teclado, atalhos, carregando, erro numa semana e mudanças da semana refletidas no mês) e o aviso de simulação de falha. O `<dialog>` do jsdom é um stub (`__tests__/helpers/dialog-stub.ts`); a API dos testes segura cada resposta até o teste liberar ou derrubar, sem depender de relógio nem de sorte.
-- **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px) a visão do mês (só teclado, histórico, URL, calendário e cabeçalho compacto no celular e axe, `e2e/visao-mes.spec.ts`) e o arrastar e soltar (mouse, toque, rolagem automática e axe durante o arraste, `e2e/arrastar.spec.ts`). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
+- **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL, o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px), a visão do mês (só teclado, histórico, URL, calendário e cabeçalho compacto no celular e axe, `e2e/visao-mes.spec.ts`) e o arrastar e soltar (mouse, toque, rolagem automática e axe durante o arraste, `e2e/arrastar.spec.ts`). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
 
-No total são 1174 testes de unidade e integração (Vitest) e 147 testes E2E em 12 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `__tests__/new-appointment.test.ts`, `__tests__/new-appointment-api.test.ts`, `__tests__/agenda-nova-consulta.test.tsx`, `__tests__/month-view.test.ts`, `__tests__/month-url.test.ts`, `__tests__/agenda-visao-mes.test.tsx`, `e2e/extras.spec.ts`, `e2e/atalhos.spec.ts`, `e2e/nova-consulta.spec.ts`, `e2e/visao-mes.spec.ts`, e o arrastar e soltar em `__tests__/drag-target.test.ts`, `__tests__/drag-gesture.test.ts`, `__tests__/agenda-arrastar.test.tsx` e `e2e/arrastar.spec.ts` (mouse, toque e rolagem automática).
+No total são 1175 testes de unidade e integração (Vitest) e 147 testes E2E em 12 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `__tests__/new-appointment.test.ts`, `__tests__/new-appointment-api.test.ts`, `__tests__/agenda-nova-consulta.test.tsx`, `__tests__/month-view.test.ts`, `__tests__/month-url.test.ts`, `__tests__/agenda-visao-mes.test.tsx`, `e2e/extras.spec.ts`, `e2e/atalhos.spec.ts`, `e2e/nova-consulta.spec.ts`, `e2e/visao-mes.spec.ts`, e o arrastar e soltar em `__tests__/drag-target.test.ts`, `__tests__/drag-gesture.test.ts`, `__tests__/agenda-arrastar.test.tsx` e `e2e/arrastar.spec.ts` (mouse, toque e rolagem automática).
 
 ## Design
 
@@ -407,7 +414,7 @@ PM (história e decisões) → planejador (tarefas) → designer (spec, se visua
   → testes (teste falhando) → engenheiro (teste passa) → QA (revisão da branch)
 ```
 
-Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto passam por revisão humana: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, e as demais (D-04 a D-60) foram revistas e aprovadas em 2026-12-22, como está em [`docs/decisoes.md`](docs/decisoes.md).
+Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto passam por revisão humana: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, as D-04 a D-60 foram revistas e aprovadas em 2026-12-22, e as D-61 a D-67 (arrastar e soltar) aguardam aval, como está em [`docs/decisoes.md`](docs/decisoes.md).
 
 ## Próximos passos
 
@@ -417,7 +424,7 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 - **Aval das decisões D-42 a D-48** (nova consulta). Em aberto: a duração fixa de 30 minutos, o horário inicial vazio (em vez do "primeiro horário livre") e o conflito conferido na tela só na nova consulta (o remarcar continua conferindo só na API).
 - **Aval das decisões D-49 a D-56** (visão do mês). Em aberto: a D-51 diverge da issue #50 (no mês só o profissional muda a contagem; status e busca ficam escondidos); e as setas param na borda da grade em vez de trocar de mês.
 - **Aval das decisões D-57 a D-59** (celular e seed, issues #59 e #60). Em aberto: a semana do calendário começa na segunda ("S T Q Q S S D", D-05), e não no domingo como no pedido; e a 320 px os dias têm uns 41 px de largura, abaixo dos 44 px da D-30.
-- **Aval das decisões D-61 a D-67** (arrastar e soltar). Em aberto: só se solta nos dias da faixa da semana; não há soltar em outra semana nem na visão do mês.
+- **Aval das decisões D-61 a D-67** (arrastar e soltar). Em aberto: só se solta nos dias da faixa da semana, sem outra semana nem visão do mês; a linha arrastada ganhou contorno tracejado em vez de esmaecer (o esmaecido derrubava o contraste no axe, D-65 e CA-274); e a rolagem automática ganhou três detalhes da implementação (D-64, item 7).
 - **Backend real:** ver "O que ficou de fora".
 
 ## Checklist de envio
@@ -428,4 +435,5 @@ Para conferir antes de enviar:
 - [ ] Repositório público ou compartilhado com o avaliador.
 - [x] Versão publicada na Vercel, com o link no começo deste README.
 - [x] Link do protótipo no Figma Make na seção [Design](#design), aberto para qualquer pessoa com o link.
-- [x] Decisões em `docs/decisoes.md` revistas e aprovadas.
+- [x] Decisões D-01 a D-60 em `docs/decisoes.md` revistas e aprovadas.
+- [ ] Aval das decisões D-61 a D-67 (arrastar e soltar).
