@@ -370,6 +370,15 @@ describe('clique, movimento curto e o ⋯ não arrastam (CA-264)', () => {
     await comecarArrasto(PAULA)
     expect(fantasma()).toBeInTheDocument()
   })
+
+  it('um aperto cujo pointerup se perdeu não prende o próximo: arrasta a linha apertada por último', async () => {
+    renderScreen(WEDNESDAY, gatedApi().api)
+    await ready(MARCIA)
+    await pegar(MARCIA)
+    await comecarArrasto('José Antônio')
+    expect(fantasma()).toHaveTextContent('José Antônio')
+    expect(fantasma()).not.toHaveTextContent(MARCIA)
+  })
 })
 
 describe('só arrasta quem pode ser remarcado (CA-265)', () => {

@@ -471,7 +471,10 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
   const pressHandlers = useCallback(
     (appointment: Appointment): RowPressHandlers => ({
       onPointerDown(event) {
-        if (session.current) return
+        if (session.current?.active) return
+        // Uma linha apertada que não chegou a arrastar e cujo `pointerup` se
+        // perdeu não pode prender o próximo aperto: ela é descartada.
+        if (session.current) stop()
         // Só o botão principal (D-64, item 2): o direito e o do meio têm
         // outros usos. No toque, só o primeiro dedo.
         if (!event.isPrimary || event.button !== 0) return
@@ -521,7 +524,7 @@ export function useAppointmentDrag(options: UseAppointmentDragOptions): {
         }
       },
     }),
-    [],
+    [stop],
   )
 
   return { drag, pressHandlers, ghostRef }
