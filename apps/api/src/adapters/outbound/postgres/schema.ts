@@ -1,0 +1,172 @@
+/**
+ * Schema do Postgres em Drizzle (B1-T6). O `db:generate` lê este arquivo e
+ * escreve a migração SQL em `./migrations`.
+ *
+ * Fica de fora daqui, porque o Drizzle não sabe declarar: a extensão
+ * `btree_gist` e a exclusion constraint `appointments_no_overlap` contra
+ * marcação dupla (API-D-04). As duas estão na migração SQL própria
+ * `migrations/0001_appointments_no_overlap.sql`.
+ *
+ * Convenções:
+ * - Instantes (`start_at`, `end_at`, `cancelled_at`) em `timestamptz`: o banco
+ *   guarda UTC e não depende do fuso do servidor nem da sessão (API-D-03).
+ * - Datas e horas de parede da clínica (`from_date`, `start_time`...) ficam em
+ *   `date` e `time` sem fuso, lidas como texto (`YYYY-MM-DD`, `HH:MM:SS`). O
+ *   domínio é quem as converte em instantes no fuso da clínica.
+ * - Todo intervalo é semiaberto, `[início, fim)` (API-D-06), por isso os
+ *   CHECKs pedem `início < fim`, nunca `<=`.
+ */
+import { sql } from 'drizzle-orm'
+import {
+  check,
+  date,
+  index,
+  integer,
+  pgTable,
+  smallint,
+  text,
+  time,
+  timestamp,
+  uuid,
+} from 'drizzle-orm/pg-core'
+
+export const appointmentStatuses = ['scheduled', 'cancelled'] as const
+
+export const clinics = pgTable('clinics', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  /** Fuso IANA da clínica, como `America/Sao_Paulo`. */
+  timeZone: text('time_zone').notNull(),
+  /** Antecedência mínima para marcar, em minutos. */
+  minNoticeMinutes: integer('min_notice_minutes').notNull(),
+  /** Até quantos dias à frente a agenda aceita marcação. */
+  horizonDays: integer('horizon_days').notNull(),
+})
+
+export const professionals = pgTable(
+  'professionals',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    clinicId: uuid('clinic_id')
+      .notNull()
+      .references(() => clinics.id),
+    name: text('name').notNull(),
+    specialty: text('specialty').notNull(),
+    appointmentDurationMinutes: integer(
+      'appointment_duration_minutes',
+    ).notNull(),
+  },
+  (table) => [index('professionals_clinic_id_idx').on(table.clinicId)],
+)
+
+/** Uma linha por intervalo de trabalho: manhã e tarde são duas linhas. */
+export const workingHours = pgTable(
+  'working_hours',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    professionalId: uuid('professional_id')
+      .notNull()
+      .references(() => professionals.id),
+    /** 0 = domingo ... 6 = sábado, como `Date.prototype.getUTCDay`. */
+    weekday: smallint('weekday').notNull(),
+    startTime: time('start_time').notNull(),
+    endTime: time('end_time').notNull(),
+  },
+  (table) => [
+    index('working_hours_professional_id_weekday_idx').on(
+      table.professionalId,
+      table.weekday,
+    ),
+    check('working_hours_weekday_check', sql`${table.weekday} BETWEEN 0 AND 6`),
+    check(
+      'working_hours_time_order_check',
+      sql`${table.startTime} < ${table.endTime}`,
+    ),
+  ],
+)
+
+/**
+ * Bloqueio de agenda (API-D-10): `from_date` e `to_date` inclusivas; sem
+ * `start_time`/`end_time` pega o dia inteiro, com os dois pega o trecho em
+ * cada dia. `professional_id` nulo vale para a clínica toda.
+ */
+export const blocks = pgTable(
+  'blocks',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    clinicId: uuid('clinic_id')
+      .notNull()
+      .references(() => clinics.id),
+    professionalId: uuid('professional_id').references(() => professionals.id),
+    fromDate: date('from_date', { mode: 'string' }).notNull(),
+    toDate: date('to_date', { mode: 'string' }).notNull(),
+    startTime: time('start_time'),
+    endTime: time('end_time'),
+    reason: text('reason').notNull(),
+  },
+  (table) => [
+    index('blocks_clinic_id_dates_idx').on(
+      table.clinicId,
+      table.fromDate,
+      table.toDate,
+    ),
+    index('blocks_professional_id_idx').on(table.professionalId),
+    check('blocks_date_range_check', sql`${table.fromDate} <= ${table.toDate}`),
+    // Os dois ou nenhum: só um deles não diz qual trecho bloquear.
+    check(
+      'blocks_time_pair_check',
+      sql`(${table.startTime} IS NULL) = (${table.endTime} IS NULL)`,
+    ),
+    // Com os dois nulos a comparação dá NULL, e CHECK com NULL passa: o
+    // bloqueio de dia inteiro não cai aqui.
+    check(
+      'blocks_time_order_check',
+      sql`${table.startTime} < ${table.endTime}`,
+    ),
+  ],
+)
+
+export const appointments = pgTable(
+  'appointments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    professionalId: uuid('professional_id')
+      .notNull()
+      .references(() => professionals.id),
+    patientName: text('patient_name').notNull(),
+    startAt: timestamp('start_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+    endAt: timestamp('end_at', { withTimezone: true, mode: 'date' }).notNull(),
+    /** Duração gravada na marcação; não muda se o profissional mudar a dele. */
+    durationMinutes: integer('duration_minutes').notNull(),
+    /** Serviço opcional; ainda não há tabela de serviços, por isso sem FK. */
+    serviceId: uuid('service_id'),
+    status: text('status', { enum: appointmentStatuses })
+      .notNull()
+      .default('scheduled'),
+    cancelledAt: timestamp('cancelled_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+  },
+  (table) => [
+    // Para "consultas do profissional num intervalo". A exclusion constraint
+    // cria um índice GiST próprio, mas este serve a ordenação por início.
+    index('appointments_professional_id_start_at_idx').on(
+      table.professionalId,
+      table.startAt,
+    ),
+    check(
+      'appointments_status_check',
+      sql`${table.status} IN ('scheduled', 'cancelled')`,
+    ),
+    // `tstzrange` recusaria fim antes do início com um erro genérico, e com
+    // início igual ao fim criaria um intervalo vazio que nunca conflita.
+    check(
+      'appointments_time_order_check',
+      sql`${table.startAt} < ${table.endAt}`,
+    ),
+  ],
+)

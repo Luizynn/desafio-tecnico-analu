@@ -1,7 +1,8 @@
 /**
  * Configuração do drizzle-kit (API-D-01): `db:generate` lê o schema e escreve
  * a migração SQL; `db:migrate` aplica as pendentes no banco de `DATABASE_URL`.
- * O schema chega na B1-T6; até lá a pasta de migrações só tem o diário vazio.
+ * O que o Drizzle não sabe declarar (extensão, exclusion constraint) vai numa
+ * migração escrita à mão, criada com `db:generate -- --custom --name=<nome>`.
  */
 import { defineConfig } from 'drizzle-kit'
 
