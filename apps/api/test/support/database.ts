@@ -2,7 +2,7 @@
  * Apoio dos testes que precisam de um Postgres de verdade.
  *
  * - Sem `DATABASE_URL` na máquina local: a suíte é pulada, com aviso.
- * - Sem `DATABASE_URL` com `CI=true`: a suíte FALHA, para não passar em branco.
+ * - Sem `DATABASE_URL` com `CI=true` (ou `CI=1`): a suíte FALHA, para não passar em branco.
  * - Com `DATABASE_URL`: cada suíte ganha um banco novo, criado vazio, e o apaga
  *   no fim. O banco apontado pela URL só serve para criar e apagar os outros.
  *
@@ -22,7 +22,7 @@ export const MIGRATIONS_FOLDER = join(
 )
 
 const databaseUrl = process.env.DATABASE_URL?.trim() || undefined
-const isCI = process.env.CI === 'true'
+const isCI = process.env.CI === 'true' || process.env.CI === '1'
 
 export type TestDatabase = {
   /** Conexão com o banco isolado, para SQL cru. */

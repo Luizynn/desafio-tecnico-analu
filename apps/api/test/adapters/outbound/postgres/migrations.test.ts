@@ -301,6 +301,43 @@ describeWithDatabase('migrações do Postgres', () => {
     })
   })
 
+  describe('status e horários da consulta', () => {
+    beforeEach(cleanAppointments)
+
+    it('começa como scheduled quando o status não é informado', async () => {
+      const id = randomUUID()
+      await db.sql`
+        INSERT INTO appointments
+          (id, professional_id, patient_name, start_at, end_at, duration_minutes)
+        VALUES
+          (${id}, ${ANA}, 'Paciente Teste', '2027-03-02T09:00:00-03:00',
+           '2027-03-02T09:30:00-03:00', 30)`
+
+      const [row] =
+        await db.sql`SELECT status FROM appointments WHERE id = ${id}`
+      expect(row?.status).toBe('scheduled')
+    })
+
+    it('recusa status fora de scheduled e cancelled', async () => {
+      await expect(insertAppointment({ status: 'done' })).rejects.toMatchObject(
+        {
+          code: '23514',
+          constraint_name: 'appointments_status_check',
+        },
+      )
+    })
+
+    it.each([
+      ['termina antes de começar', { from: '10:00', to: '09:30' }],
+      ['tem início igual ao fim', { from: '09:00', to: '09:00' }],
+    ])('recusa consulta que %s', async (_case, times) => {
+      await expect(insertAppointment(times)).rejects.toMatchObject({
+        code: '23514',
+        constraint_name: 'appointments_time_order_check',
+      })
+    })
+  })
+
   describe('instantes em UTC', () => {
     beforeEach(cleanAppointments)
 
