@@ -136,6 +136,21 @@
     outline-offset: 2px;
   }
 
+  /* Arrastando uma consulta (docs/design/arrastar.md, "Cursor e seleção"):
+     com o ponteiro capturado, o cursor de cada elemento não vale, então o da
+     página inteira é o do arraste, e nenhum texto é selecionado (D-64,
+     item 8). `useAppointmentDrag` põe e tira o atributo. */
+  html[data-drag],
+  html[data-drag] * {
+    cursor: grabbing !important;
+    user-select: none;
+  }
+
+  html[data-drag='invalido'],
+  html[data-drag='invalido'] * {
+    cursor: not-allowed !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

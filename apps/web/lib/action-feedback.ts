@@ -82,6 +82,21 @@ export function rescheduleFailureMessage(appointment: Appointment): string {
 }
 
 /**
+ * Recusa antes de mudar a tela, ao soltar (D-63, item 4): o dia e o horário
+ * do alvo, porque não há campo à vista com o valor errado, e o motivo de
+ * `validateReschedule` (já com ponto final). "A consulta de Paula Reis não foi
+ * remarcada para dom, 20 dez, 15:00. A clínica não atende aos domingos.
+ * Escolha outro dia."
+ */
+export function rescheduleDropRefusedMessage(
+  appointment: Appointment,
+  start: Date,
+  reason: string,
+): string {
+  return `A consulta de ${appointment.patientName} não foi remarcada para ${formatRescheduledDate(start.toISOString())}. ${reason}`
+}
+
+/**
  * Aviso de sucesso (D-19), com a consulta já atualizada pela API:
  * "Consulta de Paula Reis confirmada." ou
  * "Consulta de Paula Reis remarcada para sáb, 26 dez, 15:00.".

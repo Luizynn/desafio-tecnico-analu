@@ -46,6 +46,8 @@ interface UseKeyboardShortcutsOptions {
   readonly monthGridRef?: RefObject<HTMLElement | null>
   /** Visão do mês na tela: / não vale, porque não há busca (D-52, item 3). */
   readonly monthView?: boolean
+  /** Uma consulta sendo arrastada: nenhum atalho vale (D-64, item 6). */
+  readonly dragging?: boolean
   readonly onShortcut: (shortcut: Shortcut) => void
 }
 
@@ -54,6 +56,7 @@ export function useKeyboardShortcuts({
   dayStripRef,
   monthGridRef,
   monthView = false,
+  dragging = false,
   onShortcut,
 }: UseKeyboardShortcutsOptions): void {
   // O ouvinte é registrado uma vez; a função de agora (com os params de agora)
@@ -75,6 +78,7 @@ export function useKeyboardShortcuts({
         inMonthGrid:
           target !== null && (monthGridRef?.current?.contains(target) ?? false),
         monthView,
+        dragging,
         disabled: !enabled,
       })
       if (!shortcut) return
@@ -84,7 +88,7 @@ export function useKeyboardShortcuts({
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [enabled, dayStripRef, monthGridRef, monthView])
+  }, [enabled, dayStripRef, monthGridRef, monthView, dragging])
 }
 
 // A preferência não acompanha outras abas (D-39, consequências): nada a assinar.

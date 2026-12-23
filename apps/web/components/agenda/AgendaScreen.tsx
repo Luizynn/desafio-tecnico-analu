@@ -11,6 +11,7 @@ import {
   ActionInProgressError,
   useAppointmentAction,
 } from '@/hooks/useAppointmentAction'
+import { useAppointmentDrag } from '@/hooks/useAppointmentDrag'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import {
   useKeyboardShortcuts,
@@ -37,6 +38,7 @@ import {
   viewShortcut,
   type NoticeShortcut,
   isActionRefusal,
+  rescheduleDropRefusedMessage,
   rescheduleFailureMessage,
   rescheduleRefusalField,
   rescheduleRefusedMessage,
@@ -59,6 +61,7 @@ import {
   type DayCount,
 } from '@/lib/agenda-view'
 import type { AgendaApi } from '@/lib/api'
+import { canDrag, dragDayStates, dropTarget } from '@/lib/drag-target'
 import { countByDayForStrip, filterAppointments } from '@/lib/filters'
 import type { Clock } from '@/lib/clock'
 import type { RescheduleError } from '@/lib/reschedule'
@@ -105,6 +108,7 @@ import {
 } from './NewAppointmentDialog'
 import { RescheduleDialog } from './RescheduleDialog'
 import { DayStrip } from './DayStrip'
+import { DragGhost } from './DragGhost'
 import { Filters } from './Filters'
 import { MonthCard, type MonthStatus } from './MonthView'
 import { ShortcutsHelpDialog } from './ShortcutsHelpDialog'
@@ -489,11 +493,13 @@ export function AgendaScreen({
   /**
    * Foco depois da ação (D-19). Só mexe no foco se ele ainda está no ⋯ da
    * consulta (ou se perdeu): quem já foi para outro lugar enquanto salvava não
-   * é puxado de volta.
+   * é puxado de volta. `focusOptions` com `preventScroll` depois de soltar
+   * um arraste, para a página não pular até o ⋯ (D-66, item 4).
    */
   function moveFocusAfterAction(
     appointmentId: string,
     previousIds: readonly string[],
+    focusOptions?: FocusOptions,
   ) {
     const card = titleRef.current?.closest('section')
     const active = document.activeElement
@@ -509,9 +515,9 @@ export function AgendaScreen({
     const nextIds = filterAppointments(week ?? [], current).map((a) => a.id)
     const target = focusTargetAfterAction(previousIds, nextIds, appointmentId)
     if (target.kind === 'title') {
-      titleRef.current?.focus()
+      titleRef.current?.focus(focusOptions)
     } else {
-      findMenuButton(card, target.id)?.focus()
+      findMenuButton(card, target.id)?.focus(focusOptions)
     }
   }
 
@@ -533,11 +539,11 @@ export function AgendaScreen({
     setDialog(null)
   }
 
-  function focusMenuButton(appointmentId: string) {
+  function focusMenuButton(appointmentId: string, focusOptions?: FocusOptions) {
     const card = titleRef.current?.closest('section')
     const button = findMenuButton(card, appointmentId)
-    if (button) button.focus()
-    else titleRef.current?.focus()
+    if (button) button.focus(focusOptions)
+    else titleRef.current?.focus(focusOptions)
   }
 
   function professionalNameOf(appointment: Appointment): string {
@@ -766,10 +772,8 @@ export function AgendaScreen({
   })
 
   /**
-   * Remarcação otimista (D-60): o modal fecha, a consulta já aparece na nova
-   * data (o hook mexe no cache das duas semanas) e o foco segue a D-19 com a
-   * lista nova. O aviso de sucesso só vem com a resposta; falha e recusa
-   * devolvem a consulta à data de antes e mostram o alerta com "Revisar".
+   * Salvar do modal de remarcar (D-60): o modal fecha e, depois que ele sai
+   * da tela, a remarcação segue por `submitReschedule`.
    */
   function saveReschedule(
     appointment: Appointment,
@@ -784,60 +788,128 @@ export function AgendaScreen({
       // Como no Cancelar: o foco volta ao ⋯ (ou ao título, se a consulta não
       // está na lista) antes da ação, que decide o foco seguinte (D-19).
       focusMenuButton(appointment.id)
-      applyAppointmentAction(
-        { appointment, action: 'reschedule', now: getNow(), start },
-        {
-          onOptimisticUpdate: () =>
-            moveFocusAfterAction(appointment.id, previousIds),
-        },
-      ).then(
-        (saved) =>
-          showFeedback('success', actionSuccessMessage(saved, 'reschedule')),
-        (error: unknown) => {
-          if (error instanceof ActionInProgressError) return
-          const field = rescheduleRefusalField(error)
-          // Recusa sem campo (o status mudou, D-08): só o motivo, sem
-          // "Revisar", porque remarcar de novo daria a mesma recusa.
-          if (isActionRefusal(error) && field === null) {
-            showFeedback(
-              'error',
-              actionFailureMessage(appointment, 'reschedule', error),
-            )
-            keepFocusAfterRollback(appointment.id)
-            return
-          }
-          const review = rescheduleReviewShortcut(appointment)
+      submitReschedule(appointment, start, values, previousIds)
+    })
+  }
+
+  /**
+   * Remarcação otimista (D-60), comum ao modal e ao soltar um arraste (D-61,
+   * item 3): a consulta já aparece na nova data (o hook mexe no cache das
+   * duas semanas) e o foco segue a D-19 com a lista nova. O aviso de sucesso
+   * só vem com a resposta; falha e recusa devolvem a consulta à data de
+   * antes e mostram o alerta com "Revisar". Quem chama já pôs o foco no ⋯
+   * da consulta; `previousIds` é a lista de antes, para a D-19.
+   */
+  function submitReschedule(
+    appointment: Appointment,
+    start: Date,
+    values: { date: string; time: string },
+    previousIds: readonly string[],
+    focusOptions?: FocusOptions,
+  ) {
+    applyAppointmentAction(
+      { appointment, action: 'reschedule', now: getNow(), start },
+      {
+        onOptimisticUpdate: () =>
+          moveFocusAfterAction(appointment.id, previousIds, focusOptions),
+      },
+    ).then(
+      (saved) =>
+        showFeedback('success', actionSuccessMessage(saved, 'reschedule')),
+      (error: unknown) => {
+        if (error instanceof ActionInProgressError) return
+        const field = rescheduleRefusalField(error)
+        // Recusa sem campo (o status mudou, D-08): só o motivo, sem
+        // "Revisar", porque remarcar de novo daria a mesma recusa.
+        if (isActionRefusal(error) && field === null) {
           showFeedback(
             'error',
-            field
-              ? rescheduleRefusedMessage(appointment)
-              : rescheduleFailureMessage(appointment),
-            [review],
-            {
-              rescheduleReview: {
-                appointment,
-                values,
-                fieldError: field
-                  ? { field, message: (error as Error).message }
-                  : null,
-              },
-            },
+            actionFailureMessage(appointment, 'reschedule', error),
           )
-          // D-60, item 7: o foco não se move. Se se perdeu, vai para o ⋯ da
-          // consulta que voltou ou, se ela não está na lista, para o "Revisar".
-          setTimeout(() => {
-            const active = document.activeElement
-            if (active && active !== document.body && active.isConnected) return
-            const card = titleRef.current?.closest('section')
-            const button =
-              findMenuButton(card, appointment.id) ??
-              findNoticeButton(noticeActionId(review))
-            if (button) button.focus()
-            else titleRef.current?.focus()
-          }, 0)
+          keepFocusAfterRollback(appointment.id, focusOptions)
+          return
+        }
+        const review = rescheduleReviewShortcut(appointment)
+        showFeedback(
+          'error',
+          field
+            ? rescheduleRefusedMessage(appointment)
+            : rescheduleFailureMessage(appointment),
+          [review],
+          {
+            rescheduleReview: {
+              appointment,
+              values,
+              fieldError: field
+                ? { field, message: (error as Error).message }
+                : null,
+            },
+          },
+        )
+        // D-60, item 7: o foco não se move. Se se perdeu, vai para o ⋯ da
+        // consulta que voltou ou, se ela não está na lista, para o "Revisar".
+        setTimeout(() => {
+          const active = document.activeElement
+          if (active && active !== document.body && active.isConnected) return
+          const card = titleRef.current?.closest('section')
+          const button =
+            findMenuButton(card, appointment.id) ??
+            findNoticeButton(noticeActionId(review))
+          if (button) button.focus(focusOptions)
+          else titleRef.current?.focus(focusOptions)
+        }, 0)
+      },
+    )
+  }
+
+  /**
+   * Soltou uma consulta num dia da faixa (D-61, D-63): o mesmo horário de
+   * parede no dia do alvo, validado com o relógio de agora e as consultas da
+   * semana em cache. Se não vale, nada muda e aparece o alerta com
+   * "Revisar" (D-63, itens 4 a 6), sem mover o foco. Se vale, segue o mesmo
+   * caminho do modal; o foco vai para o ⋯ e segue a D-19 sem rolar a
+   * página, mesmo que estivesse em outro lugar antes do arraste (D-66,
+   * item 4).
+   */
+  function dropAppointment(dragged: Appointment, day: DayKey) {
+    // A versão do cache é a mais nova (a semana pode ter sido buscada de novo).
+    const appointment = cachedAppointment(dragged.id) ?? dragged
+    const target = dropTarget({
+      appointment,
+      professionalName: professionalNameOf(appointment),
+      now: getNow(),
+      others: cachedAppointmentsFor(day),
+      day,
+    })
+    if (target.error) {
+      showFeedback(
+        'error',
+        rescheduleDropRefusedMessage(
+          appointment,
+          target.start,
+          target.error.message,
+        ),
+        [rescheduleReviewShortcut(appointment)],
+        {
+          rescheduleReview: {
+            appointment,
+            values: target.values,
+            fieldError: target.error,
+          },
         },
       )
-    })
+      return
+    }
+    const previousIds = (visible ?? []).map((a) => a.id)
+    const noScroll = { preventScroll: true }
+    focusMenuButton(appointment.id, noScroll)
+    submitReschedule(
+      appointment,
+      target.start,
+      target.values,
+      previousIds,
+      noScroll,
+    )
   }
 
   /** "Revisar" da remarcação: reabre com a data enviada e o erro da API (D-60, item 6). */
@@ -893,11 +965,14 @@ export function AgendaScreen({
    * foco sumiu na nova renderização, o foco vai para o ⋯ da consulta que
    * voltou. O `setTimeout` espera a lista desenhada com o cache restaurado.
    */
-  function keepFocusAfterRollback(appointmentId: string) {
+  function keepFocusAfterRollback(
+    appointmentId: string,
+    focusOptions?: FocusOptions,
+  ) {
     setTimeout(() => {
       const active = document.activeElement
       if (active && active !== document.body && active.isConnected) return
-      focusMenuButton(appointmentId)
+      focusMenuButton(appointmentId, focusOptions)
     }, 0)
   }
 
@@ -1200,11 +1275,32 @@ export function AgendaScreen({
   const searchInputRef = useRef<HTMLInputElement>(null)
   const shortcutsButtonRef = useRef<HTMLButtonElement>(null)
 
+  // --- Arrastar e soltar na faixa (D-61 a D-67) -----------------------------
+  // O gesto fica em `useAppointmentDrag`; as regras, em `lib/drag-target`.
+  const { drag, pressHandlers, ghostRef } = useAppointmentDrag({
+    dayStripRef,
+    // Com o relógio do começo do arraste (D-61, item 2).
+    canStart: (appointment) =>
+      canDrag(appointment, getNow(), isPending(appointment.id)),
+    // A semana da faixa é a que está em cache para a lista (D-63, item 2).
+    dayStatesFor: (appointment) =>
+      dragDayStates({
+        appointment,
+        professionalName: professionalNameOf(appointment),
+        now: getNow(),
+        others: appointments ?? [],
+        days,
+      }),
+    isListed: (id) => visible?.some((a) => a.id === id) ?? false,
+    onDrop: dropAppointment,
+  })
+
   useKeyboardShortcuts({
     enabled: shortcutsEnabled,
     dayStripRef,
     monthGridRef,
     monthView: isMonthView,
+    dragging: drag !== null,
     onShortcut: handleShortcut,
   })
 
@@ -1378,6 +1474,7 @@ export function AgendaScreen({
           onSelectDay={(day) =>
             change((base) => ({ ...base, week: params.week, day }))
           }
+          drag={drag}
         />
       )}
 
@@ -1473,7 +1570,20 @@ export function AgendaScreen({
           getNow={getNow}
           isPending={(appointment) => pendingIds.has(appointment.id)}
           onAction={handleMenuAction}
+          // Na renderização vale o `now` da tela; o começo do arraste confere
+          // de novo com o relógio (`canStart`).
+          dragOf={(appointment) =>
+            canDrag(appointment, now, pendingIds.has(appointment.id))
+              ? {
+                  ...pressHandlers(appointment),
+                  dragging: drag?.appointment.id === appointment.id,
+                }
+              : undefined
+          }
         />
+      )}
+      {drag && !isMonthView && (
+        <DragGhost ref={ghostRef} appointment={drag.appointment} />
       )}
 
       {dialog?.kind === 'reschedule' && (

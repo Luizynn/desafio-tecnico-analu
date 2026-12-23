@@ -45,6 +45,19 @@ const MOVE_BY_KEY: Readonly<Record<string, MenuMove>> = {
  */
 let closeActiveMenu: (() => void) | null = null
 
+/** O `dismiss` do menu aberto agora (ver `dismissOpenMenu`). */
+let dismissActiveMenu: (() => void) | null = null
+
+/**
+ * Fecha o menu aberto, se houver, como um motivo externo (`dismiss`): o foco
+ * volta ao ⋯ só se estava dentro do menu, sem rolar a página. Serve a quem
+ * precisa fechar o menu sem um `mousedown`, como o arraste por toque (D-64,
+ * item 6): o toque segurado não gera `mousedown`.
+ */
+export function dismissOpenMenu() {
+  dismissActiveMenu?.()
+}
+
 interface OpenState<T> {
   /** Itens calculados no momento da abertura (D-08: o "agora" de quando abre). */
   readonly items: readonly T[]
@@ -101,6 +114,7 @@ export function useMenuButton<T>({
       closeActiveMenu()
     }
     closeActiveMenu = closeSilently
+    dismissActiveMenu = dismiss
     const items = getItems()
     setOpenState({
       items,
@@ -170,8 +184,9 @@ export function useMenuButton<T>({
       document.removeEventListener('mousedown', handleMouseDown)
       document.removeEventListener('focusin', handleFocusIn)
       if (closeActiveMenu === closeSilently) closeActiveMenu = null
+      if (dismissActiveMenu === dismiss) dismissActiveMenu = null
     }
-  }, [isOpen, closeSilently, closeAndFocusButton])
+  }, [isOpen, closeSilently, closeAndFocusButton, dismiss])
 
   function handleButtonClick() {
     // Clique, Enter e Espaço chegam aqui como `click` (ver o comentário do topo).
