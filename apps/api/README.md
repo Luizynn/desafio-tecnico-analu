@@ -19,10 +19,18 @@ npm run test:api
 
 ## Estrutura
 
+Ports e adapters (hexagonal), conforme a decisão API-D-02 em `docs/backend/decisoes.md`:
+
 ```
-src/app.ts     o app Hono e as rotas (testado com app.request, sem abrir porta)
-src/index.ts   sobe o servidor com o Bun
-test/          testes
+src/
+  domain/                  entidades e regras puras; recebem `now` por parâmetro, sem I/O
+  application/             casos de uso (consultar disponibilidade, marcar, cancelar)
+    ports/                 interfaces que os casos de uso usam: repositórios e relógio
+  adapters/
+    inbound/http/app.ts    o app Hono e as rotas (testado com app.request, sem abrir porta)
+    outbound/              implementações das portas: Postgres, memória, relógio
+  main.ts                  composition root: monta os adaptadores reais e sobe o servidor
+test/                      espelha `src/` (ex.: test/adapters/inbound/http/health.test.ts)
 ```
 
-As regras de disponibilidade vão ficar em funções puras, separadas do HTTP e do banco, como as regras do front em `apps/web/lib/`.
+As dependências só apontam para dentro: `adapters` conhece `application`, `application` conhece `domain` e `domain` não conhece ninguém (nem Hono, nem Drizzle). Assim as regras de disponibilidade rodam em teste sem banco, como as regras do front em `apps/web/lib/`.
