@@ -9,8 +9,11 @@ services:
       POSTGRES_USER: agenda
       POSTGRES_PASSWORD: agenda
       POSTGRES_DB: agenda
+    # Porta 5433 na máquina, para não brigar com um Postgres já instalado
+    # (Homebrew, Postgres.app), que costuma ocupar a 5432. Dentro do
+    # container continua 5432.
     ports:
-      - '5432:5432'
+      - '5433:5432'
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U agenda -d agenda']
       interval: 2s
