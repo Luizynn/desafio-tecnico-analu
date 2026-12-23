@@ -5,8 +5,7 @@ Cada decisão tem data, o que foi decidido, o motivo e o que muda no código e n
 
 Situação de cada decisão:
 
-- **Aprovada**: revista e aprovada. As D-01 a D-03 e a D-12 já estavam no plano de entrega; as D-04 a D-60 foram aprovadas em 2026-12-22.
-- **Pendente de aval**: escrita, mas ainda sem aprovação da dona do projeto. As D-61 a D-67 (arrastar e soltar, história 06).
+- **Aprovada**: revista e aprovada. As D-01 a D-03 e a D-12 já estavam no plano de entrega; as D-04 a D-60 foram aprovadas em 2026-12-22 e as D-61 a D-67 (arrastar e soltar, história 06) em 2026-12-23.
 - **Substituída**: deixou de valer porque uma decisão mais nova tomou o lugar dela (indicada na própria decisão). O texto fica para histórico.
 
 Termos usados aqui:
@@ -924,7 +923,7 @@ Termos usados aqui:
 ## D-61. Arrastar uma consulta é remarcar, pelo caminho da D-60
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Direção combinada com a dona do projeto; os detalhes estão aqui e nas D-62 a D-67.
+- **Situação:** Aprovada (2026-12-23). Os detalhes estão aqui e nas D-62 a D-67.
 - **Decisão:**
   1. Soltar uma consulta num dia é a ação Remarcar (`reschedule`) para aquele dia, no horário da D-63. Não é uma ação nova: não entra em `ACTIONS`, em `getAvailableActions` nem na tabela da D-07.
   2. **O que arrasta:** só as linhas da lista do dia cuja ação Remarcar está habilitada por `getAvailableActions` com o `now` do começo do arraste (D-07): Aguardando confirmação, Confirmada e Não compareceu, no passado e no futuro (D-03, D-06). Canceladas, Realizadas e consultas com data inválida (D-11) não arrastam. Uma consulta com ação salvando (D-27, item 9), inclusive a linha provisória de uma criação (D-46), também não arrasta.
@@ -944,7 +943,7 @@ Termos usados aqui:
 ## D-62. Onde se solta: os dias da faixa da semana
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval.
+- **Situação:** Aprovada (2026-12-23).
 - **Decisão:**
   1. **O "calendário" do enunciado é a faixa dos 7 dias da semana** (`DayStrip`). Os 7 botões de dia são os únicos alvos de soltar, inclusive domingo, feriado e dias que já passaram (que recusam, D-63).
   2. **Soltar no dia de origem** (o dia selecionado, que é o da lista) não faz nada: nenhuma validação, nenhuma chamada, nenhum aviso.
@@ -958,7 +957,7 @@ Termos usados aqui:
 ## D-63. Horário ao soltar: o mesmo horário de parede, e recusa antes de mudar
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval.
+- **Situação:** Aprovada (2026-12-23).
 - **Decisão:**
   1. **Novo início:** o dia do alvo com o mesmo horário de parede de São Paulo do início atual (por exemplo, 15:00 de sexta vira 15:00 de sábado), calculado com `rescheduleStart` (D-01), seja qual for o fuso do navegador. A duração e o profissional não mudam (D-24, item 2).
   2. **Validação:** `validateReschedule` com esse dia e esse horário, o `now` do soltar e as consultas da semana em cache (é a mesma semana da faixa, então ela sempre está no cache). Valem todas as regras da D-23, item 4: passado (D-04, D-09), domingo e feriado (D-25), horário fora da lista da duração (D-24), conflito com o mesmo profissional (D-26). A regra "mesma data e mesmo horário" não chega a valer, porque soltar no mesmo dia não faz nada (D-62, item 2).
@@ -974,7 +973,7 @@ Termos usados aqui:
 ## D-64. Como o arraste começa, segue e termina
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. Amplia a D-38: pelo item 6 daqui, os atalhos também não valem durante o arraste.
+- **Situação:** Aprovada (2026-12-23). Amplia a D-38: pelo item 6 daqui, os atalhos também não valem durante o arraste.
 - **Decisão:**
   1. **Onde pegar:** a linha inteira da consulta, menos o botão ⋯. A linha não ganha alça, ícone nem controle novo, e o layout dela não muda em nenhuma largura.
   2. **Mouse e caneta:** só o botão principal. O arraste começa quando o ponteiro, com o botão apertado, se afasta 5 px ou mais do ponto inicial. Menos que isso é um clique comum e não faz nada (a linha não tem ação de clique). Apertar no ⋯ nunca começa arraste.
@@ -995,7 +994,7 @@ Termos usados aqui:
 ## D-65. Aparência durante o arraste
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval. A spec visual fica em `docs/design/arrastar.md`, a escrever a partir daqui, com os tokens que já existem.
+- **Situação:** Aprovada (2026-12-23). A spec visual está em `docs/design/arrastar.md`, com os tokens que já existem.
 - **Decisão:**
   1. **Fantasma:** um cartão pequeno com "{hora} · {paciente}" (por exemplo "15:00 · Paula Reis") segue o ponteiro, com posição fixa e preso dentro da janela (nunca alarga a página). No toque, ele fica um pouco acima do dedo, para o dedo não cobrir o texto. É `aria-hidden="true"`.
   2. **Linha de origem:** continua no lugar, com fundo cinza e contorno tracejado, até soltar ou cancelar. O texto não esmaece, para manter o contraste de 4,5:1 (o axe acusaria `color-contrast`).
@@ -1014,7 +1013,7 @@ Termos usados aqui:
 ## D-66. Acessibilidade do arraste
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval.
+- **Situação:** Aprovada (2026-12-23).
 - **Decisão:**
   1. **WCAG 2.5.7 (Dragging Movements):** atendida porque o "Remarcar" do menu ⋯ faz o mesmo sem arrastar (modal com data e horário, D-23 e D-60). O arraste é um atalho para mouse e toque.
   2. **Sem arraste pelo teclado** e nada novo no Tab: as linhas não ganham `tabindex`, papel, `aria-roledescription`, `aria-grabbed` (obsoleto) nem dica escondida. Quem usa teclado ou leitor de tela remarca pelo menu ⋯, que já é acessível.
@@ -1028,7 +1027,7 @@ Termos usados aqui:
 ## D-67. Pointer Events, sem biblioteca e sem a API HTML5 de drag and drop
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval.
+- **Situação:** Aprovada (2026-12-23).
 - **Decisão:**
   1. O arraste é feito com Pointer Events (`pointerdown`, `pointermove`, `pointerup`, `pointercancel`) e captura do ponteiro (`setPointerCapture`), que funcionam igual para mouse, caneta e toque. Para o toque, um ouvinte de `touchmove` não passivo impede a rolagem só enquanto o arraste está ativo (D-64, item 3). O ouvinte é registrado no `document` desde a montagem, porque o navegador decide no `touchstart` se os `touchmove` daquele toque podem ser cancelados; fora do arraste ele não faz nada.
   2. **Sem a API HTML5 de drag and drop** (`draggable`, `dragstart`, `drop`): ela não funciona com toque nos navegadores móveis que importam aqui e não deixa controlar a imagem do arraste nem o cancelar com Esc de forma igual entre navegadores.

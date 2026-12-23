@@ -3,7 +3,7 @@
 - **Data:** 2026-12-22
 - **Origem:** o enunciado mudou de nome ("Agenda com drag n drop", `desafios/agenda-dragndrop.md`) e ganhou um entregável novo: "drag n drop se possivel com um calendario". O resto do enunciado é igual ao antigo.
 - **Prioridade:** entregável novo, mas com "se possível" no texto. Entra depois de tudo o que já está entregue (histórias 01 a 05) e não pode quebrar nenhum critério delas. O menu ⋯ continua sendo o centro do desafio: se algo desta história atrasar ou mexer no menu, sai de escopo.
-- **Decisões usadas:** D-01, D-02, D-04, D-05, D-07, D-08, D-13, D-15, D-19, D-21, D-23 a D-27, D-30, D-37, D-38, D-46, D-60, e as novas D-61 a D-67 (pendentes de aval).
+- **Decisões usadas:** D-01, D-02, D-04, D-05, D-07, D-08, D-13, D-15, D-19, D-21, D-23 a D-27, D-30, D-37, D-38, D-46, D-60, e as novas D-61 a D-67 (aprovadas em 2026-12-23).
 - **Spec visual:** a escrever em `docs/design/arrastar.md`, a partir da D-65 (fantasma, linha de origem, alvos válidos e inválidos, cursor).
 
 ## História
@@ -233,7 +233,7 @@ E a tabela de decisões traz as D-61 a D-67.
 
 ## Pendências
 
-- As decisões **D-61 a D-67 estão pendentes de aval**. Dependem delas: CA-261, CA-262, CA-265, CA-272 e CA-273 (D-61); CA-263 (D-62); CA-261, CA-266 a CA-271 e CA-277 (D-63); CA-263, CA-264, CA-275 e CA-278 a CA-280 (D-64); CA-274 e CA-277 (D-65); CA-261 e CA-276 (D-66); CA-278 e CA-279 (D-67).
+- As decisões **D-61 a D-67 foram aprovadas em 2026-12-23**. Dependem delas: CA-261, CA-262, CA-265, CA-272 e CA-273 (D-61); CA-263 (D-62); CA-261, CA-266 a CA-271 e CA-277 (D-63); CA-263, CA-264, CA-275 e CA-278 a CA-280 (D-64); CA-274 e CA-277 (D-65); CA-261 e CA-276 (D-66); CA-278 e CA-279 (D-67).
 - Interpretação do enunciado (D-62, item 1): o "calendário" é a faixa dos 7 dias da semana. A grade do mês não recebe soltar porque, na visão do mês, não existe consulta para pegar. Se a avaliação esperar soltar na grade do mês, isso pede uma lista do dia ao lado da grade, que é mais tela e mais escopo.
 - Soltar em outra semana fica fora (D-62, item 3). É o caso de remarcar mais comum (a sugestão é a semana seguinte, D-09), mas segurar sobre ‹ › para trocar de semana no meio do arraste traz temporizador, busca da semana nova durante o arraste e conflito com a D-37. O menu ⋯ resolve.
 - Arrastar não tem pista visível além do cursor no desktop (D-65, item 6). No toque, quem não sabe do segurar não descobre o gesto; o README explica, e o menu ⋯ continua sendo o caminho principal.
