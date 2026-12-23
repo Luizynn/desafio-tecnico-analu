@@ -19,37 +19,37 @@
 
 ## Fase B1 · Fundação (obrigatório)
 
-- [ ] **B1-T1** · engenheiro · `chore: organizar a API em ports e adapters`
+- [x] **B1-T1** · engenheiro · `chore: organizar a API em ports e adapters`
   - Arquivos: `src/domain/`, `src/application/ports/`, `src/adapters/inbound/http/app.ts` (vem de `src/app.ts`), `src/adapters/outbound/`, `src/main.ts` (substitui `src/index.ts`), `test/adapters/inbound/http/health.test.ts` (vem de `test/app.test.ts`), `package.json`, `README.md`
   - Pronto quando: a estrutura existe; `dev` e `start` apontam para `src/main.ts`; `GET /health` continua passando; `typecheck` e `test:api` verdes
   - Critérios: base para API-CA-42
   - Decisões: API-D-01, API-D-02
-- [ ] **B1-T2** · testes · `test: relógio injetado e direção das dependências`
+- [x] **B1-T2** · testes · `test: relógio injetado e direção das dependências`
   - Arquivos: `test/architecture.test.ts`, `test/adapters/outbound/clock.test.ts`
   - Pronto quando: a guarda falha se `src/domain/` importar de `application`, `adapters`, Hono ou Drizzle, ou se `domain` ou `application` chamarem `new Date()` sem argumento ou `Date.now()`; relógio fixo, relógio real e leitura de `API_NOW` (ausente, válido, inválido, sem offset) têm casos
   - Critérios: API-CA-20, API-CA-42
   - Decisões: API-D-02, API-D-20
-- [ ] **B1-T3** · engenheiro · `feat: porta de relógio com relógio real e fixo`
+- [x] **B1-T3** · engenheiro · `feat: porta de relógio com relógio real e fixo`
   - Arquivos: `src/application/ports/clock.ts`, `src/adapters/outbound/clock/`
   - Pronto quando: testes do B1-T2 passam; `API_NOW` inválido gera erro que explica o motivo
   - Critérios: API-CA-20
   - Decisões: API-D-02, API-D-20
-- [ ] **B1-T4** · engenheiro · `chore: Postgres com Docker Compose, Drizzle e serviço na CI`
+- [x] **B1-T4** · engenheiro · `chore: Postgres com Docker Compose, Drizzle e serviço na CI`
   - Arquivos: `docker-compose.yml`, `drizzle.config.ts`, `.env.example`, `package.json`, `package.json` da raiz, `package-lock.json`, `.github/workflows/ci.yml`
   - Pronto quando: `docker compose up` sobe o Postgres; há scripts de migração, seed e `test:tz`; o job `api` tem o serviço `postgres` com healthcheck, define `DATABASE_URL`, roda as migrações e roda os testes com `TZ=UTC` e `TZ=Asia/Tokyo`
   - Critérios: API-CA-20
   - Decisões: API-D-01, API-D-03
-- [ ] **B1-T5** · testes · `test: migrações e constraint contra marcação dupla`
+- [x] **B1-T5** · testes · `test: migrações e constraint contra marcação dupla`
   - Arquivos: `test/adapters/outbound/postgres/migrations.test.ts`, `test/support/database.ts`
   - Pronto quando: a partir de um banco vazio, confere tabelas e constraint; sobreposição ativa do mesmo profissional falha com `23P01`; cancelada, outro profissional e horários encostados passam; o instante gravado não muda com o `TimeZone` da sessão; os testes falham por falta da migração
   - Critérios: API-CA-38, API-CA-40
   - Decisões: API-D-03, API-D-04, API-D-06
-- [ ] **B1-T6** · engenheiro · `feat: schema, migrações e exclusion constraint`
+- [x] **B1-T6** · engenheiro · `feat: schema, migrações e exclusion constraint`
   - Arquivos: `src/adapters/outbound/postgres/schema.ts`, `src/adapters/outbound/postgres/client.ts`, `src/adapters/outbound/postgres/migrations/`
   - Pronto quando: testes do B1-T5 passam; há tabelas de clínica, profissional, expediente, bloqueio e consulta; a consulta tem `start_at` e `end_at` em `timestamptz`, `duration_minutes`, `service_id` nulo, `status` e `cancelled_at`; a migração SQL cria `btree_gist` e a constraint parcial sobre `tstzrange(start_at, end_at, '[)')`; o banco recusa bloqueio com `from > to` ou com só um entre `start` e `end`
   - Critérios: API-CA-38, API-CA-40
   - Decisões: API-D-03, API-D-04, API-D-06, API-D-10
-- [ ] **B1-T7** · qa-pr · revisão da fase B1
+- [x] **B1-T7** · qa-pr · revisão da fase B1
   - Arquivos: diff da fase
   - Pronto quando: CI verde com Postgres, migrações rodam em banco vazio e não há achado bloqueante
 

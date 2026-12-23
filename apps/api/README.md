@@ -1,21 +1,32 @@
 # API: motor de disponibilidade de agenda
 
-Backend do monorepo, para o desafio [Motor de disponibilidade de agenda](https://github.com/analu-hq/jobs/blob/main/desafios/disponibilidade-agenda.md) da Analu. Em construção: por enquanto só o esqueleto, com `GET /health`.
+Backend do monorepo, para o desafio [Motor de disponibilidade de agenda](https://github.com/analu-hq/jobs/blob/main/desafios/disponibilidade-agenda.md) da Analu. Em construção: a fase B1 (fundação) está pronta, com `GET /health`, o relógio injetado, o Postgres e a trava contra marcação dupla no banco. As regras de disponibilidade e as rotas chegam nas fases B2 a B4 (`docs/backend/tasks/01-motor-de-disponibilidade.md`).
 
 ## Stack
 
 - [Bun](https://bun.sh) como runtime e `bun test` nos testes
 - [Hono](https://hono.dev) no HTTP
+- [PostgreSQL 16](https://www.postgresql.org) com Docker Compose, [Drizzle ORM](https://orm.drizzle.team) e o driver [postgres.js](https://github.com/porsager/postgres)
+- [Zod](https://zod.dev) para validar a entrada (a partir da fase B4)
 
 ## Como rodar
 
-Da raiz do repositório:
+Da raiz do repositório, com o Docker aberto:
 
 ```bash
 npm install
-npm run dev:api        # http://localhost:3001
-npm run test:api
+cp apps/api/.env.example apps/api/.env   # DATABASE_URL, PORT e API_NOW (comentado)
+npm run db:up                            # sobe o Postgres e espera o healthcheck
+npm run db:migrate                       # aplica as migrações
+npm run dev:api                          # http://localhost:3001/health
+npm run test:api                         # todos os testes
+npm run test:api:tz                      # os mesmos com TZ=Asia/Tokyo
+docker compose down                      # para o banco (down -v apaga os dados)
 ```
+
+Sem `DATABASE_URL`, os testes que precisam do banco são pulados com um aviso e o resto roda. Na CI (`CI=true`) a falta dela faz os testes falharem, para nunca passarem em branco.
+
+`API_NOW=2027-02-26T09:00:00-03:00` fixa o relógio da API nesse instante (API-D-20). Um valor inválido impede o servidor de subir e explica o formato esperado.
 
 ## Estrutura
 
@@ -28,7 +39,7 @@ src/
     ports/                 interfaces que os casos de uso usam: repositórios e relógio
   adapters/
     inbound/http/app.ts    o app Hono e as rotas (testado com app.request, sem abrir porta)
-    outbound/              implementações das portas: Postgres, memória, relógio
+    outbound/              implementações das portas: relógio e Postgres (memória chega na fase B3)
   main.ts                  composition root: monta os adaptadores reais e sobe o servidor
 test/                      espelha `src/` (ex.: test/adapters/inbound/http/health.test.ts)
 ```

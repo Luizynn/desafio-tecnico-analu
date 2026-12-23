@@ -12,7 +12,7 @@ Monorepo com npm workspaces: o front e o backend ficam juntos, cada um no seu ap
 
 ```
 apps/web/   front: a agenda (Next.js 16, React 19, Tailwind v4, TanStack Query). Desafio "Agenda com dropdown"
-apps/api/   backend: motor de disponibilidade de agenda (Bun + Hono). Desafio de backend, em construção
+apps/api/   backend: motor de disponibilidade de agenda (Bun, Hono, Drizzle, PostgreSQL). Desafio de backend, em construção
 docs/       histórias, decisões, specs de design e screenshots
 .claude/    agentes do time (PM, designer, testes, engenheiro, QA, planejador)
 ```
@@ -21,7 +21,7 @@ Os caminhos das seções sobre o front (`lib/`, `components/`, `__tests__/`, `e2
 
 ## Como rodar
 
-Requer Node 24. O backend também requer [Bun](https://bun.sh).
+Requer Node 24. O backend também requer [Bun](https://bun.sh) e, para os testes de banco, Docker (Postgres pelo `docker-compose.yml`; detalhes em [`apps/api/README.md`](apps/api/README.md)).
 
 ```bash
 npm install            # na raiz: instala o front e o backend
@@ -39,10 +39,13 @@ npm run lint
 npm run format:check
 npm run typecheck                 # tipos do front (gera os tipos de rota do Next) e do backend
 npm run build
+npm run db:up                     # backend: sobe o Postgres (Docker)
+npm run db:migrate                # backend: aplica as migrações
 npm run test:api                  # testes do backend (bun test)
+npm run test:api:tz               # os mesmos com TZ=Asia/Tokyo
 ```
 
-A CI (`.github/workflows/ci.yml`) roda lint, formatação, tipos, testes (em 3 fusos), build e E2E do front, e tipos e testes do backend, em cada PR e na `main`.
+A CI (`.github/workflows/ci.yml`) roda lint, formatação, tipos, testes (em 3 fusos), build e E2E do front, e, no backend, tipos, migrações num Postgres de serviço e testes em UTC e Asia/Tokyo, em cada PR e na `main`.
 
 Ao editar qualquer arquivo, rode `npm run format` antes do commit. Edições feitas pelo site do GitHub não passam pelo Prettier, e a CI reprova a formatação (por exemplo, duas linhas em branco seguidas no Markdown).
 
