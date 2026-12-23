@@ -1,5 +1,5 @@
 /**
- * Arraste com o mouse no jsdom (história 06).
+ * Arraste com o mouse (e com o toque) no jsdom (história 06).
  *
  * O que o código de produção precisa fazer para estes testes enxergarem o
  * arraste:
@@ -155,10 +155,21 @@ export interface Ponteiro {
 /** Aperta o botão do mouse sobre `target`, sem mover. */
 export function apertar(
   target: Element,
-  { button = 0, at = INICIO }: { button?: number; at?: Point } = {},
+  {
+    button = 0,
+    at = INICIO,
+    pointerType = 'mouse',
+    pointerId = 1,
+  }: {
+    button?: number
+    at?: Point
+    pointerType?: 'mouse' | 'touch'
+    pointerId?: number
+  } = {},
 ): Ponteiro {
   const buttons = button === 0 ? 1 : button === 1 ? 4 : 2
-  const base = { pointerId: 1, pointerType: 'mouse', isPrimary: true }
+  // Só o primeiro dedo (ou o mouse) é o ponteiro primário.
+  const base = { pointerId, pointerType, isPrimary: pointerId === 1 }
   let last = at
   const coords = (p: Point) => ({ clientX: p.x, clientY: p.y })
   // A linha pode sair da tela no meio do arraste.
@@ -170,7 +181,12 @@ export function apertar(
     button,
     buttons,
   })
-  if (allowed && fireEvent.mouseDown(target, { ...coords(at), button })) {
+  // No toque, o navegador só emite `mousedown` depois de um toque curto.
+  if (
+    pointerType === 'mouse' &&
+    allowed &&
+    fireEvent.mouseDown(target, { ...coords(at), button })
+  ) {
     moveFocusOnPress(target)
   }
 
@@ -201,7 +217,7 @@ export function apertar(
 /** Aperta o nome do paciente na linha dele. */
 export async function pegar(
   patient: string,
-  options?: { button?: number },
+  options?: { button?: number; pointerType?: 'mouse' | 'touch' },
 ): Promise<Ponteiro> {
   const row = await rowOf(patient)
   return apertar(within(row).getByText(patient), options)

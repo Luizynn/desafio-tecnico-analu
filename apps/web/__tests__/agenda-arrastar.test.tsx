@@ -1,7 +1,7 @@
 /**
  * Arrastar uma consulta com o mouse até um dia da faixa (história 06, CA-261 a
- * CA-276; D-61 a D-66; `docs/design/arrastar.md`). Toque e rolagem automática
- * ficam no E2E (A-T7).
+ * CA-276; D-61 a D-66; `docs/design/arrastar.md`). Do toque, aqui fica o segurar
+ * com relógio falso (CA-279); a rolagem nativa e a automática ficam no E2E.
  *
  * Contrato assumido (além do de `helpers/drag.ts`):
  * - `DayStrip`: botões com `data-day="YYYY-MM-DD"`. Durante o arraste, o texto
@@ -974,5 +974,95 @@ describe('nada novo para teclado e leitor de tela (CA-276)', () => {
     same()
     fireEvent.keyDown(document.body, { key: 'Escape' })
     same()
+  })
+})
+
+describe('toque: segurar 400 ms (CA-279, D-64 item 3)', () => {
+  /** Encosta o dedo na linha, já com o relógio falso ligado. */
+  async function tocar() {
+    await ready()
+    const row = await rowOf(PAULA)
+    vi.useFakeTimers()
+    return apertar(within(row).getByText(PAULA), { pointerType: 'touch' })
+  }
+  const esperar = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms)
+    })
+
+  it('o arraste começa aos 400 ms, e não antes', async () => {
+    renderScreen(FRIDAY, gatedApi().api)
+    await tocar()
+
+    esperar(399)
+    expect(fantasma()).not.toBeInTheDocument()
+    esperar(1)
+    expect(fantasma('15:00 · Paula Reis')).toBeInTheDocument()
+  })
+
+  it('mexer 7 px antes dos 400 ms ainda é segurar', async () => {
+    renderScreen(FRIDAY, gatedApi().api)
+    const dedo = await tocar()
+
+    dedo.mover({ x: INICIO.x + 7, y: INICIO.y })
+    esperar(400)
+
+    expect(fantasma()).toBeInTheDocument()
+  })
+
+  it('mexer 8 px antes dos 400 ms é rolagem e não arrasta', async () => {
+    const gate = gatedApi()
+    renderScreen(FRIDAY, gate.api)
+    const dedo = await tocar()
+
+    dedo.mover({ x: INICIO.x, y: INICIO.y - 8 })
+    esperar(1000)
+    expect(fantasma()).not.toBeInTheDocument()
+    dedo.soltar(sobreODia(SAT))
+
+    expect(gate.calls).not.toHaveBeenCalled()
+  })
+
+  it('segurar, levar ao sábado e soltar remarca', async () => {
+    const gate = gatedApi()
+    renderScreen(FRIDAY, gate.api)
+    const dedo = await tocar()
+    esperar(400)
+
+    dedo.mover(sobreODia(SAT))
+    dedo.soltar()
+    vi.useRealTimers()
+
+    await waitFor(() => expect(gate.calls).toHaveBeenCalledTimes(1))
+    expect(gate.calls).toHaveBeenCalledWith('a6', 'reschedule', NOW, {
+      start: new Date('2026-12-19T15:00:00-03:00'),
+    })
+  })
+
+  it('um segundo dedo cancela o arraste', async () => {
+    const gate = gatedApi()
+    renderScreen(FRIDAY, gate.api)
+    const dedo = await tocar()
+    esperar(400)
+    expect(fantasma()).toBeInTheDocument()
+
+    apertar(document.body, { pointerType: 'touch', pointerId: 2 })
+    expect(fantasma()).not.toBeInTheDocument()
+    dedo.soltar(sobreODia(SAT))
+
+    expect(gate.calls).not.toHaveBeenCalled()
+  })
+
+  it('começar o arraste por toque fecha o menu ⋯ aberto', async () => {
+    const { user } = renderScreen(FRIDAY, gatedApi().api)
+    await ready()
+    await user.click(menuButton('Rui Teixeira'))
+    expect(screen.getByRole('menu')).toBeInTheDocument()
+
+    await tocar()
+    esperar(400)
+
+    expect(fantasma()).toBeInTheDocument()
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 })

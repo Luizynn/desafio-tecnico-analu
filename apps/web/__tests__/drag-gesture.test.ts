@@ -17,9 +17,20 @@
  *   dayAtPoint(point: Point, days: readonly DayRect[]): DayKey | null
  *     o dia cujo retângulo contém o ponto (esquerda e topo inclusivos, direita
  *     e base exclusivas), ou `null`.
+ *
+ * Rolagem automática (A-T7; CA-280; D-64, item 7):
+ *
+ *   AUTO_SCROLL_EDGE_PX = 48
+ *   autoScrollDirection({ point, viewportHeight, strip }):
+ *     { page: -1 | 0 | 1; strip: -1 | 0 | 1 }
+ *     `page`: -1 a até 48 px do topo da janela, 1 a até 48 px da base.
+ *     `strip` (retângulo da faixa): só com o ponteiro sobre ela; -1 a até
+ *     48 px da borda esquerda dela, 1 a até 48 px da direita.
  */
 import { describe, expect, it } from 'vitest'
 import {
+  AUTO_SCROLL_EDGE_PX,
+  autoScrollDirection,
   cancelsTouchHold,
   dayAtPoint,
   startsMouseDrag,
@@ -76,5 +87,45 @@ describe('dia sob o ponteiro (D-67, item 4)', () => {
 
   it('sem retângulos não há dia', () => {
     expect(dayAtPoint({ x: 0, y: 0 }, [])).toBeNull()
+  })
+})
+
+describe('rolagem automática: 48 px das bordas (CA-280)', () => {
+  const strip = { left: 10, top: 200, right: 370, bottom: 280 }
+  const at = (x: number, y: number) =>
+    autoScrollDirection({ point: { x, y }, viewportHeight: 560, strip })
+
+  it('a faixa de borda tem 48 px', () => {
+    expect(AUTO_SCROLL_EDGE_PX).toBe(48)
+  })
+
+  it.each([
+    [0, -1],
+    [48, -1],
+    [49, 0],
+    [300, 0],
+    [511, 0],
+    [512, 1],
+    [560, 1],
+  ])('com o ponteiro em y = %i, a página anda %i', (y, expected) => {
+    expect(at(180, y).page).toBe(expected)
+  })
+
+  it.each([
+    [10, -1],
+    [58, -1],
+    [59, 0],
+    [321, 0],
+    [322, 1],
+    [369, 1],
+  ])('sobre a faixa em x = %i, a faixa anda %i', (x, expected) => {
+    expect(at(x, 240).strip).toBe(expected)
+  })
+
+  it.each([
+    ['acima', 150],
+    ['abaixo', 320],
+  ])('%s da faixa, ela não anda', (_name, y) => {
+    expect(at(360, y).strip).toBe(0)
   })
 })
