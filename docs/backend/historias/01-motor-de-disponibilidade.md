@@ -279,15 +279,15 @@ E marcar outra vez com `2027-03-02T09:00:00-03:00` é recusado com `SLOT_TAKEN`.
 
 **API-CA-34. Cancelar libera o horário** (teste exigido, pela rota e com Postgres)
 Dado uma consulta marcada da Ana em `2027-03-02` às 09:00,
-Quando chamo `DELETE /appointments/{id}`,
-Então recebo 200 com `status` = `cancelled` e `cancelledAt` igual ao instante do relógio,
+Quando chamo `DELETE /appointments/{id}` com `{ "reason": "Paciente pediu para desmarcar" }`,
+Então recebo 200 com `status` = `cancelled`, `cancelledAt` igual ao instante do relógio e `cancellationReason` = `Paciente pediu para desmarcar`,
 E consultar `2027-03-02` volta a trazer 09:00,
 E marcar outro paciente às 09:00 dá 201.
 
 **API-CA-35. Cancelar duas vezes é idempotente**
 Dado uma consulta já cancelada,
-Quando chamo `DELETE` de novo, com o relógio mais à frente,
-Então recebo 200 com o mesmo corpo, e `cancelledAt` não muda.
+Quando chamo `DELETE` de novo, com o relógio mais à frente e outro motivo,
+Então recebo 200 com o mesmo corpo, e `cancelledAt` e `cancellationReason` não mudam.
 
 **API-CA-36. Consulta não encontrada**
 Dado um UUID que não existe, e o id `abc`,
@@ -298,6 +298,12 @@ Então recebo 404 com `APPOINTMENT_NOT_FOUND` e o texto "Consulta não encontrad
 Dado uma consulta marcada em `2027-03-01` às 09:00 e o relógio em `2027-03-01T10:00:00-03:00`,
 Quando chamo `DELETE`,
 Então recebo 200 com `status` = `cancelled`.
+
+**API-CA-51. Cancelar exige motivo** (API-D-17, item 6)
+Dado uma consulta marcada,
+Quando chamo `DELETE` sem corpo, com `{}`, com `{ "reason": "  " }` ou com um motivo de mais de 200 caracteres,
+Então recebo 400 `VALIDATION_ERROR` com `field` = `reason`,
+E a consulta continua marcada.
 
 ### E. Banco, seed e arquitetura
 

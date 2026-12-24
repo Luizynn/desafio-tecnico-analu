@@ -6,7 +6,7 @@ Cada decisão tem data, situação, o que foi decidido, o motivo e o que muda no
 
 Situação de cada decisão:
 
-- **Aprovada**: decidida pela dona do projeto. As API-D-01 a API-D-05 (arquitetura) foram aprovadas em 2026-12-22.
+- **Aprovada**: decidida pela dona do projeto. As API-D-01 a API-D-05 (arquitetura) foram aprovadas em 2026-12-22 e as API-D-06 a API-D-23 em 2026-12-24, com dois ajustes: a API-D-11 explica que uma consulta fora da grade ocupa o tempo inteiro dela, e a API-D-17 passa a exigir o motivo do cancelamento.
 - **Pendente de aval**: proposta da PM. Vale como referência para o planejamento, mas pode mudar até ser aprovada.
 - **Substituída**: deixou de valer porque uma decisão mais nova tomou o lugar dela.
 
@@ -83,7 +83,7 @@ Termos usados aqui:
 ## API-D-06. Intervalos semiabertos: encostar não conflita
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:** todo intervalo de tempo é semiaberto, `[início, fim)`. Vale para expediente, trecho de bloqueio e consulta.
   1. Uma consulta cabe no expediente quando `início >= início do intervalo` e `fim <= fim do intervalo`. Consulta de 11:30 a 12:00 cabe em `08:00–12:00`.
   2. Dois intervalos se sobrepõem quando `inícioA < fimB` e `inícioB < fimA`. Consulta que termina às 09:00 não conflita com outra que começa às 09:00, nem com um bloqueio que começa às 09:00.
@@ -94,7 +94,7 @@ Termos usados aqui:
 ## API-D-07. Grade de horários: passo igual à duração padrão, ancorada no início do intervalo
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. Os slots de um dia começam no início de cada intervalo de trabalho e andam de `duração padrão do profissional` em `duração padrão` minutos, no relógio de parede.
   2. Um slot só entra se a consulta inteira cabe no intervalo (API-D-06). Exemplo: intervalo `08:00–12:00` e duração 45 dá 08:00, 08:45, 09:30, 10:15 e 11:00. O 11:45 terminaria 12:30 e fica de fora.
@@ -109,7 +109,7 @@ Termos usados aqui:
 ## API-D-08. Antecedência mínima medida de instante a instante
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. Um horário respeita a antecedência quando `início >= now + antecedência` (em minutos reais). A igualdade passa.
   2. Um início anterior a `now` (`início < now`) é recusado com o motivo próprio de passado (`IN_THE_PAST`, API-D-16), não com o de antecedência.
@@ -121,7 +121,7 @@ Termos usados aqui:
 ## API-D-09. Horizonte: até o fim do dia N no calendário da clínica
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. O último dia marcável é `hoje no fuso da clínica + N dias de calendário`. Um horário respeita o horizonte quando a data do seu início, no relógio de parede da clínica, é menor ou igual a esse dia.
   2. Exemplo: `now` = `2027-03-01 07:00` em São Paulo e horizonte de 60 dias. O último dia é `2027-04-30`, e todos os horários desse dia valem, inclusive 17:30 (que fica depois de `now + 60 × 24 h`).
@@ -132,7 +132,7 @@ Termos usados aqui:
 ## API-D-10. Bloqueios: datas inclusivas, dia inteiro ou trecho
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. `from` e `to` são datas `YYYY-MM-DD` no calendário da clínica, as duas inclusivas. `from` igual a `to` é um dia só. `from` maior que `to` é dado inválido e é recusado ao gravar (seed ou cadastro futuro).
   2. Sem `start` e `end`, o bloqueio pega o dia inteiro, de 00:00 de `from` até o fim de `to`.
@@ -148,8 +148,8 @@ Termos usados aqui:
 ## API-D-11. O `POST` aceita qualquer início em minuto cheio que passe nas regras
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
-- **Decisão:** o `POST /appointments` não exige que o início esteja na grade da API-D-07. Ele aceita qualquer início com segundos e milissegundos zerados que passe nas quatro regras do enunciado. A grade só define o que o `GET` lista.
+- **Situação:** Aprovada (2026-12-24)
+- **Decisão:** o `POST /appointments` não exige que o início esteja na grade da API-D-07. Ele aceita qualquer início com segundos e milissegundos zerados que passe nas quatro regras do enunciado. A grade só define o que o `GET` lista. Uma consulta fora da grade ocupa o tempo inteiro dela (`início + duração` do serviço: Consulta, Retorno ou Procedimento, API-D-21), então os slots que se sobrepõem a ela saem do `GET`. Exemplo com 30 minutos: marcar às 09:10 ocupa 09:10–09:40 e tira os slots 09:00 e 09:30.
 - **Motivo:** o enunciado define "livre" por quatro regras, e a grade não é uma delas. Recusar 08:10 seria criar uma regra a mais. A recíproca vale sempre: todo slot do `GET` é aceito pelo `POST` com o mesmo `now` (API-CA-22).
 - **Impacto no código:** a validação de "livre" é uma função de domínio única, usada pelo `GET` (em cada slot da grade) e pelo `POST`.
 - **Impacto nos testes:** API-CA-05 e API-CA-22.
@@ -157,7 +157,7 @@ Termos usados aqui:
 ## API-D-12. Intervalo do `GET` de disponibilidade
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. `from` e `to` são obrigatórios, no formato `YYYY-MM-DD`, e precisam ser datas reais (`2027-02-30` é inválida). São datas do calendário da clínica, as duas inclusivas.
   2. `from` precisa ser menor ou igual a `to`. O intervalo tem no máximo 31 dias, contando os dois extremos (`2027-03-01` a `2027-03-31` passa; até `2027-04-01` não).
@@ -171,7 +171,7 @@ Termos usados aqui:
 ## API-D-13. Formato da resposta do `GET` de disponibilidade
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:** HTTP 200 com este corpo:
 
   ```json
@@ -209,7 +209,7 @@ Termos usados aqui:
 ## API-D-14. Corpo e resposta do `POST /appointments`
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. Corpo:
 
@@ -251,7 +251,7 @@ Termos usados aqui:
 ## API-D-15. Códigos HTTP e formato de erro
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. Todo erro tem o mesmo formato: `{ "error": { "code": "CODIGO_DE_MAQUINA", "message": "Texto em português." } }`. Erros de validação trazem também `details`: lista de `{ "field": "from", "message": "..." }`.
   2. Códigos:
@@ -270,7 +270,7 @@ Termos usados aqui:
 ## API-D-16. Motivos de recusa: código, texto exato e ordem
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. Textos exatos (com ponto final):
 
@@ -294,21 +294,22 @@ Termos usados aqui:
 ## API-D-17. Cancelar: status, idempotência e id inexistente
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. `DELETE /appointments/:id` não apaga a linha. Muda `status` para `cancelled` e grava `cancelledAt` (instante do relógio). A constraint ignora canceladas, então o horário volta a ficar livre.
   2. Resposta 200 com a consulta no mesmo formato do `POST` (API-D-14).
   3. Cancelar de novo uma consulta já cancelada é **idempotente**: 200 com o mesmo corpo, sem mudar `cancelledAt`.
   4. Id que não existe, ou mal formado: 404 `APPOINTMENT_NOT_FOUND`.
   5. Cancelar uma consulta que já passou é permitido. O enunciado não proíbe.
+  6. **Motivo obrigatório:** o `DELETE` recebe o corpo JSON `{ "reason": "..." }`, com 3 a 200 caracteres depois de tirar os espaços das pontas. Sem corpo, sem `reason` ou fora do tamanho: 400 `VALIDATION_ERROR` com `field` = `reason`. A consulta guarda `cancellationReason` e a resposta o devolve. Num segundo cancelamento (item 3) o motivo novo é ignorado e o primeiro fica.
 - **Motivo:** guardar a cancelada mantém o histórico e é o que a constraint parcial espera. Idempotência deixa o cliente repetir o pedido depois de uma falha de rede sem tratar um erro falso. 200 com corpo, em vez de 204, mostra o estado final.
 - **Impacto no código:** caso de uso de cancelar com leitura e atualização condicional (só muda se `status = 'scheduled'`).
-- **Impacto nos testes:** API-CA-34 a API-CA-37.
+- **Impacto nos testes:** API-CA-34 a API-CA-37 e API-CA-51.
 
 ## API-D-18. Horário de verão: hora que não existe e hora repetida
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. A grade (API-D-07) é montada em relógio de parede. Cada início de parede vira instante assim:
      - **Hora que não existe** (o relógio pula, por exemplo 02:00 a 02:59 em `America/New_York` em `2027-03-14`): o slot não é oferecido.
@@ -325,7 +326,7 @@ Termos usados aqui:
 ## API-D-19. Seed fictício
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:** o seed cria os dados abaixo com ids fixos. Rodar o seed de novo apaga e recria esses mesmos registros (idempotente). Todos os nomes são inventados, os mesmos do front (`apps/web/data/seed.ts`), sem pessoa real (LGPD).
   1. **Clínica Exemplo** (`11111111-1111-4111-8111-111111111111`): fuso `America/Sao_Paulo`, antecedência de 120 minutos, horizonte de 90 dias.
      - Bloqueios: Carnaval de `2027-02-08` a `2027-02-10` (dia inteiro). Reunião geral em `2027-03-10`, das 14:00 às 16:00. Sexta-feira Santa em `2027-03-26`. Tiradentes em `2027-04-21`.
@@ -344,7 +345,7 @@ Termos usados aqui:
 ## API-D-20. Relógio fixo opcional para demonstração
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:** se a variável de ambiente `API_NOW` tiver um instante ISO 8601 com offset, o `main.ts` usa um relógio fixo nesse instante. Sem a variável, usa o relógio real. Com valor inválido, o servidor não sobe e diz por quê. O instante em uso aparece no log de partida.
 - **Motivo:** antecedência e horizonte dependem do relógio. Sem isso, quem avalia o desafio daqui a alguns meses veria a semana do seed toda vazia. Com `API_NOW=2027-02-26T09:00:00-03:00` os exemplos do README dão sempre o mesmo resultado.
 - **Impacto no código:** só o composition root escolhe o relógio. O domínio e os casos de uso não sabem da variável.
@@ -353,7 +354,7 @@ Termos usados aqui:
 ## API-D-21. Serviços com durações diferentes (bônus)
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. A clínica tem uma lista de serviços, cada um com `id`, `name` e `durationMinutes` (seed: Consulta 30, Retorno 15, Procedimento 60). Qualquer profissional atende qualquer serviço.
   2. `serviceId` é opcional no `GET` (query) e no `POST` (corpo). Sem ele, vale a duração padrão do profissional. Com ele, vale a duração do serviço.
@@ -367,7 +368,7 @@ Termos usados aqui:
 ## API-D-22. Encaixe: marcar fora das regras, de forma explícita e registrada (hard core)
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:**
   1. O `POST` aceita `override: { "reason": "..." }`. `reason` é obrigatório no encaixe, com 3 a 200 caracteres depois de tirar os espaços das pontas.
   2. Com `override`, a consulta é marcada mesmo que falhe em `TOO_SOON`, `BEYOND_HORIZON`, `CLINIC_BLOCKED`, `PROFESSIONAL_BLOCKED` ou `OUTSIDE_WORKING_HOURS`.
@@ -381,7 +382,7 @@ Termos usados aqui:
 ## API-D-23. Documentação da API em OpenAPI (bônus)
 
 - **Data:** 2026-12-22
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada (2026-12-24)
 - **Decisão:** `GET /openapi.json` devolve um documento OpenAPI 3.1 com as três rotas, os parâmetros, os corpos, as respostas de sucesso e todos os códigos de erro da API-D-15 e da API-D-16. `GET /docs` mostra esse documento numa página navegável. O documento sai dos mesmos schemas Zod usados na validação, para não ficar desatualizado.
 - **Motivo:** OpenAPI é o formato que o enunciado cita primeiro e pode ser testado. Gerar dos schemas evita duas fontes da verdade.
 - **Impacto no código:** a forma de gerar fica a cargo do planejamento.

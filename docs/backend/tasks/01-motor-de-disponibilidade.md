@@ -1,7 +1,7 @@
 # Tarefas da história 01 do backend. Motor de disponibilidade de agenda
 
-- História: `docs/backend/historias/01-motor-de-disponibilidade.md` (API-CA-01 a API-CA-50)
-- Decisões: `docs/backend/decisoes.md` (API-D-01 a API-D-23). As API-D-06 a API-D-23 estão pendentes de aval: convém aprová-las antes da fase B2.
+- História: `docs/backend/historias/01-motor-de-disponibilidade.md` (API-CA-01 a API-CA-51)
+- Decisões: `docs/backend/decisoes.md` (API-D-01 a API-D-23), todas aprovadas (as API-D-06 a API-D-23 em 2026-12-24).
 - Os caminhos sem prefixo são relativos a `apps/api/`. Os que começam com `.github/`, `docs/`, `docker-compose.yml`, `package.json` da raiz ou `package-lock.json` são da raiz.
 - Cada fase vira um milestone e cada tarefa vira uma issue, com um commit.
 
@@ -108,7 +108,7 @@
   - Decisões: API-D-03, 04, 17
 - [ ] **B3-T4** · testes · `test: casos de uso de consultar, marcar e cancelar`
   - Arquivos: `test/application/get-availability.test.ts`, `test/application/book-appointment.test.ts`, `test/application/cancel-appointment.test.ts`
-  - Pronto quando: com memória e relógio fixo, cobre profissional e consulta não encontrados, dias vazios, recusa sem gravar, conflito vindo do repositório virando `SLOT_TAKEN`, cancelada liberando o horário, cancelamento idempotente e de consulta passada
+  - Pronto quando: com memória e relógio fixo, cobre profissional e consulta não encontrados, dias vazios, recusa sem gravar, conflito vindo do repositório virando `SLOT_TAKEN`, cancelada liberando o horário, cancelamento idempotente (o primeiro motivo fica) e de consulta passada
   - Critérios: API-CA-05, 15, 18, 22, 27, 32, 34, 35, 36, 37, 42
   - Decisões: API-D-04, 11, 15, 17
 - [ ] **B3-T5** · engenheiro · `feat: casos de uso de disponibilidade, marcação e cancelamento`
@@ -144,13 +144,13 @@
   - Decisões: API-D-02, 12, 13, 15, 20
 - [ ] **B4-T3** · testes · `test: rotas de marcar e cancelar`
   - Arquivos: `test/adapters/inbound/http/appointments.test.ts`, `test/adapters/inbound/http/cancel.test.ts`
-  - Pronto quando: cobre 201 com `Location` e corpo completo, cada recusa com HTTP, código e texto exatos sem gravar, validação do corpo, offsets equivalentes, cancelamento idempotente; o fluxo marcar, cancelar e marcar de novo roda com Postgres
-  - Critérios: API-CA-29 a 37
+  - Pronto quando: cobre 201 com `Location` e corpo completo, cada recusa com HTTP, código e texto exatos sem gravar, validação do corpo, offsets equivalentes, cancelamento idempotente, motivo do cancelamento obrigatório (API-CA-51); o fluxo marcar, cancelar e marcar de novo roda com Postgres
+  - Critérios: API-CA-29 a 37 e API-CA-51
   - Decisões: API-D-11, 14, 15, 16, 17
 - [ ] **B4-T4** · engenheiro · `feat: POST e DELETE de consultas`
   - Arquivos: `src/adapters/inbound/http/routes/appointments.ts`, `schemas.ts`, `errors.ts`, `app.ts`
   - Pronto quando: testes do B4-T3 passam; `serviceId` e `override` saem `null` na resposta até as fases B5 e B6
-  - Critérios: API-CA-29 a 37
+  - Critérios: API-CA-29 a 37 e API-CA-51
   - Decisões: API-D-14, 15, 16, 17
 - [ ] **B4-T5** · qa-pr · revisão da fase B4
   - Arquivos: diff da fase
