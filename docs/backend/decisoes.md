@@ -239,6 +239,7 @@ Termos usados aqui:
        "serviceId": null,
        "status": "scheduled",
        "cancelledAt": null,
+       "cancellationReason": null,
        "override": null
      }
      ```
