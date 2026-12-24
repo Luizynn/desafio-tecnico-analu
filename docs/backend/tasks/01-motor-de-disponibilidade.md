@@ -132,27 +132,27 @@
 
 ## Fase B4 · HTTP (obrigatório)
 
-- [ ] **B4-T1** · testes · `test: rota de disponibilidade e validação`
+- [x] **B4-T1** · testes · `test: rota de disponibilidade e validação`
   - Arquivos: `test/adapters/inbound/http/availability.test.ts`
   - Pronto quando: com `app.request`, cobre formato da resposta, todos os dias em ordem, validação com `details`, limite de 31 dias, 404 para UUID inexistente e `abc`, offset `-03:00` nos dois fusos de processo e a demonstração do seed
   - Critérios: API-CA-23 a 28, API-CA-41
   - Decisões: API-D-12, 13, 15, 20
-- [ ] **B4-T2** · engenheiro · `feat: GET de disponibilidade e composition root`
+- [x] **B4-T2** · engenheiro · `feat: GET de disponibilidade e composition root`
   - Arquivos: `src/adapters/inbound/http/app.ts`, `schemas.ts`, `errors.ts`, `routes/availability.ts`, `src/main.ts`
   - Pronto quando: testes do B4-T1 passam; `createApp` recebe as dependências; um tradutor central monta os erros; `main.ts` liga o Postgres, escolhe o relógio por `API_NOW`, registra o instante no log e não sobe com valor inválido
   - Critérios: API-CA-23 a 28, API-CA-41
   - Decisões: API-D-02, 12, 13, 15, 20
-- [ ] **B4-T3** · testes · `test: rotas de marcar e cancelar`
+- [x] **B4-T3** · testes · `test: rotas de marcar e cancelar`
   - Arquivos: `test/adapters/inbound/http/appointments.test.ts`, `test/adapters/inbound/http/cancel.test.ts`
   - Pronto quando: cobre 201 com `Location` e corpo completo, cada recusa com HTTP, código e texto exatos sem gravar, validação do corpo, offsets equivalentes, cancelamento idempotente, motivo do cancelamento obrigatório (API-CA-51); o fluxo marcar, cancelar e marcar de novo roda com Postgres
   - Critérios: API-CA-29 a 37 e API-CA-51
   - Decisões: API-D-11, 14, 15, 16, 17
-- [ ] **B4-T4** · engenheiro · `feat: POST e DELETE de consultas`
+- [x] **B4-T4** · engenheiro · `feat: POST e DELETE de consultas`
   - Arquivos: `src/adapters/inbound/http/routes/appointments.ts`, `schemas.ts`, `errors.ts`, `app.ts`
   - Pronto quando: testes do B4-T3 passam; `serviceId` e `override` saem `null` na resposta até as fases B5 e B6
   - Critérios: API-CA-29 a 37 e API-CA-51
   - Decisões: API-D-14, 15, 16, 17
-- [ ] **B4-T5** · qa-pr · revisão da fase B4
+- [x] **B4-T5** · qa-pr · revisão da fase B4
   - Arquivos: diff da fase
   - Pronto quando: as três rotas funcionam contra o Postgres com o seed, API-CA-01 a 43 estão cobertos e não há achado bloqueante
 
@@ -225,8 +225,9 @@
 
 ## Pontos em aberto
 
-Nenhum impede a fase B1. Os três são para a PM decidir.
+Nenhum impede a fase B1. São para a PM decidir.
 
 1. **Seed repetido depois do uso (API-D-19, antes do B3-T6):** se alguém cancelar Paula Reis e marcar outro paciente às 09:00, recriar a consulta do seed esbarra na constraint. Proposta: o seed apaga todas as consultas dos dois profissionais fictícios antes de recriar. **Adotada no B3-T7, pendente de aval:** fácil de mudar depois, mas apaga consultas marcadas à mão para Ana e Bruno.
 2. **Erro inesperado (API-D-15, antes do B4-T2):** não há formato para HTTP 500. Proposta: `INTERNAL_ERROR`, no mesmo envelope, sem detalhe interno. **Aprovada (2026-12-24):** 500 com `INTERNAL_ERROR` e "Erro inesperado. Tente de novo."; o erro completo vai só para o log.
 3. **Bloqueio por trecho no horário de verão (API-D-18, antes do B6-T1):** a decisão trata expediente e grade, não bloqueios. Com "primeira ocorrência", um bloqueio na hora repetida pode deixar a segunda livre para o `POST`. Proposta: o bloqueio começa na primeira ocorrência e termina na última.
+4. **Rota que não existe (API-D-15, achado da revisão B4-T5):** o Hono respondia 404 em texto puro, fora do envelope. **Adotada na B4, pendente de aval:** 404 `NOT_FOUND`, "Rota não encontrada.", no mesmo envelope.
