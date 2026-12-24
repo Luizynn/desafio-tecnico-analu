@@ -281,6 +281,17 @@ describe('parâmetros no documento', () => {
 
     expect(required.sort()).toEqual(['from', 'to'])
   })
+
+  it('a disponibilidade aceita serviceId opcional na query (API-D-21)', async () => {
+    const document = await getDocument()
+
+    const serviceId = parameters(document, AVAILABILITY, 'get').find(
+      (p) => p.in === 'query' && p.name === 'serviceId',
+    )
+
+    expect(serviceId).toBeDefined()
+    expect(serviceId?.required).not.toBe(true)
+  })
 })
 
 describe('corpos dos pedidos no documento', () => {
@@ -307,6 +318,16 @@ describe('corpos dos pedidos no documento', () => {
 
     expect(required).not.toContain('serviceId')
     expect(required).not.toContain('override')
+  })
+
+  it('o POST aceita serviceId opcional no corpo (API-D-21)', async () => {
+    const document = await getDocument()
+
+    const body = requestSchema(document, APPOINTMENTS, 'post')
+
+    expect(
+      field(document, body.schema, 'serviceId').map((s) => s.type),
+    ).toContain('string')
   })
 
   it('o POST limita patientName a 120 caracteres', async () => {
@@ -420,8 +441,7 @@ const ERROR_CASES: ErrorCase[] = [
     method: 'get',
     path: AVAILABILITY,
     status: 404,
-    codes: ['PROFESSIONAL_NOT_FOUND'],
-    optional: ['SERVICE_NOT_FOUND'],
+    codes: ['PROFESSIONAL_NOT_FOUND', 'SERVICE_NOT_FOUND'],
   },
   {
     method: 'get',
@@ -439,8 +459,7 @@ const ERROR_CASES: ErrorCase[] = [
     method: 'post',
     path: APPOINTMENTS,
     status: 404,
-    codes: ['PROFESSIONAL_NOT_FOUND'],
-    optional: ['SERVICE_NOT_FOUND'],
+    codes: ['PROFESSIONAL_NOT_FOUND', 'SERVICE_NOT_FOUND'],
   },
   { method: 'post', path: APPOINTMENTS, status: 409, codes: ['SLOT_TAKEN'] },
   {
