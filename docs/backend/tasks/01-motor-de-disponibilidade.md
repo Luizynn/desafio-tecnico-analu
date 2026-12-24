@@ -227,6 +227,6 @@
 
 Nenhum impede a fase B1. Os três são para a PM decidir.
 
-1. **Seed repetido depois do uso (API-D-19, antes do B3-T6):** se alguém cancelar Paula Reis e marcar outro paciente às 09:00, recriar a consulta do seed esbarra na constraint. Proposta: o seed apaga todas as consultas dos dois profissionais fictícios antes de recriar.
+1. **Seed repetido depois do uso (API-D-19, antes do B3-T6):** se alguém cancelar Paula Reis e marcar outro paciente às 09:00, recriar a consulta do seed esbarra na constraint. Proposta: o seed apaga todas as consultas dos dois profissionais fictícios antes de recriar. **Adotada no B3-T7, pendente de aval:** fácil de mudar depois, mas apaga consultas marcadas à mão para Ana e Bruno.
 2. **Erro inesperado (API-D-15, antes do B4-T2):** não há formato para HTTP 500. Proposta: `INTERNAL_ERROR`, no mesmo envelope, sem detalhe interno.
 3. **Bloqueio por trecho no horário de verão (API-D-18, antes do B6-T1):** a decisão trata expediente e grade, não bloqueios. Com "primeira ocorrência", um bloqueio na hora repetida pode deixar a segunda livre para o `POST`. Proposta: o bloqueio começa na primeira ocorrência e termina na última.
