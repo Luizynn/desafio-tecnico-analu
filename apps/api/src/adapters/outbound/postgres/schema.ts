@@ -150,6 +150,8 @@ export const appointments = pgTable(
       withTimezone: true,
       mode: 'date',
     }),
+    /** Motivo do cancelamento, obrigatório no `DELETE` (API-D-17, item 6). */
+    cancellationReason: text('cancellation_reason'),
   },
   (table) => [
     // Para "consultas do profissional num intervalo". A exclusion constraint

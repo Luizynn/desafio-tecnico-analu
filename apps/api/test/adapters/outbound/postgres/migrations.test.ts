@@ -25,7 +25,7 @@
  *   id uuid PK, professional_id uuid FK professionals, patient_name text,
  *   start_at timestamptz, end_at timestamptz, duration_minutes integer,
  *   service_id uuid NULL, status ('scheduled' | 'cancelled'),
- *   cancelled_at timestamptz NULL
+ *   cancelled_at timestamptz NULL, cancellation_reason text NULL (API-D-17)
  *
  * Constraints:
  *   appointments_no_overlap  EXCLUDE USING gist (professional_id WITH =,
@@ -169,6 +169,7 @@ describeWithDatabase('migrações do Postgres', () => {
         duration_minutes: 'integer',
         service_id: 'uuid',
         cancelled_at: 'timestamp with time zone',
+        cancellation_reason: 'text',
       },
     ],
   ])('cria a tabela %s com as colunas esperadas', async (table, expected) => {
@@ -187,10 +188,11 @@ describeWithDatabase('migrações do Postgres', () => {
       SELECT column_name FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = 'appointments'
         AND is_nullable = 'YES'
-        AND column_name IN ('service_id', 'cancelled_at')
+        AND column_name IN ('service_id', 'cancelled_at', 'cancellation_reason')
       ORDER BY column_name`
 
     expect(rows.map((row) => row.column_name)).toEqual([
+      'cancellation_reason',
       'cancelled_at',
       'service_id',
     ])
