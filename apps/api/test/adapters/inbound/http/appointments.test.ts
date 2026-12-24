@@ -556,6 +556,25 @@ describe('validação do corpo (API-CA-31)', () => {
     },
   )
 
+  it.each([
+    ['sem offset', '2027-03-02T09:00:00'],
+    ['por extenso', 'amanhã às nove'],
+    ['com segundos', '2027-03-02T09:00:30-03:00'],
+  ])(
+    'start %s traz um só detalhe, com a mensagem certa',
+    async (_case, start) => {
+      const response = await post({ start })
+
+      const error = await errorOf(response, 400)
+      expect(error.details).toHaveLength(1)
+      expect(error.details?.[0]?.message).toBe(
+        start.endsWith('-03:00')
+          ? 'start precisa ter segundos e milissegundos zerados.'
+          : 'Informe start em ISO 8601 com offset, como 2027-03-02T09:00:00-03:00.',
+      )
+    },
+  )
+
   it('corpo sem nenhum campo aponta os três obrigatórios', async () => {
     const response = await postText('{}')
 
