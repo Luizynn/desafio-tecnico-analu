@@ -7,10 +7,13 @@
  * app não lê o banco nem o relógio: isso só acontece a cada pedido.
  */
 import { Hono } from 'hono'
+import { createBookAppointment } from '../../../application/book-appointment'
+import { createCancelAppointment } from '../../../application/cancel-appointment'
 import { createGetAvailability } from '../../../application/get-availability'
 import type { Clock } from '../../../application/ports/clock'
 import type { Repositories } from '../../../application/ports/repositories'
 import { unexpectedErrorResponse } from './errors'
+import { appointmentRoutes } from './routes/appointments'
 import { availabilityRoutes } from './routes/availability'
 
 export interface AppDependencies {
@@ -29,6 +32,13 @@ export function createApp({ repositories, clock }: AppDependencies): Hono {
   app.route(
     '/',
     availabilityRoutes(createGetAvailability({ repositories, clock })),
+  )
+  app.route(
+    '/',
+    appointmentRoutes(
+      createBookAppointment({ repositories, clock }),
+      createCancelAppointment({ repositories, clock }),
+    ),
   )
 
   return app

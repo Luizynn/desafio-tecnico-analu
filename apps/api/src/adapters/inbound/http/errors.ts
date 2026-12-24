@@ -101,6 +101,17 @@ export function validationErrorResponse(
 }
 
 /**
+ * 400 de um corpo que não dá para ler como JSON. Não há campo a apontar: o
+ * problema é o corpo inteiro, por isso `field` vazio, como na validação.
+ */
+export function invalidJsonResponse(c: Context): Response {
+  return errorResponse(c, {
+    code: 'VALIDATION_ERROR',
+    details: [{ field: '', message: 'O corpo precisa ser um JSON válido.' }],
+  })
+}
+
+/**
  * `onError` do Hono: tudo o que nenhuma rota tratou (um repositório que lança,
  * um bug). O erro completo vai só para o log; a resposta não leva nada dele,
  * para não expor detalhe interno (ponto em aberto 2 das tarefas, aprovado).
