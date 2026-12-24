@@ -28,6 +28,8 @@ export interface AvailabilityContext {
   professional: Professional
   appointments: readonly BookedAppointment[]
   now: Date
+  /** Duração do serviço pedido (API-D-21). Contrato em test/domain/services.test.ts. */
+  serviceDurationMinutes?: number
 }
 
 export interface DateRange {

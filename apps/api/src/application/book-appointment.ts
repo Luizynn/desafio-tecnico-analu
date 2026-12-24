@@ -15,6 +15,8 @@ export interface BookAppointmentInput {
   professionalId: string
   start: Date
   patientName: string
+  /** Serviço opcional (API-D-21). Contrato em test/application/services.test.ts. */
+  serviceId?: string
 }
 
 export type BookAppointmentResult =

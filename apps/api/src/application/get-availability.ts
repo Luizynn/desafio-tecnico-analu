@@ -21,6 +21,8 @@ export interface GetAvailabilityInput {
   professionalId: string
   from: string
   to: string
+  /** Serviço opcional (API-D-21). Contrato em test/application/services.test.ts. */
+  serviceId?: string
 }
 
 export interface PeriodIssue {

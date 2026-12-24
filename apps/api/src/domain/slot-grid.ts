@@ -20,6 +20,8 @@ export interface SlotGridInput {
   date: LocalDate
   workingHours: WorkingHours
   durationMinutes: number
+  /** Passo da grade (API-D-07, item 5). Contrato em test/domain/services.test.ts. */
+  stepMinutes?: number
   timeZone: string
 }
 

@@ -12,7 +12,9 @@
  *     listByProfessional(professionalId, period): Promise<Appointment[]>
  *     create(NewAppointment): Promise<Appointment>
  *     cancel(id, { cancelledAt, reason }): Promise<Appointment | null>
- *   Repositories            { clinics, professionals, appointments }
+ *   ServiceRepository       findById(id): Promise<ServiceRecord | null>
+ *   Repositories            { clinics, professionals, appointments, services }
+ *   ServiceRecord           { id, clinicId, name, durationMinutes }
  *   ProfessionalRecord      Professional do domínio + clinicId
  *   Appointment             id, professionalId, patientName, start, end (Date),
  *                           durationMinutes, serviceId (string | null), status,
@@ -21,7 +23,7 @@
  *   NewAppointment          Appointment sem id, status, cancelledAt e
  *                           cancellationReason
  * Erro:     src/application/errors.ts, AppointmentConflictError
- * Fábricas: createMemoryRepositories(seed: { clinics, professionals })
+ * Fábricas: createMemoryRepositories(seed: { clinics, professionals, services? })
  *             em src/adapters/outbound/memory/index.ts
  *           createPostgresRepositories(db: Database)
  *             em src/adapters/outbound/postgres/repositories/index.ts
@@ -41,6 +43,13 @@
  *   - workingHours usa os nomes dos dias; os intervalos de um dia vêm em ordem
  *     de início. Dia sem atendimento: chave ausente ou lista vazia.
  *   - A ordem dos bloqueios é livre.
+ *
+ * Serviços (B5-T4, API-D-21)
+ *   - findById devolve exatamente { id, clinicId, name, durationMinutes }, de
+ *     qualquer clínica: quem compara a clínica é o caso de uso.
+ *   - No Postgres, tabela `services` criada por migração nova: id uuid PK,
+ *     clinic_id uuid NOT NULL REFERENCES clinics, name text NOT NULL,
+ *     duration_minutes integer NOT NULL (CHECK > 0).
  *
  * Consultas
  *   - listByProfessional devolve as do profissional que se sobrepõem a
@@ -64,6 +73,7 @@ import type {
   NewAppointment,
   ProfessionalRecord,
   Repositories,
+  ServiceRecord,
 } from '../../../src/application/ports/repositories'
 import type { Clinic, WorkingHours } from '../../../src/domain/entities'
 
@@ -76,6 +86,7 @@ const UNKNOWN = '99999999-9999-4999-8999-999999999999'
 export interface ContractSeed {
   clinics: Clinic[]
   professionals: ProfessionalRecord[]
+  services?: ServiceRecord[]
 }
 
 /** Devolve repositórios sobre um armazenamento que só tem o `seed`. */
@@ -145,6 +156,25 @@ export function contractSeed(): ContractSeed {
       },
     ],
   }
+}
+
+const PROCEDURE = '77777777-0000-4000-8000-000000000001'
+
+function contractServices(): ServiceRecord[] {
+  return [
+    {
+      id: PROCEDURE,
+      clinicId: CLINIC,
+      name: 'Procedimento Teste',
+      durationMinutes: 60,
+    },
+    {
+      id: '77777777-0000-4000-8000-000000000002',
+      clinicId: OTHER_CLINIC,
+      name: 'Retorno de Outra Clínica',
+      durationMinutes: 15,
+    },
+  ]
 }
 
 /** Instante no relógio de São Paulo, em 2027-03-02 salvo outra data. */
@@ -301,6 +331,58 @@ export function repositoryContract(
         ).toBeNull()
       },
     )
+  })
+
+  describe('serviço', () => {
+    beforeEach(async () => {
+      repositories = await createRepositories({
+        ...contractSeed(),
+        services: contractServices(),
+      })
+    })
+
+    it.each(contractServices())(
+      'devolve $name por id, com a clínica e a duração',
+      async (expected) => {
+        expect(await repositories.services.findById(expected.id)).toEqual(
+          expected,
+        )
+      },
+    )
+
+    it('devolve null para um serviço que não existe', async () => {
+      expect(await repositories.services.findById(UNKNOWN)).toBeNull()
+    })
+
+    it.each(MALFORMED_IDS)(
+      'trata como não encontrado quando o id é %s',
+      async (_case, malform) => {
+        expect(
+          await repositories.services.findById(malform(PROCEDURE)),
+        ).toBeNull()
+      },
+    )
+
+    it('alterar o serviço devolvido não altera o gravado', async () => {
+      const found = await repositories.services.findById(PROCEDURE)
+      found!.durationMinutes = 5
+
+      expect(await repositories.services.findById(PROCEDURE)).toMatchObject({
+        durationMinutes: 60,
+      })
+    })
+
+    it('guarda o serviceId e a duração na consulta', async () => {
+      const { id } = await repositories.appointments.create(
+        newAppointment('09:00', '10:00', { serviceId: PROCEDURE }),
+      )
+
+      expect(await repositories.appointments.findById(id)).toMatchObject({
+        serviceId: PROCEDURE,
+        durationMinutes: 60,
+        end: instant('10:00'),
+      })
+    })
   })
 
   describe('gravar e buscar consulta', () => {

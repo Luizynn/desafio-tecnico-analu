@@ -48,8 +48,10 @@ describeWithDatabase('repositórios Postgres', () => {
 
   async function reset(seed: ContractSeed) {
     const { sql } = testDb
+    // CASCADE alcança também `services`, que aponta para a clínica.
     await sql`
-      TRUNCATE appointments, blocks, working_hours, professionals, clinics`
+      TRUNCATE appointments, blocks, working_hours, professionals, clinics
+      CASCADE`
 
     const insertBlock = (
       block: Block,
@@ -73,6 +75,13 @@ describeWithDatabase('repositórios Postgres', () => {
       for (const block of clinic.blocks)
         await insertBlock(block, clinic.id, null)
     }
+
+    for (const service of seed.services ?? [])
+      await sql`
+        INSERT INTO services (id, clinic_id, name, duration_minutes)
+        VALUES
+          (${service.id}, ${service.clinicId}, ${service.name},
+           ${service.durationMinutes})`
 
     for (const professional of seed.professionals) {
       await sql`

@@ -30,6 +30,13 @@ export interface Clinic {
   blocks: readonly Block[]
 }
 
+/** Serviço da clínica, com duração própria (API-D-21). */
+export interface Service {
+  id: string
+  name: string
+  durationMinutes: number
+}
+
 export interface Professional {
   id: string
   name: string

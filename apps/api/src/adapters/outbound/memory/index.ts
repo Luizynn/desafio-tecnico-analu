@@ -7,6 +7,7 @@
 import type {
   ProfessionalRecord,
   Repositories,
+  ServiceRecord,
 } from '../../../application/ports/repositories'
 import type { Clinic } from '../../../domain/entities'
 import { createMemoryAppointments } from './appointments'
@@ -15,6 +16,7 @@ import { normalizeId, requireId } from './ids'
 export interface MemorySeed {
   clinics: readonly Clinic[]
   professionals: readonly ProfessionalRecord[]
+  services?: readonly ServiceRecord[]
 }
 
 /**
@@ -47,6 +49,11 @@ export function createMemoryRepositories(seed: MemorySeed): Repositories {
     professionals: {
       async findById(id) {
         return findCopy(professionals, id)
+      },
+    },
+    services: {
+      async findById() {
+        throw new Error('não implementado')
       },
     },
     appointments: createMemoryAppointments((id) => professionals.has(id)),

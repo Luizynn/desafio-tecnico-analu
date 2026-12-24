@@ -14,5 +14,10 @@ export function createPostgresRepositories(db: Database): Repositories {
     clinics: createClinicRepository(db),
     professionals: createProfessionalRepository(db),
     appointments: createAppointmentRepository(db),
+    services: {
+      async findById() {
+        throw new Error('não implementado')
+      },
+    },
   }
 }
