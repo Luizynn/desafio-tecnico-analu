@@ -1,7 +1,7 @@
 /**
  * Ids no formato que o Postgres devolve para `uuid`: 8-4-4-4-12, minúsculo.
  * O Postgres aceitaria também sem hífens ou entre chaves, mas o contrato trata
- * esses formatos como "não encontrado" (API-D-17), então a regra é mais
+ * esses formatos como "não encontrado" (API-D-15, item 3), então a regra é mais
  * estreita que a do banco de propósito.
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i

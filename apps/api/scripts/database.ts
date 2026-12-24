@@ -71,6 +71,10 @@ export function reportDatabaseError(
     console.error(
       `O Postgres recusou a conexão em ${withoutPassword(url)}: ${message}. Confira usuário, senha, banco e porta no DATABASE_URL (outro Postgres na mesma porta também causa isso).`,
     )
+  } else if (code === '42P01') {
+    console.error(
+      `O banco em ${withoutPassword(url)} ainda não tem as tabelas. Rode npm run db:migrate na raiz e tente de novo.`,
+    )
   } else {
     console.error(`${failure}${code ? ` (${code})` : ''}: ${message}`)
   }
