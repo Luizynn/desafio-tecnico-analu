@@ -3,7 +3,7 @@
 - **Data:** 2026-12-22
 - **Desafio:** "Motor de disponibilidade de agenda" (`desafios/disponibilidade-agenda.md`). Código em `apps/api/`.
 - **Prioridade:** obrigatórios primeiro. Depois bônus na ordem concorrência, durações diferentes, OpenAPI. Hard core por último (API-D-05).
-- **Decisões usadas:** API-D-01 a API-D-23 em `docs/backend/decisoes.md`. As API-D-01 a API-D-05 estão aprovadas. As API-D-06 a API-D-23 estão **pendentes de aval**: se alguma mudar, os critérios que citam ela mudam junto.
+- **Decisões usadas:** API-D-01 a API-D-23 em `docs/backend/decisoes.md`. Todas estão aprovadas. Se alguma mudar, os critérios que citam ela mudam junto.
 
 ## História
 
