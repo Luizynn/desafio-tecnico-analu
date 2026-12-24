@@ -1,20 +1,18 @@
-/** Repositórios Postgres com Drizzle (B3-T3). Ainda sem implementação. */
+/**
+ * Repositórios Postgres com Drizzle (B3-T3). O comportamento é o do contrato no
+ * topo de test/adapters/outbound/repository-contract.ts, o mesmo do adaptador
+ * em memória.
+ */
 import type { Repositories } from '../../../../application/ports/repositories'
 import type { Database } from '../client'
+import { createAppointmentRepository } from './appointments'
+import { createClinicRepository } from './clinics'
+import { createProfessionalRepository } from './professionals'
 
-async function notImplemented(): Promise<never> {
-  throw new Error('não implementado')
-}
-
-export function createPostgresRepositories(_db: Database): Repositories {
+export function createPostgresRepositories(db: Database): Repositories {
   return {
-    clinics: { findById: notImplemented },
-    professionals: { findById: notImplemented },
-    appointments: {
-      findById: notImplemented,
-      listByProfessional: notImplemented,
-      create: notImplemented,
-      cancel: notImplemented,
-    },
+    clinics: createClinicRepository(db),
+    professionals: createProfessionalRepository(db),
+    appointments: createAppointmentRepository(db),
   }
 }
