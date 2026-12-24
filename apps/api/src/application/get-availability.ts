@@ -13,6 +13,7 @@ import {
   type LocalDate,
 } from '../domain/clinic-time'
 import type { Interval } from '../domain/interval'
+import { findAppointmentDuration } from './appointment-duration'
 import type { Clock } from './ports/clock'
 import type { Repositories } from './ports/repositories'
 import { findProfessionalSchedule } from './professional-schedule'
@@ -21,7 +22,7 @@ export interface GetAvailabilityInput {
   professionalId: string
   from: string
   to: string
-  /** Serviço opcional (API-D-21). Contrato em test/application/services.test.ts. */
+  /** Serviço opcional (API-D-21). Sem ele, vale a duração do profissional. */
   serviceId?: string
 }
 
@@ -35,6 +36,7 @@ export type GetAvailabilityResult =
       ok: true
       professionalId: string
       timeZone: string
+      /** A duração usada: a do serviço, ou a do profissional sem serviço. */
       durationMinutes: number
       from: LocalDate
       to: LocalDate
@@ -44,6 +46,7 @@ export type GetAvailabilityResult =
       ok: false
       error:
         | { code: 'PROFESSIONAL_NOT_FOUND' }
+        | { code: 'SERVICE_NOT_FOUND' }
         | { code: 'VALIDATION_ERROR'; details: PeriodIssue[] }
     }
 
@@ -116,7 +119,7 @@ export function createGetAvailability({
   repositories: Repositories
   clock: Clock
 }): GetAvailability {
-  return async ({ professionalId, from, to }) => {
+  return async ({ professionalId, from, to, serviceId }) => {
     const period = validatePeriod(from, to)
     if (!period.ok)
       return {
@@ -132,6 +135,14 @@ export function createGetAvailability({
       return { ok: false, error: { code: 'PROFESSIONAL_NOT_FOUND' } }
     const { professional, clinic } = schedule
 
+    // Depois do profissional: sem ele não há clínica para conferir o serviço.
+    const duration = await findAppointmentDuration(
+      repositories,
+      professional,
+      serviceId,
+    )
+    if (!duration) return { ok: false, error: { code: 'SERVICE_NOT_FOUND' } }
+
     const appointments = await repositories.appointments.listByProfessional(
       professional.id,
       searchWindow(period.range),
@@ -144,13 +155,14 @@ export function createGetAvailability({
       professional,
       appointments,
       now: clock.now(),
+      serviceDurationMinutes: duration.durationMinutes,
     })
 
     return {
       ok: true,
       professionalId: professional.id,
       timeZone: clinic.timeZone,
-      durationMinutes: professional.durationMinutes,
+      durationMinutes: duration.durationMinutes,
       from: period.range.from,
       to: period.range.to,
       days,

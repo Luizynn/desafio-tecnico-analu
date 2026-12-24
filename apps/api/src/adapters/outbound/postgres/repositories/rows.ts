@@ -1,6 +1,6 @@
 /**
  * Tradução entre o formato do banco e o do domínio. Fica num lugar só para os
- * três repositórios lerem ids, horas, dias da semana e bloqueios do mesmo jeito.
+ * repositórios lerem ids, horas, dias da semana e bloqueios do mesmo jeito.
  */
 import type { Weekday } from '../../../../domain/clinic-time'
 import type { Block } from '../../../../domain/entities'

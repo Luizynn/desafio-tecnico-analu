@@ -6,8 +6,9 @@
  * fixos, para rodar de novo dar exatamente as mesmas linhas.
  *
  * O que rodar de novo faz, numa transação só:
- * - A clínica e os dois profissionais são sobrescritos (upsert), não apagados:
- *   linhas de fora do seed podem apontar para eles por chave estrangeira.
+ * - A clínica, os dois profissionais e os três serviços (API-D-19, item 5)
+ *   são sobrescritos (upsert), não apagados: linhas de fora do seed podem
+ *   apontar para eles por chave estrangeira.
  * - Os expedientes da Ana e do Bruno, os bloqueios da clínica toda e os dos
  *   dois são apagados e recriados, voltando exatamente aos daqui.
  * - TODAS as consultas da Ana e do Bruno são apagadas, não só as do seed
@@ -26,6 +27,7 @@ import {
   blocks,
   clinics,
   professionals,
+  services,
   workingHours,
 } from './schema'
 
@@ -34,6 +36,13 @@ export const SEED_ANA_ID = '22222222-2222-4222-8222-222222222222'
 export const SEED_BRUNO_ID = '33333333-3333-4333-8333-333333333333'
 
 const SEED_PROFESSIONAL_IDS = [SEED_ANA_ID, SEED_BRUNO_ID]
+
+/** Serviços da Clínica Exemplo (API-D-21), com id fixo por número. */
+const serviceId = (n: number) =>
+  `77777777-7777-4777-8777-${String(n).padStart(12, '0')}`
+export const SEED_CONSULTA_ID = serviceId(1)
+export const SEED_RETORNO_ID = serviceId(2)
+export const SEED_PROCEDIMENTO_ID = serviceId(3)
 
 /** Linha a inserir com o id obrigatório: no seed nenhum id é gerado pelo banco. */
 type SeedRow<Table extends { $inferInsert: object }> = Table['$inferInsert'] & {
@@ -70,6 +79,27 @@ const seedProfessionals: SeedRow<typeof professionals>[] = [
     name: 'Dr. Bruno Fictício',
     specialty: 'Dermatologia',
     appointmentDurationMinutes: 45,
+  },
+]
+
+const seedServices: SeedRow<typeof services>[] = [
+  {
+    id: SEED_CONSULTA_ID,
+    clinicId: SEED_CLINIC_ID,
+    name: 'Consulta',
+    durationMinutes: 30,
+  },
+  {
+    id: SEED_RETORNO_ID,
+    clinicId: SEED_CLINIC_ID,
+    name: 'Retorno',
+    durationMinutes: 15,
+  },
+  {
+    id: SEED_PROCEDIMENTO_ID,
+    clinicId: SEED_CLINIC_ID,
+    name: 'Procedimento',
+    durationMinutes: 60,
   },
 ]
 
@@ -236,6 +266,18 @@ export async function seedDatabase(db: Database): Promise<void> {
             name: professional.name,
             specialty: professional.specialty,
             appointmentDurationMinutes: professional.appointmentDurationMinutes,
+          },
+        })
+    for (const service of seedServices)
+      await tx
+        .insert(services)
+        .values(service)
+        .onConflictDoUpdate({
+          target: services.id,
+          set: {
+            clinicId: service.clinicId,
+            name: service.name,
+            durationMinutes: service.durationMinutes,
           },
         })
 

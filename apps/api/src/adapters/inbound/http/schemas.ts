@@ -10,12 +10,23 @@ const requiredDate = (field: 'from' | 'to') =>
   z.string({ error: `Informe ${field} no formato AAAA-MM-DD.` })
 
 /**
+ * `serviceId` opcional (API-D-21). Qualquer texto serve, como nos outros ids:
+ * mal formado ou vazio vira 404 `SERVICE_NOT_FOUND` pelo caso de uso, nunca
+ * 400 (API-D-15, item 3).
+ */
+const optionalServiceId = z.string({ error: 'serviceId precisa ser texto.' })
+
+/**
  * Query do `GET /professionals/:id/availability`. Parâmetros desconhecidos são
- * ignorados (`serviceId` entra no bônus, API-D-21). O refinamento só roda com
- * `from` e `to` presentes; cada problema do período sai no campo certo.
+ * ignorados. O refinamento só roda com `from` e `to` presentes; cada problema
+ * do período sai no campo certo.
  */
 export const availabilityQuerySchema = z
-  .object({ from: requiredDate('from'), to: requiredDate('to') })
+  .object({
+    from: requiredDate('from'),
+    to: requiredDate('to'),
+    serviceId: optionalServiceId.optional(),
+  })
   .superRefine(({ from, to }, context) => {
     const period = validatePeriod(from, to)
     if (period.ok) return
@@ -73,14 +84,18 @@ const BODY_NOT_OBJECT = 'O corpo precisa ser um objeto JSON.'
 
 /**
  * Corpo do `POST /appointments` (API-D-14). Campos desconhecidos são
- * ignorados; `serviceId` e `override` entram nas fases B5 e B6. Um
- * `professionalId` mal formado passa e vira 404 pelo repositório.
+ * ignorados; `override` entra na fase B6. Um `professionalId` mal formado
+ * passa e vira 404 pelo repositório. `serviceId` ausente ou `null` é "sem
+ * serviço" e sai como `undefined`, o que o caso de uso espera.
  */
 export const bookAppointmentBodySchema = z.object(
   {
     professionalId: z.string({ error: 'Informe professionalId.' }),
     start: appointmentStart,
     patientName: trimmedText('patientName', 1, 120),
+    serviceId: optionalServiceId
+      .nullish()
+      .transform((value) => value ?? undefined),
   },
   { error: BODY_NOT_OBJECT },
 )

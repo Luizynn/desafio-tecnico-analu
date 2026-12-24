@@ -4,6 +4,7 @@
 import { checkAvailability } from '../domain/availability'
 import type { Interval } from '../domain/interval'
 import { rejectionMessage, type RejectionCode } from '../domain/rejection'
+import { findAppointmentDuration } from './appointment-duration'
 import { AppointmentConflictError } from './errors'
 import type { Clock } from './ports/clock'
 import type { Appointment, Repositories } from './ports/repositories'
@@ -15,7 +16,7 @@ export interface BookAppointmentInput {
   professionalId: string
   start: Date
   patientName: string
-  /** Serviço opcional (API-D-21). Contrato em test/application/services.test.ts. */
+  /** Serviço opcional (API-D-21). Sem ele, vale a duração do profissional. */
   serviceId?: string
 }
 
@@ -25,6 +26,7 @@ export type BookAppointmentResult =
       ok: false
       error:
         | { code: 'PROFESSIONAL_NOT_FOUND' }
+        | { code: 'SERVICE_NOT_FOUND' }
         | { code: RejectionCode; message: string }
     }
 
@@ -39,7 +41,7 @@ export function createBookAppointment({
   repositories: Repositories
   clock: Clock
 }): BookAppointment {
-  return async ({ professionalId, start, patientName }) => {
+  return async ({ professionalId, start, patientName, serviceId }) => {
     const schedule = await findProfessionalSchedule(
       repositories,
       professionalId,
@@ -48,10 +50,19 @@ export function createBookAppointment({
       return { ok: false, error: { code: 'PROFESSIONAL_NOT_FOUND' } }
     const { professional, clinic } = schedule
 
-    // Cópias, para o chamador não mudar o intervalo depois de conferido.
+    // Depois do profissional: sem ele não há clínica para conferir o serviço.
+    const duration = await findAppointmentDuration(
+      repositories,
+      professional,
+      serviceId,
+    )
+    if (!duration) return { ok: false, error: { code: 'SERVICE_NOT_FOUND' } }
+
+    // O fim sai da duração usada, a do serviço ou a padrão (API-D-21, item
+    // 5). Cópias, para o chamador não mudar o intervalo depois de conferido.
     const interval: Interval = {
       start: new Date(start.getTime()),
-      end: new Date(start.getTime() + professional.durationMinutes * MINUTE_MS),
+      end: new Date(start.getTime() + duration.durationMinutes * MINUTE_MS),
     }
 
     // Basta o que se sobrepõe ao intervalo pedido: só isso pode dar SLOT_TAKEN.
@@ -66,6 +77,7 @@ export function createBookAppointment({
       professional,
       appointments,
       now: clock.now(),
+      serviceDurationMinutes: duration.durationMinutes,
     })
     if (rejection)
       return {
@@ -78,8 +90,8 @@ export function createBookAppointment({
         professionalId: professional.id,
         patientName,
         ...interval,
-        durationMinutes: professional.durationMinutes,
-        serviceId: null,
+        durationMinutes: duration.durationMinutes,
+        serviceId: duration.serviceId,
       })
       return { ok: true, appointment, timeZone: clinic.timeZone }
     } catch (error) {

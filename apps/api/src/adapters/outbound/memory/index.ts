@@ -40,6 +40,29 @@ export function createMemoryRepositories(seed: MemorySeed): Repositories {
     professionals.set(id, { ...structuredClone(professional), id, clinicId })
   }
 
+  const services = new Map<string, ServiceRecord>()
+  for (const service of seed.services ?? []) {
+    const id = requireId(service.id, 'service.id')
+    const clinicId = requireId(service.clinicId, 'service.clinicId')
+    // Imita a chave estrangeira e o CHECK de duração da tabela `services`.
+    if (!clinics.has(clinicId))
+      throw new Error(`Clínica não encontrada no seed: "${clinicId}"`)
+    if (
+      !Number.isInteger(service.durationMinutes) ||
+      service.durationMinutes <= 0
+    )
+      throw new Error(
+        `Duração inválida no serviço "${id}": ${service.durationMinutes} minutos.`,
+      )
+    // Campo a campo, como o banco devolve: nada além das colunas da tabela.
+    services.set(id, {
+      id,
+      clinicId,
+      name: service.name,
+      durationMinutes: service.durationMinutes,
+    })
+  }
+
   return {
     clinics: {
       async findById(id) {
@@ -52,11 +75,14 @@ export function createMemoryRepositories(seed: MemorySeed): Repositories {
       },
     },
     services: {
-      async findById() {
-        throw new Error('não implementado')
+      async findById(id) {
+        return findCopy(services, id)
       },
     },
-    appointments: createMemoryAppointments((id) => professionals.has(id)),
+    appointments: createMemoryAppointments({
+      professionalExists: (id) => professionals.has(id),
+      serviceExists: (id) => services.has(id),
+    }),
   }
 }
 

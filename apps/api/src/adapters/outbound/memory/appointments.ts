@@ -8,6 +8,12 @@ import type {
 import { overlaps, type Interval } from '../../../domain/interval'
 import { normalizeId, requireId } from './ids'
 
+/** O que as chaves estrangeiras de `appointments` conferem no banco. */
+export interface MemoryReferences {
+  professionalExists: (id: string) => boolean
+  serviceExists: (id: string) => boolean
+}
+
 /**
  * Consultas guardadas num `Map` por id. Tudo o que entra e sai é copiado com
  * `structuredClone` (que copia também os `Date`), para quem chama não
@@ -17,9 +23,10 @@ import { normalizeId, requireId } from './ids'
  * pedidos simultâneos nunca se intercalam: é o equivalente em memória da
  * transação do banco.
  */
-export function createMemoryAppointments(
-  professionalExists: (id: string) => boolean,
-): AppointmentRepository {
+export function createMemoryAppointments({
+  professionalExists,
+  serviceExists,
+}: MemoryReferences): AppointmentRepository {
   const appointments = new Map<string, Appointment>()
 
   return {
@@ -45,6 +52,11 @@ export function createMemoryAppointments(
       // Imita a chave estrangeira de appointments.professional_id.
       if (!professionalExists(professionalId))
         throw new Error(`Profissional não encontrado: "${professionalId}"`)
+      // E a de appointments.service_id, que aceita nulo (sem serviço).
+      const serviceId =
+        data.serviceId === null ? null : requireId(data.serviceId, 'serviceId')
+      if (serviceId !== null && !serviceExists(serviceId))
+        throw new Error(`Serviço não encontrado: "${serviceId}"`)
 
       // Monta campo a campo para não guardar propriedades a mais que o
       // objeto de entrada traga (o banco só grava as colunas que tem).
@@ -55,10 +67,7 @@ export function createMemoryAppointments(
         start: new Date(data.start.getTime()),
         end: new Date(data.end.getTime()),
         durationMinutes: data.durationMinutes,
-        serviceId:
-          data.serviceId === null
-            ? null
-            : requireId(data.serviceId, 'serviceId'),
+        serviceId,
         status: 'scheduled',
         cancelledAt: null,
         cancellationReason: null,

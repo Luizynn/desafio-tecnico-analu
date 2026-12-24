@@ -32,6 +32,7 @@ export type ApplicationError =
   | { code: 'VALIDATION_ERROR'; details: ErrorDetail[] }
   | { code: 'PROFESSIONAL_NOT_FOUND' }
   | { code: 'APPOINTMENT_NOT_FOUND' }
+  | { code: 'SERVICE_NOT_FOUND' }
   | { code: RejectionCode; message: string }
 
 // `Record` sobre todos os códigos: um código novo nos casos de uso não compila
@@ -40,6 +41,7 @@ const STATUS_BY_CODE: Record<ApplicationError['code'], ContentfulStatusCode> = {
   VALIDATION_ERROR: 400,
   PROFESSIONAL_NOT_FOUND: 404,
   APPOINTMENT_NOT_FOUND: 404,
+  SERVICE_NOT_FOUND: 404,
   // 409: conflito com outra consulta; 422: pedido bem formado que a regra recusa.
   SLOT_TAKEN: 409,
   IN_THE_PAST: 422,
@@ -54,6 +56,7 @@ const VALIDATION_MESSAGE = 'Dados inválidos.'
 const NOT_FOUND_MESSAGES = {
   PROFESSIONAL_NOT_FOUND: 'Profissional não encontrado.',
   APPOINTMENT_NOT_FOUND: 'Consulta não encontrada.',
+  SERVICE_NOT_FOUND: 'Serviço não encontrado.',
 } as const
 const INTERNAL_ERROR_MESSAGE = 'Erro inesperado. Tente de novo.'
 
@@ -69,6 +72,7 @@ function errorBody(error: ApplicationError): ErrorBody {
       }
     case 'PROFESSIONAL_NOT_FOUND':
     case 'APPOINTMENT_NOT_FOUND':
+    case 'SERVICE_NOT_FOUND':
       return {
         error: { code: error.code, message: NOT_FOUND_MESSAGES[error.code] },
       }
