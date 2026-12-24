@@ -18,6 +18,7 @@ npm install
 cp apps/api/.env.example apps/api/.env   # DATABASE_URL, PORT e API_NOW (comentado)
 npm run db:up                            # sobe o Postgres e espera o healthcheck
 npm run db:migrate                       # aplica as migrações (explica o erro se não achar o banco)
+npm run db:seed                          # dados fictícios da API-D-19 (apaga as consultas da Ana e do Bruno)
 npm run dev:api                          # http://localhost:3001/health
 npm run test:api                         # todos os testes
 npm run test:api:tz                      # os mesmos com TZ=Asia/Tokyo
