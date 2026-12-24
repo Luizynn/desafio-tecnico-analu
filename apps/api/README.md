@@ -29,6 +29,17 @@ Sem `DATABASE_URL`, os testes que precisam do banco são pulados com um aviso e 
 
 Com o servidor no ar, `GET /docs` abre a documentação navegável (Swagger UI, carregado por CDN) e `GET /openapi.json` devolve o documento OpenAPI 3.1, gerado dos mesmos schemas Zod que validam a entrada.
 
+Ids fixos do seed, para os exemplos:
+
+| Registro                    | Id                                     |
+| --------------------------- | -------------------------------------- |
+| Clínica Exemplo             | `11111111-1111-4111-8111-111111111111` |
+| Dra. Ana Exemplo (30 min)   | `22222222-2222-4222-8222-222222222222` |
+| Dr. Bruno Fictício (45 min) | `33333333-3333-4333-8333-333333333333` |
+| Consulta (30 min)           | `77777777-7777-4777-8777-000000000001` |
+| Retorno (15 min)            | `77777777-7777-4777-8777-000000000002` |
+| Procedimento (60 min)       | `77777777-7777-4777-8777-000000000003` |
+
 `API_NOW=2027-02-26T09:00:00-03:00` fixa o relógio da API nesse instante (API-D-20). Um valor inválido impede o servidor de subir e explica o formato esperado.
 
 ## Estrutura

@@ -158,37 +158,37 @@
 
 ## Fase B5 · Bônus
 
-- [ ] **B5-T1** · testes · `test: dois pedidos simultâneos para o mesmo horário` (bônus 1)
+- [x] **B5-T1** · testes · `test: dois pedidos simultâneos para o mesmo horário` (bônus 1)
   - Arquivos: `test/adapters/inbound/http/concurrency.test.ts`
   - Pronto quando: com Postgres e mais de uma conexão, 20 repetições com horário igual e parcialmente sobreposto dão sempre um 201 e um 409, com uma só consulta ativa; um caso segura os dois pedidos depois da conferência para provar que quem recusa é a constraint
   - Critérios: API-CA-44
   - Decisões: API-D-04
-- [ ] **B5-T2** · engenheiro · `fix: tratar disputa simultânea e documentar a estratégia` (bônus 1)
+- [x] **B5-T2** · engenheiro · `fix: tratar disputa simultânea e documentar a estratégia` (bônus 1)
   - Arquivos: `src/adapters/outbound/postgres/repositories/`, `README.md`
   - Pronto quando: testes do B5-T1 passam de forma estável; um deadlock entre inserções concorrentes (`40P01`) não vira 500; o README explica conferência no domínio e constraint. Se o teste já passar sem mudança de código, o commit é `docs:`
   - Critérios: API-CA-44
   - Decisões: API-D-04
-- [ ] **B5-T3** · testes · `test: serviços com durações diferentes` (bônus 2)
+- [x] **B5-T3** · testes · `test: serviços com durações diferentes` (bônus 2)
   - Arquivos: `test/domain/services.test.ts`, `test/application/services.test.ts`, `test/adapters/inbound/http/services.test.ts`, contrato dos repositórios, teste do seed
   - Pronto quando: Procedimento, Retorno, sem `serviceId` e `serviceId` inexistente (`GET` e `POST`) falham por falta do recurso
   - Critérios: API-CA-45
   - Decisões: API-D-21, API-D-19 (item 5)
-- [ ] **B5-T4** · engenheiro · `feat: serviços com durações diferentes` (bônus 2)
+- [x] **B5-T4** · engenheiro · `feat: serviços com durações diferentes` (bônus 2)
   - Arquivos: `src/domain/`, `src/application/`, portas, adaptadores em memória, Postgres e HTTP, nova migração, seed
   - Pronto quando: testes do B5-T3 e os anteriores passam; a grade mantém o passo do profissional
   - Critérios: API-CA-45
   - Decisões: API-D-07 (item 5), API-D-19, API-D-21
-- [ ] **B5-T5** · testes · `test: documento OpenAPI e página de documentação` (bônus 3)
+- [x] **B5-T5** · testes · `test: documento OpenAPI e página de documentação` (bônus 3)
   - Arquivos: `test/adapters/inbound/http/openapi.test.ts`, `package.json`
   - Pronto quando: valida o documento como OpenAPI 3.1, confere as três rotas, parâmetros, corpos, sucessos e todos os códigos de erro, e que `/docs` devolve HTML
   - Critérios: API-CA-46
   - Decisões: API-D-15, 16, 23
-- [ ] **B5-T6** · engenheiro · `feat: documentação OpenAPI a partir dos schemas Zod` (bônus 3)
+- [x] **B5-T6** · engenheiro · `feat: documentação OpenAPI a partir dos schemas Zod` (bônus 3)
   - Arquivos: `src/adapters/inbound/http/`, `package.json`, `package-lock.json`, `README.md`
   - Pronto quando: testes do B5-T5 passam e o documento sai dos mesmos schemas da validação, sem mudar o formato de erro. Sugestão: `@hono/zod-openapi` (avaliar já no B4-T2 para não reescrever as rotas)
   - Critérios: API-CA-46
   - Decisões: API-D-23
-- [ ] **B5-T7** · qa-pr · revisão da fase B5
+- [x] **B5-T7** · qa-pr · revisão da fase B5
   - Arquivos: diff da fase
   - Pronto quando: concorrência estável em execuções repetidas, obrigatórios sem regressão e sem achado bloqueante
 
