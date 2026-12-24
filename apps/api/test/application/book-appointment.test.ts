@@ -133,6 +133,10 @@ describe('marcar com sucesso', () => {
       const result = await book(instant('2027-03-02', time))
 
       expect(codeOf(result)).toBe('ok')
+      // O fim é o início mais a duração da Ana (30 min), não o próximo slot.
+      expect(result.ok && result.appointment.end).toEqual(
+        new Date(instant('2027-03-02', time).getTime() + 30 * 60_000),
+      )
       expect(await anaSlots('2027-03-02')).toEqual(
         ANA_FULL_DAY.filter((slot) => !removed.includes(slot)),
       )
@@ -165,6 +169,15 @@ describe('marcar com sucesso', () => {
       clock: countingClock(),
     })
     await storeAppointment(repositories, '2027-03-02', '09:15')
+    const cancelled = await storeAppointment(
+      repositories,
+      '2027-03-03',
+      '10:00',
+    )
+    await repositories.appointments.cancel(cancelled.id, {
+      cancelledAt: instant('2027-03-01', '07:00'),
+      reason: 'Paciente pediu',
+    })
 
     for (const professionalId of [ANA_ID, BRUNO_ID]) {
       const listed = await getAvailability({
