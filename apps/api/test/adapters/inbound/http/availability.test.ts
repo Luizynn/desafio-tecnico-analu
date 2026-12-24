@@ -14,7 +14,7 @@
  *   `error.details: { field, message }[]` (o texto de `details` é livre).
  * - Erro inesperado (repositório lança): 500 com `INTERNAL_ERROR` e
  *   "Erro inesperado. Tente de novo.", sem nada do erro original na resposta
- *   (ponto em aberto 2 das tarefas, pendente de aval).
+ *   (ponto em aberto 2 das tarefas, aprovado).
  * - `start` e `end`: `YYYY-MM-DDTHH:MM:SS±HH:MM`, sem milissegundos e nunca `Z`.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
