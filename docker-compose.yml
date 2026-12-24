@@ -1,0 +1,26 @@
+# Postgres local do backend (API-D-01). Da raiz: `npm run db:up` sobe e espera
+# o healthcheck; `docker compose down` para; `docker compose down -v` apaga os
+# dados. Usuário, senha e banco são os mesmos do `apps/api/.env.example` e do
+# serviço `postgres` do job `api` na CI.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: agenda
+      POSTGRES_PASSWORD: agenda
+      POSTGRES_DB: agenda
+    # Porta 5433 na máquina, para não brigar com um Postgres já instalado
+    # (Homebrew, Postgres.app), que costuma ocupar a 5432. Dentro do
+    # container continua 5432.
+    ports:
+      - '5433:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U agenda -d agenda']
+      interval: 2s
+      timeout: 5s
+      retries: 15
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  postgres-data:

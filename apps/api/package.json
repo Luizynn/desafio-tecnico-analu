@@ -4,16 +4,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/index.ts",
-    "start": "bun src/index.ts",
+    "dev": "bun --watch src/main.ts",
+    "start": "bun src/main.ts",
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "test:tz": "TZ=Asia/Tokyo bun test",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "bun --bun drizzle-kit generate",
+    "db:migrate": "bun --bun drizzle-kit migrate",
+    "db:seed": "echo O seed fictício ainda não existe: chega com as tarefas B3-T6 e B3-T7. && exit 1"
   },
   "dependencies": {
-    "hono": "^4.10.0"
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.10.0",
+    "postgres": "^4.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "^1.3.0",
+    "drizzle-kit": "^0.31.11",
     "typescript": "^5"
   }
 }

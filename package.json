@@ -14,6 +14,10 @@
     "test:tz": "npm run test:tz -w @agenda/web",
     "test:e2e": "npm run test:e2e -w @agenda/web",
     "test:api": "npm run test -w @agenda/api",
+    "test:api:tz": "npm run test:tz -w @agenda/api",
+    "db:up": "docker compose up -d --wait",
+    "db:migrate": "npm run db:migrate -w @agenda/api",
+    "db:seed": "npm run db:seed -w @agenda/api",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

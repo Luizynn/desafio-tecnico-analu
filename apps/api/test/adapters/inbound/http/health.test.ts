@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { app } from '../src/app'
+import { app } from '../../../../src/adapters/inbound/http/app'
 
 describe('GET /health', () => {
   it('responde 200 com { ok: true }', async () => {

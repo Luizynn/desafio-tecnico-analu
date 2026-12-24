@@ -46,6 +46,27 @@ jobs:
 
   api:
     runs-on: ubuntu-latest
+    # Mesmo usuário, senha e banco do docker-compose.yml da raiz. O job só
+    # começa os passos quando o healthcheck diz que o Postgres aceita conexão.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: agenda
+          POSTGRES_PASSWORD: agenda
+          POSTGRES_DB: agenda
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U agenda -d agenda"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    env:
+      # Com CI=true, um teste que precisa do Postgres falha (em vez de ser
+      # pulado) se DATABASE_URL faltar. Ver "Como trabalhar" nas tarefas.
+      CI: true
+      DATABASE_URL: postgres://agenda:agenda@localhost:5432/agenda
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,4 +76,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: npm ci
       - run: npm run typecheck -w @agenda/api
+      - run: npm run db:migrate
+      # O `bun test` já usa UTC por padrão; o TZ explícito deixa isso visível.
+      # A segunda rodada pega suposições de fuso do processo (API-D-03).
       - run: npm run test:api
+        env:
+          TZ: UTC
+      - run: npm run test:api:tz
