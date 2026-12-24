@@ -15,6 +15,7 @@ import type { Repositories } from '../../../application/ports/repositories'
 import { routeNotFoundResponse, unexpectedErrorResponse } from './errors'
 import { appointmentRoutes } from './routes/appointments'
 import { availabilityRoutes } from './routes/availability'
+import { docsRoutes } from './routes/docs'
 
 export interface AppDependencies {
   repositories: Repositories
@@ -30,6 +31,7 @@ export function createApp({ repositories, clock }: AppDependencies): Hono {
   app.notFound(routeNotFoundResponse)
 
   app.get('/health', (c) => c.json({ ok: true }))
+  app.route('/', docsRoutes())
   app.route(
     '/',
     availabilityRoutes(createGetAvailability({ repositories, clock })),

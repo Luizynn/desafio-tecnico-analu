@@ -7,34 +7,18 @@ import { Hono, type Context } from 'hono'
 import type { BookAppointment } from '../../../../application/book-appointment'
 import type { CancelAppointment } from '../../../../application/cancel-appointment'
 import type { Appointment } from '../../../../application/ports/repositories'
-import type { AppointmentStatus } from '../../../../domain/availability'
 import { formatInstant } from '../../../../domain/clinic-time'
 import {
   errorResponse,
   invalidJsonResponse,
   validationErrorResponse,
 } from '../errors'
+import type { AppointmentResponse } from '../responses'
 import {
   appointmentParamsSchema,
   bookAppointmentBodySchema,
   cancelAppointmentBodySchema,
 } from '../schemas'
-
-export interface AppointmentResponse {
-  id: string
-  professionalId: string
-  patientName: string
-  /** ISO 8601 com o offset da clínica naquele instante, nunca 'Z'. */
-  start: string
-  end: string
-  durationMinutes: number
-  serviceId: string | null
-  status: AppointmentStatus
-  cancelledAt: string | null
-  cancellationReason: string | null
-  /** Encaixe (API-D-22): fica `null` até a fase B6. */
-  override: null
-}
 
 /** O formato único da consulta nas respostas (API-D-14, item 5). */
 function formatAppointment(

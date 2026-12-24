@@ -37,7 +37,10 @@ export type ApplicationError =
 
 // `Record` sobre todos os códigos: um código novo nos casos de uso não compila
 // enquanto não ganhar um status aqui.
-const STATUS_BY_CODE: Record<ApplicationError['code'], ContentfulStatusCode> = {
+export const STATUS_BY_CODE: Record<
+  ApplicationError['code'],
+  ContentfulStatusCode
+> = {
   VALIDATION_ERROR: 400,
   PROFESSIONAL_NOT_FOUND: 404,
   APPOINTMENT_NOT_FOUND: 404,

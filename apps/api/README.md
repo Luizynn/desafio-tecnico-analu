@@ -27,6 +27,8 @@ docker compose down                      # para o banco (down -v apaga os dados)
 
 Sem `DATABASE_URL`, os testes que precisam do banco são pulados com um aviso e o resto roda. Na CI (`CI=true`) a falta dela faz os testes falharem, para nunca passarem em branco.
 
+Com o servidor no ar, `GET /docs` abre a documentação navegável (Swagger UI, carregado por CDN) e `GET /openapi.json` devolve o documento OpenAPI 3.1, gerado dos mesmos schemas Zod que validam a entrada.
+
 `API_NOW=2027-02-26T09:00:00-03:00` fixa o relógio da API nesse instante (API-D-20). Um valor inválido impede o servidor de subir e explica o formato esperado.
 
 ## Estrutura
