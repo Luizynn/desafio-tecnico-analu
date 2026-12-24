@@ -26,7 +26,7 @@ Requer Node 24. O backend também requer [Bun](https://bun.sh) e, para os testes
 ```bash
 npm install            # na raiz: instala o front e o backend
 npm run dev            # front em http://localhost:3000
-npm run dev:api        # backend em http://localhost:3001 (GET /health)
+npm run dev:api        # backend em http://localhost:3001 (disponibilidade, marcar e cancelar)
 ```
 
 Verificações:
