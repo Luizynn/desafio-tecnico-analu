@@ -37,6 +37,8 @@ const CONNECTION_CODES = new Set([
   'ETIMEDOUT',
   'CONNECT_TIMEOUT',
   'ECONNRESET',
+  'EHOSTUNREACH',
+  'EAI_AGAIN',
 ])
 
 const url = process.env.DATABASE_URL?.trim()
