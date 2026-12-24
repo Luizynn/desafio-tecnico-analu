@@ -46,3 +46,17 @@ test/                      espelha `src/` (ex.: test/adapters/inbound/http/healt
 ```
 
 As dependências só apontam para dentro: `adapters` conhece `application`, `application` conhece `domain` e `domain` não conhece ninguém (nem Hono, nem Drizzle). Assim as regras de disponibilidade rodam em teste sem banco, como as regras do front em `apps/web/lib/`.
+
+## Marcação dupla e pedidos simultâneos
+
+Duas camadas, conforme a decisão API-D-04:
+
+1. **Conferência no domínio.** Antes de gravar, o caso de uso de marcar carrega as consultas do profissional e o domínio confere a sobreposição. É o caso comum, e é o que dá a resposta certa: 409 `SLOT_TAKEN`, "Horário já ocupado.".
+2. **Constraint no banco como garantia.** A exclusion constraint `appointments_no_overlap` (com `btree_gist`) impede duas consultas não canceladas do mesmo profissional com intervalos `[início, fim)` sobrepostos. Quando dois pedidos passam juntos pela conferência, ela recusa o segundo. Não há lock manual nem transação serializável.
+
+O repositório Postgres (`src/adapters/outbound/postgres/repositories/appointments.ts`) traduz o que o banco devolve:
+
+- **`23P01` (`exclusion_violation`)** vira `AppointmentConflictError`, que o caso de uso responde com o mesmo 409 `SLOT_TAKEN` da conferência no domínio.
+- **`40P01` (`deadlock_detected`)** leva a uma nova tentativa da inserção, até 3 vezes no total. Duas inserções sobrepostas ao mesmo tempo podem travar uma à outra: cada uma já pôs a sua entrada no índice GiST e espera a da outra, ainda sem commit. O Postgres derruba uma das duas e desfaz a transação dela. Na nova tentativa, a vencedora já foi gravada, então a perdedora recebe `23P01` e responde 409, ou grava, se a vencedora não ficou. Se o deadlock se repetir nas 3 tentativas, o erro sobe como veio (500 `INTERNAL_ERROR`): deadlock nem sempre quer dizer horário ocupado.
+
+O teste `test/adapters/inbound/http/concurrency.test.ts` (API-CA-44) dispara pares de pedidos simultâneos em duas conexões e confere, 20 vezes por par, que sempre sai um 201 e um 409 e que só uma consulta fica gravada. Também força os dois pedidos a ler a agenda livre antes de qualquer gravação, para só a constraint poder recusar.
