@@ -12,7 +12,7 @@ import { createCancelAppointment } from '../../../application/cancel-appointment
 import { createGetAvailability } from '../../../application/get-availability'
 import type { Clock } from '../../../application/ports/clock'
 import type { Repositories } from '../../../application/ports/repositories'
-import { unexpectedErrorResponse } from './errors'
+import { routeNotFoundResponse, unexpectedErrorResponse } from './errors'
 import { appointmentRoutes } from './routes/appointments'
 import { availabilityRoutes } from './routes/availability'
 
@@ -27,6 +27,7 @@ export function createApp({ repositories, clock }: AppDependencies): Hono {
   // Vale também para as rotas montadas com `app.route`, que não têm `onError`
   // próprio.
   app.onError(unexpectedErrorResponse)
+  app.notFound(routeNotFoundResponse)
 
   app.get('/health', (c) => c.json({ ok: true }))
   app.route(

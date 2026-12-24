@@ -50,6 +50,8 @@ const appointmentStart = z.iso
     offset: true,
     error:
       'Informe start em ISO 8601 com offset, como 2027-03-02T09:00:00-03:00.',
+    // Sem isto o regex abaixo também roda e soma um segundo detalhe enganoso.
+    abort: true,
   })
   .regex(ZERO_SECONDS, {
     error: 'start precisa ter segundos e milissegundos zerados.',

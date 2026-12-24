@@ -123,3 +123,14 @@ export function unexpectedErrorResponse(error: Error, c: Context): Response {
   }
   return c.json(body, 500)
 }
+
+/**
+ * Rota ou método que não existe: 404 `NOT_FOUND` no mesmo envelope
+ * (API-D-15, item 1). Ponto em aberto 4 das tarefas, pendente de aval.
+ */
+export function routeNotFoundResponse(c: Context): Response {
+  const body: ErrorBody = {
+    error: { code: 'NOT_FOUND', message: 'Rota não encontrada.' },
+  }
+  return c.json(body, 404)
+}
