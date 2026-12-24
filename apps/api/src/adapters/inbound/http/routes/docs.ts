@@ -6,10 +6,17 @@ import { Hono } from 'hono'
 import { createOpenApiDocument } from '../openapi'
 
 /**
- * Swagger UI por CDN, na versão 5 (lê OpenAPI 3.1). A página só aponta para
- * `/openapi.json`; se o CDN não carregar, mostra o link para o documento.
+ * Swagger UI por CDN (lê OpenAPI 3.1), numa versão exata e com `integrity`:
+ * o navegador só executa o arquivo se ele for o mesmo que foi conferido. A
+ * página só aponta para `/openapi.json`; se o CDN não carregar, mostra o link
+ * para o documento. Ao trocar de versão, recalcule os hashes do pacote do npm
+ * (`openssl dgst -sha384 -binary <arquivo> | openssl base64 -A`).
  */
-const SWAGGER_UI = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5'
+const SWAGGER_UI = 'https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0'
+const SWAGGER_UI_CSS_SRI =
+  'sha384-z/AtSaOHGn5MJ5auAHXUypohywlIWLBZo1jeGmhdpVIbCnFhxAH92cwdV41oyINc'
+const SWAGGER_UI_JS_SRI =
+  'sha384-fUpRgC19yPykTqzdrUbdAg8NTiu16NEKf9U12J+IJWCg8/1mEI8f2+PEIz60Wyd+'
 
 const DOCS_PAGE = `<!doctype html>
 <html lang="pt-BR">
@@ -17,7 +24,12 @@ const DOCS_PAGE = `<!doctype html>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Documentação da API · motor de disponibilidade de agenda</title>
-    <link rel="stylesheet" href="${SWAGGER_UI}/swagger-ui.css" />
+    <link
+      rel="stylesheet"
+      href="${SWAGGER_UI}/swagger-ui.css"
+      integrity="${SWAGGER_UI_CSS_SRI}"
+      crossorigin="anonymous"
+    />
   </head>
   <body>
     <p id="fallback" hidden>
@@ -31,6 +43,7 @@ const DOCS_PAGE = `<!doctype html>
     <div id="swagger-ui"></div>
     <script
       src="${SWAGGER_UI}/swagger-ui-bundle.js"
+      integrity="${SWAGGER_UI_JS_SRI}"
       crossorigin="anonymous"
       onerror="document.getElementById('fallback').hidden = false"
     ></script>
