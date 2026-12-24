@@ -50,6 +50,7 @@ import {
 import { addDays, toWallClock } from '../../src/domain/clinic-time'
 import type { Professional } from '../../src/domain/entities'
 import type { Interval } from '../../src/domain/interval'
+import { rejectionMessage } from '../../src/domain/rejection'
 import { slotGrid } from '../../src/domain/slot-grid'
 import {
   NOW,
@@ -375,7 +376,97 @@ describe('coerência entre a listagem e a conferência de "livre"', () => {
           (candidate) => checkAvailability(candidate, ctx).length === 0,
         )
         expect(slots).toEqual(accepted)
+
+        const listed = new Set(slots.map((slot) => slot.start.getTime()))
+        const unlisted = candidates.filter(
+          (candidate) => !listed.has(candidate.start.getTime()),
+        )
+        for (const candidate of unlisted) {
+          expect(checkAvailability(candidate, ctx).length).toBeGreaterThan(0)
+        }
       }
     },
   )
+})
+
+describe('critérios literais da história', () => {
+  /** O que o POST responde: o primeiro motivo, com o texto (API-CA-21). */
+  function refusal(
+    date: string,
+    time: string,
+    ctx: AvailabilityContext = context(),
+  ): { code: string; message: string } {
+    const [first] = checkAvailability(at(date, time, 30), ctx)
+    return { code: first.code, message: rejectionMessage(first) }
+  }
+
+  const outsideWorkingHours = {
+    code: 'OUTSIDE_WORKING_HOURS',
+    message: 'Fora do horário de atendimento.',
+  }
+  const tooSoon = {
+    code: 'TOO_SOON',
+    message: 'Antecedência mínima de 120 minutos não respeitada.',
+  }
+  const inThePast = { code: 'IN_THE_PAST', message: 'Horário já passou.' }
+
+  it('API-CA-03: a Ana no sábado 06/03 às 09:00 está fora do expediente', () => {
+    expect(refusal('2027-03-06', '09:00')).toEqual(outsideWorkingHours)
+  })
+
+  it('API-CA-06: 09/03 às 10:00 é recusado pelo Recesso', () => {
+    expect(refusal('2027-03-09', '10:00')).toEqual({
+      code: 'CLINIC_BLOCKED',
+      message: 'Data indisponível: Recesso.',
+    })
+  })
+
+  it('API-CA-07: 10/03 às 14:30 e às 15:30 é recusado pela Reunião', () => {
+    const meeting = {
+      code: 'CLINIC_BLOCKED',
+      message: 'Horário indisponível: Reunião.',
+    }
+
+    expect(refusal('2027-03-10', '14:30')).toEqual(meeting)
+    expect(refusal('2027-03-10', '15:30')).toEqual(meeting)
+  })
+
+  it('API-CA-08: 12/03 às 10:00 é recusado pelo Exame da Ana', () => {
+    const professional = ana({
+      from: '2027-03-12',
+      to: '2027-03-12',
+      start: '10:15',
+      end: '11:00',
+      reason: 'Exame',
+    })
+
+    expect(refusal('2027-03-12', '10:00', context({ professional }))).toEqual({
+      code: 'PROFESSIONAL_BLOCKED',
+      message: 'Horário indisponível: Exame.',
+    })
+  })
+
+  it('API-CA-11: a Ana em 11/03 às 09:00 é recusada pelo Congresso', () => {
+    expect(refusal('2027-03-11', '09:00')).toEqual({
+      code: 'PROFESSIONAL_BLOCKED',
+      message: 'Data indisponível: Congresso.',
+    })
+  })
+
+  it('API-CA-16: 07:00, igual a agora, é cedo demais', () => {
+    expect(refusal('2027-03-01', '07:00')).toEqual(tooSoon)
+  })
+
+  it('API-CA-18: 01/03 às 06:59 e 26/02 às 09:00 já passaram', () => {
+    expect(refusal('2027-03-01', '06:59')).toEqual(inThePast)
+    expect(refusal('2027-02-26', '09:00')).toEqual(inThePast)
+  })
+
+  it('API-CA-19: 03/05 às 08:00 está além do horizonte, que vai até 30/04', () => {
+    expect(refusal('2027-05-03', '08:00')).toEqual({
+      code: 'BEYOND_HORIZON',
+      message:
+        'Fora do horizonte de agendamento: só é possível marcar até 30/04/2027.',
+    })
+  })
 })
