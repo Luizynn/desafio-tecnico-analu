@@ -55,37 +55,37 @@
 
 ## Fase B2 · Domínio (obrigatório)
 
-- [ ] **B2-T1** · testes · `test: relógio de parede, calendário e sobreposição`
+- [x] **B2-T1** · testes · `test: relógio de parede, calendário e sobreposição`
   - Arquivos: `test/domain/clinic-time.test.ts`, `test/domain/interval.test.ts`
   - Pronto quando: cobre instante para parede e o inverso em `America/Sao_Paulo`, formatação com offset, soma de dias, dia da semana, data real (`2027-02-30` inválida), tamanho do período e intervalos `[início, fim)` encostados e sobrepostos
   - Critérios: API-CA-20; base para API-CA-25 e API-CA-26
   - Decisões: API-D-03, API-D-06, API-D-12
-- [ ] **B2-T2** · engenheiro · `feat: tempo da clínica e intervalos no domínio`
+- [x] **B2-T2** · engenheiro · `feat: tempo da clínica e intervalos no domínio`
   - Arquivos: `src/domain/clinic-time.ts`, `src/domain/interval.ts`
   - Pronto quando: testes do B2-T1 passam com `Intl`, sem biblioteca de datas; a conversão de parede para instante já prevê o retorno "não existe" (usado na fase B6)
   - Critérios: API-CA-20
   - Decisões: API-D-03, API-D-06, API-D-12, API-D-18
-- [ ] **B2-T3** · testes · `test: expediente, grade e bloqueios`
+- [x] **B2-T3** · testes · `test: expediente, grade e bloqueios`
   - Arquivos: `test/domain/working-hours.test.ts`, `test/domain/slot-grid.test.ts`, `test/domain/blocks.test.ts`, `test/support/fixtures.ts`
   - Pronto quando: clínica de teste, Ana e Bruno viram fixtures; almoço, fim do expediente, dia sem atendimento, grade de 30 e 45 minutos e bloqueios (dia inteiro, trecho, vários dias, cruzando o almoço, só do profissional, dados inválidos) falham por falta da regra
   - Critérios: API-CA-01, 02, 03, 04, 06, 07, 08, 09, 10, 11
   - Decisões: API-D-06, API-D-07, API-D-10
-- [ ] **B2-T4** · engenheiro · `feat: regras de expediente, grade e bloqueios`
+- [x] **B2-T4** · engenheiro · `feat: regras de expediente, grade e bloqueios`
   - Arquivos: `src/domain/entities.ts`, `src/domain/working-hours.ts`, `src/domain/slot-grid.ts`, `src/domain/blocks.ts`
   - Pronto quando: testes do B2-T3 passam; a grade é separada do filtro de regras; há uma só função de sobreposição
   - Critérios: API-CA-01 a API-CA-04, API-CA-06 a API-CA-11
   - Decisões: API-D-06, API-D-07, API-D-10
-- [ ] **B2-T5** · testes · `test: antecedência, horizonte, conflito e ordem dos motivos`
+- [x] **B2-T5** · testes · `test: antecedência, horizonte, conflito e ordem dos motivos`
   - Arquivos: `test/domain/availability.test.ts`, `test/domain/rejection.test.ts`
   - Pronto quando: cobre fronteiras exatas com `now` fixo, passado, último dia do horizonte perto da meia-noite, início fora da grade, consulta marcada, fora da grade, cancelada e de outro profissional, o primeiro motivo, o desempate entre bloqueios, o texto exato de cada motivo e a coerência entre slots gerados e conferência de "livre"
   - Critérios: API-CA-05, 12 a 19, 21, 22
   - Decisões: API-D-07, 08, 09, 11, 16
-- [ ] **B2-T6** · engenheiro · `feat: motor de disponibilidade e motivos de recusa`
+- [x] **B2-T6** · engenheiro · `feat: motor de disponibilidade e motivos de recusa`
   - Arquivos: `src/domain/availability.ts`, `src/domain/rejection.ts`
   - Pronto quando: testes do B2-T5 passam; uma única função confere "livre" para o `GET` e o `POST`; ela recebe `now` e devolve todos os motivos na ordem da API-D-16; o texto em português é montado num lugar só
   - Critérios: API-CA-05, 12 a 19, 21, 22
   - Decisões: API-D-08, 09, 11, 16 e API-D-22 (lista completa de motivos)
-- [ ] **B2-T7** · qa-pr · revisão da fase B2
+- [x] **B2-T7** · qa-pr · revisão da fase B2
   - Arquivos: diff da fase
   - Pronto quando: testes do domínio passam sem `DATABASE_URL`, com `TZ=UTC` e `TZ=Asia/Tokyo`, e não há achado bloqueante
 

@@ -10,7 +10,7 @@
     "test:tz": "TZ=Asia/Tokyo bun test",
     "typecheck": "tsc --noEmit",
     "db:generate": "bun --bun drizzle-kit generate",
-    "db:migrate": "bun --bun drizzle-kit migrate",
+    "db:migrate": "bun scripts/migrate.ts",
     "db:seed": "echo O seed fictício ainda não existe: chega com as tarefas B3-T6 e B3-T7. && exit 1"
   },
   "dependencies": {
