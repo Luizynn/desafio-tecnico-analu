@@ -1,0 +1,594 @@
+/**
+ * Contrato dos repositórios (B3-T1): a mesma suíte roda no adaptador em memória
+ * e no Postgres. API-CA-40 e API-CA-43; API-D-02, 04, 15 e 17.
+ *
+ * CONTRATO (para a B3-T2 e a B3-T3)
+ *
+ * Tipos: src/application/ports/repositories.ts
+ *   ClinicRepository        findById(id): Promise<Clinic | null>
+ *   ProfessionalRepository  findById(id): Promise<ProfessionalRecord | null>
+ *   AppointmentRepository
+ *     findById(id): Promise<Appointment | null>
+ *     listByProfessional(professionalId, period): Promise<Appointment[]>
+ *     create(NewAppointment): Promise<Appointment>
+ *     cancel(id, { cancelledAt, reason }): Promise<Appointment | null>
+ *   Repositories            { clinics, professionals, appointments }
+ *   ProfessionalRecord      Professional do domínio + clinicId
+ *   Appointment             id, professionalId, patientName, start, end (Date),
+ *                           durationMinutes, serviceId (string | null), status,
+ *                           cancelledAt (Date | null),
+ *                           cancellationReason (string | null)
+ *   NewAppointment          Appointment sem id, status, cancelledAt e
+ *                           cancellationReason
+ * Erro:     src/application/errors.ts, AppointmentConflictError
+ * Fábricas: createMemoryRepositories(seed: { clinics, professionals })
+ *             em src/adapters/outbound/memory/index.ts
+ *           createPostgresRepositories(db: Database)
+ *             em src/adapters/outbound/postgres/repositories/index.ts
+ *
+ * COMPORTAMENTO
+ *
+ * Ids
+ *   - Id que não existe ou que não está no formato 8-4-4-4-12 (inclusive sem
+ *     hífens ou entre chaves, que o Postgres aceitaria) é "não encontrado":
+ *     null nos findById e no cancel, [] no listByProfessional. Nunca lança.
+ *
+ * Clínica e profissional
+ *   - Clinic.blocks: só os bloqueios da clínica (professional_id nulo) dela.
+ *   - Professional.blocks: só os do próprio profissional.
+ *   - Horas em 'HH:MM', datas em 'YYYY-MM-DD'. Bloqueio de dia inteiro não tem
+ *     start nem end (ausentes ou undefined, nunca null).
+ *   - workingHours usa os nomes dos dias; os intervalos de um dia vêm em ordem
+ *     de início. Dia sem atendimento: chave ausente ou lista vazia.
+ *   - A ordem dos bloqueios é livre.
+ *
+ * Consultas
+ *   - listByProfessional devolve as do profissional que se sobrepõem a
+ *     [period.start, period.end), em ordem de início, inclusive canceladas.
+ *     A que termina em period.start ou começa em period.end fica de fora.
+ *   - create gera um id UUID, grava como 'scheduled' com cancelledAt e
+ *     cancellationReason nulos e devolve a consulta gravada.
+ *   - create sobre consulta 'scheduled' do mesmo profissional, com intervalos
+ *     [start, end) sobrepostos, rejeita com AppointmentConflictError e não
+ *     grava nada. Cancelada não conta; encostar não conflita.
+ *   - cancel muda 'scheduled' para 'cancelled', grava cancelledAt e
+ *     cancellationReason = reason e devolve a consulta. Se já estava
+ *     cancelada, devolve-a sem mudar nada. Id não encontrado: null.
+ *   - O que entra e o que sai são cópias: alterar o objeto depois não altera o
+ *     que está gravado.
+ */
+import { beforeEach, describe, expect, it } from 'bun:test'
+import { AppointmentConflictError } from '../../../src/application/errors'
+import type {
+  Appointment,
+  NewAppointment,
+  ProfessionalRecord,
+  Repositories,
+} from '../../../src/application/ports/repositories'
+import type { Clinic, WorkingHours } from '../../../src/domain/entities'
+
+export const CLINIC = '11111111-1111-4111-8111-111111111111'
+export const OTHER_CLINIC = '44444444-4444-4444-8444-444444444444'
+export const ANA = '22222222-2222-4222-8222-222222222222'
+export const BRUNO = '33333333-3333-4333-8333-333333333333'
+const UNKNOWN = '99999999-9999-4999-8999-999999999999'
+
+export interface ContractSeed {
+  clinics: Clinic[]
+  professionals: ProfessionalRecord[]
+}
+
+/** Devolve repositórios sobre um armazenamento que só tem o `seed`. */
+export type RepositoryFactory = (seed: ContractSeed) => Promise<Repositories>
+
+export function contractSeed(): ContractSeed {
+  const weekday = () => [
+    { start: '08:00', end: '12:00' },
+    { start: '14:00', end: '18:00' },
+  ]
+  return {
+    clinics: [
+      {
+        id: CLINIC,
+        name: 'Clínica Teste',
+        timeZone: 'America/Sao_Paulo',
+        minNoticeMinutes: 120,
+        horizonDays: 60,
+        blocks: [
+          { from: '2027-03-08', to: '2027-03-09', reason: 'Recesso' },
+          {
+            from: '2027-03-10',
+            to: '2027-03-10',
+            start: '14:00',
+            end: '16:00',
+            reason: 'Reunião',
+          },
+        ],
+      },
+      {
+        id: OTHER_CLINIC,
+        name: 'Outra Clínica Teste',
+        timeZone: 'America/Manaus',
+        minNoticeMinutes: 60,
+        horizonDays: 30,
+        blocks: [
+          { from: '2027-03-12', to: '2027-03-12', reason: 'Dedetização' },
+        ],
+      },
+    ],
+    professionals: [
+      {
+        id: ANA,
+        clinicId: CLINIC,
+        name: 'Ana Teste',
+        durationMinutes: 30,
+        workingHours: {
+          monday: weekday(),
+          tuesday: weekday(),
+          wednesday: weekday(),
+          thursday: weekday(),
+          friday: weekday(),
+        },
+        blocks: [{ from: '2027-03-11', to: '2027-03-11', reason: 'Congresso' }],
+      },
+      {
+        id: BRUNO,
+        clinicId: CLINIC,
+        name: 'Bruno Teste',
+        durationMinutes: 45,
+        // Domingo e sábado são as pontas da numeração do banco (0 e 6).
+        workingHours: {
+          sunday: [{ start: '09:15', end: '11:45' }],
+          saturday: [{ start: '10:00', end: '15:00' }],
+        },
+        blocks: [],
+      },
+    ],
+  }
+}
+
+/** Instante no relógio de São Paulo, em 2027-03-02 salvo outra data. */
+function instant(time: string, date = '2027-03-02'): Date {
+  return new Date(`${date}T${time}:00-03:00`)
+}
+
+function newAppointment(
+  from = '09:00',
+  to = '09:30',
+  overrides: Partial<NewAppointment> = {},
+): NewAppointment {
+  const start = instant(from)
+  const end = instant(to)
+  return {
+    professionalId: ANA,
+    patientName: 'Paciente Teste',
+    start,
+    end,
+    durationMinutes: (end.getTime() - start.getTime()) / 60_000,
+    serviceId: null,
+    ...overrides,
+  }
+}
+
+const wholeDay = () => ({
+  start: instant('00:00'),
+  end: instant('00:00', '2027-03-03'),
+})
+
+const cancellation = () => ({
+  cancelledAt: new Date('2027-03-01T15:00:00.000Z'),
+  reason: 'Paciente pediu para desmarcar',
+})
+
+const MALFORMED_IDS: [string, (id: string) => string][] = [
+  ['um texto qualquer', () => 'abc'],
+  ['vazio', () => ''],
+  ['um UUID incompleto', (id) => id.slice(0, -1)],
+  ['o UUID sem hífens', (id) => id.replaceAll('-', '')],
+  ['o UUID entre chaves', (id) => `{${id}}`],
+]
+
+/** Os sete dias, para "chave ausente" e "lista vazia" valerem o mesmo. */
+function allWeekdays(hours: WorkingHours) {
+  return {
+    sunday: [],
+    monday: [],
+    tuesday: [],
+    wednesday: [],
+    thursday: [],
+    friday: [],
+    saturday: [],
+    ...hours,
+  }
+}
+
+const byReason = <T extends { reason: string }>(blocks: readonly T[]) =>
+  [...blocks].sort((a, b) => a.reason.localeCompare(b.reason))
+
+export function repositoryContract(
+  createRepositories: RepositoryFactory,
+): void {
+  let repositories: Repositories
+
+  beforeEach(async () => {
+    repositories = await createRepositories(contractSeed())
+  })
+
+  const listIds = async (professionalId = ANA, period = wholeDay()) =>
+    (
+      await repositories.appointments.listByProfessional(professionalId, period)
+    ).map((appointment) => appointment.id)
+
+  describe('clínica', () => {
+    it.each(contractSeed().clinics)(
+      'devolve $name por id, só com os bloqueios dela',
+      async (expected) => {
+        const clinic = await repositories.clinics.findById(expected.id)
+
+        expect(clinic).toMatchObject({
+          id: expected.id,
+          name: expected.name,
+          timeZone: expected.timeZone,
+          minNoticeMinutes: expected.minNoticeMinutes,
+          horizonDays: expected.horizonDays,
+        })
+        expect(byReason(clinic!.blocks)).toEqual(byReason(expected.blocks))
+      },
+    )
+
+    it('devolve null para uma clínica que não existe', async () => {
+      expect(await repositories.clinics.findById(UNKNOWN)).toBeNull()
+    })
+
+    it.each(MALFORMED_IDS)(
+      'trata como não encontrada quando o id é %s',
+      async (_case, malform) => {
+        expect(await repositories.clinics.findById(malform(CLINIC))).toBeNull()
+      },
+    )
+  })
+
+  describe('profissional', () => {
+    it.each(contractSeed().professionals)(
+      'devolve $name por id, com a clínica e a duração',
+      async (expected) => {
+        const professional = await repositories.professionals.findById(
+          expected.id,
+        )
+
+        expect(professional).toMatchObject({
+          id: expected.id,
+          clinicId: expected.clinicId,
+          name: expected.name,
+          durationMinutes: expected.durationMinutes,
+        })
+      },
+    )
+
+    it.each(contractSeed().professionals)(
+      'devolve o expediente de $name por nome de dia, em HH:MM e em ordem',
+      async (expected) => {
+        const professional = await repositories.professionals.findById(
+          expected.id,
+        )
+
+        expect(allWeekdays(professional!.workingHours)).toEqual(
+          allWeekdays(expected.workingHours),
+        )
+      },
+    )
+
+    it.each(contractSeed().professionals)(
+      'devolve só os bloqueios próprios de $name',
+      async (expected) => {
+        const professional = await repositories.professionals.findById(
+          expected.id,
+        )
+
+        expect(professional!.blocks).toEqual([...expected.blocks])
+      },
+    )
+
+    it('devolve null para um profissional que não existe', async () => {
+      expect(await repositories.professionals.findById(UNKNOWN)).toBeNull()
+    })
+
+    it.each(MALFORMED_IDS)(
+      'trata como não encontrado quando o id é %s',
+      async (_case, malform) => {
+        expect(
+          await repositories.professionals.findById(malform(ANA)),
+        ).toBeNull()
+      },
+    )
+  })
+
+  describe('gravar e buscar consulta', () => {
+    it('devolve a consulta gravada como marcada e com id UUID', async () => {
+      const data = newAppointment()
+
+      const created = await repositories.appointments.create(data)
+
+      expect(created).toEqual({
+        ...data,
+        id: expect.stringMatching(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+        ),
+        status: 'scheduled',
+        cancelledAt: null,
+        cancellationReason: null,
+      })
+    })
+
+    it('encontra por id a consulta gravada', async () => {
+      const created = await repositories.appointments.create(newAppointment())
+
+      expect(await repositories.appointments.findById(created.id)).toEqual(
+        created,
+      )
+    })
+
+    it('devolve null para uma consulta que não existe', async () => {
+      expect(await repositories.appointments.findById(UNKNOWN)).toBeNull()
+    })
+
+    it.each(MALFORMED_IDS)(
+      'trata como não encontrada quando o id é %s',
+      async (_case, malform) => {
+        const created = await repositories.appointments.create(newAppointment())
+
+        expect(
+          await repositories.appointments.findById(malform(created.id)),
+        ).toBeNull()
+      },
+    )
+
+    it('alterar os objetos de entrada e de saída não altera o gravado', async () => {
+      const data = newAppointment()
+      const created = await repositories.appointments.create(data)
+      const id = created.id
+
+      data.start.setTime(0)
+      created.end.setTime(0)
+      created.patientName = 'Outro Nome'
+      const found = await repositories.appointments.findById(id)
+      found!.status = 'cancelled'
+
+      expect(await repositories.appointments.findById(id)).toMatchObject({
+        patientName: 'Paciente Teste',
+        start: instant('09:00'),
+        end: instant('09:30'),
+        status: 'scheduled',
+      })
+    })
+  })
+
+  describe('listar consultas de um período', () => {
+    const period = () => ({ start: instant('09:00'), end: instant('12:00') })
+
+    it.each([
+      ['começa antes e termina dentro', '08:45', '09:15'],
+      ['está toda dentro', '10:00', '10:30'],
+      ['começa dentro e termina depois', '11:45', '12:15'],
+      ['cobre o período inteiro', '08:00', '13:00'],
+      ['é exatamente o período', '09:00', '12:00'],
+    ])('inclui a consulta que %s', async (_case, from, to) => {
+      const { id } = await repositories.appointments.create(
+        newAppointment(from, to),
+      )
+
+      expect(await listIds(ANA, period())).toEqual([id])
+    })
+
+    it.each([
+      ['termina antes', '08:00', '08:30'],
+      ['termina quando ele começa', '08:30', '09:00'],
+      ['começa quando ele termina', '12:00', '12:30'],
+      ['começa depois', '14:00', '14:30'],
+    ])('deixa de fora a consulta que %s', async (_case, from, to) => {
+      await repositories.appointments.create(newAppointment(from, to))
+
+      expect(await listIds(ANA, period())).toEqual([])
+    })
+
+    it('ordena por início, qualquer que seja a ordem de gravação', async () => {
+      const late = await repositories.appointments.create(
+        newAppointment('11:00', '11:30'),
+      )
+      const early = await repositories.appointments.create(
+        newAppointment('09:00', '09:30'),
+      )
+      const middle = await repositories.appointments.create(
+        newAppointment('10:00', '10:30'),
+      )
+
+      expect(await listIds()).toEqual([early.id, middle.id, late.id])
+    })
+
+    it('inclui a cancelada, com o status e o motivo', async () => {
+      const { id } = await repositories.appointments.create(newAppointment())
+      await repositories.appointments.cancel(id, cancellation())
+
+      const listed = await repositories.appointments.listByProfessional(
+        ANA,
+        wholeDay(),
+      )
+
+      expect(listed).toEqual([
+        expect.objectContaining({
+          id,
+          status: 'cancelled',
+          cancelledAt: cancellation().cancelledAt,
+          cancellationReason: cancellation().reason,
+        }),
+      ])
+    })
+
+    it('não traz consulta de outro profissional', async () => {
+      await repositories.appointments.create(
+        newAppointment('09:00', '09:45', { professionalId: BRUNO }),
+      )
+
+      expect(await listIds(ANA)).toEqual([])
+    })
+
+    it.each([['um UUID que não existe', () => UNKNOWN], ...MALFORMED_IDS])(
+      'devolve lista vazia quando o profissional é %s',
+      async (_case, malform) => {
+        await repositories.appointments.create(newAppointment())
+
+        expect(await listIds(malform(ANA))).toEqual([])
+      },
+    )
+  })
+
+  describe('marcação dupla', () => {
+    let first: Appointment
+
+    beforeEach(async () => {
+      first = await repositories.appointments.create(newAppointment())
+    })
+
+    it.each([
+      ['o mesmo horário', '09:00', '09:30'],
+      ['início antes e fim no meio', '08:45', '09:15'],
+      ['início no meio e fim depois', '09:15', '09:45'],
+      ['um intervalo dentro do outro', '09:10', '09:20'],
+      ['um intervalo que cobre o outro', '08:30', '10:00'],
+    ])(
+      'recusa com AppointmentConflictError quando há %s',
+      async (_case, from, to) => {
+        await expect(
+          repositories.appointments.create(newAppointment(from, to)),
+        ).rejects.toBeInstanceOf(AppointmentConflictError)
+      },
+    )
+
+    it('não grava a consulta recusada', async () => {
+      await expect(
+        repositories.appointments.create(newAppointment('09:15', '09:45')),
+      ).rejects.toBeInstanceOf(AppointmentConflictError)
+
+      expect(await listIds()).toEqual([first.id])
+    })
+
+    it.each([
+      ['começa quando a outra termina', '09:30', '10:00'],
+      ['termina quando a outra começa', '08:30', '09:00'],
+    ])('aceita a consulta que %s', async (_case, from, to) => {
+      const second = await repositories.appointments.create(
+        newAppointment(from, to),
+      )
+
+      expect(await listIds()).toHaveLength(2)
+      expect(await listIds()).toContain(second.id)
+    })
+
+    it('aceita o mesmo horário para outro profissional', async () => {
+      await expect(
+        repositories.appointments.create(
+          newAppointment('09:00', '09:30', { professionalId: BRUNO }),
+        ),
+      ).resolves.toMatchObject({ professionalId: BRUNO, status: 'scheduled' })
+    })
+
+    it('aceita nova consulta no horário de uma cancelada', async () => {
+      await repositories.appointments.cancel(first.id, cancellation())
+
+      const second = await repositories.appointments.create(newAppointment())
+
+      expect(second).toMatchObject({ status: 'scheduled' })
+      expect(second.id).not.toBe(first.id)
+    })
+  })
+
+  describe('cancelar', () => {
+    let created: Appointment
+
+    beforeEach(async () => {
+      created = await repositories.appointments.create(newAppointment())
+    })
+
+    const later = () => ({
+      cancelledAt: new Date('2027-03-01T18:00:00.000Z'),
+      reason: 'Outro motivo',
+    })
+
+    it('muda o status e grava o instante e o motivo', async () => {
+      const cancelled = await repositories.appointments.cancel(
+        created.id,
+        cancellation(),
+      )
+
+      const expected = {
+        ...created,
+        status: 'cancelled' as const,
+        cancelledAt: cancellation().cancelledAt,
+        cancellationReason: cancellation().reason,
+      }
+      expect(cancelled).toEqual(expected)
+      expect(await repositories.appointments.findById(created.id)).toEqual(
+        expected,
+      )
+    })
+
+    it('cancelar de novo devolve a já cancelada, com o primeiro instante e motivo', async () => {
+      const first = await repositories.appointments.cancel(
+        created.id,
+        cancellation(),
+      )
+
+      const second = await repositories.appointments.cancel(created.id, later())
+
+      expect(second).toEqual(first)
+      expect(second).toMatchObject({
+        cancelledAt: cancellation().cancelledAt,
+        cancellationReason: cancellation().reason,
+      })
+      expect(await repositories.appointments.findById(created.id)).toEqual(
+        first,
+      )
+    })
+
+    it('dois cancelamentos simultâneos devolvem o mesmo instante e motivo', async () => {
+      const [a, b] = await Promise.all([
+        repositories.appointments.cancel(created.id, cancellation()),
+        repositories.appointments.cancel(created.id, later()),
+      ])
+
+      expect(a).toEqual(b)
+      expect(await repositories.appointments.findById(created.id)).toEqual(a)
+    })
+
+    it('não mexe nas outras consultas', async () => {
+      const other = await repositories.appointments.create(
+        newAppointment('10:00', '10:30'),
+      )
+
+      await repositories.appointments.cancel(created.id, cancellation())
+
+      expect(await repositories.appointments.findById(other.id)).toEqual(other)
+    })
+
+    it('devolve null para uma consulta que não existe', async () => {
+      expect(
+        await repositories.appointments.cancel(UNKNOWN, cancellation()),
+      ).toBeNull()
+    })
+
+    it.each(MALFORMED_IDS)(
+      'devolve null e não cancela quando o id é %s',
+      async (_case, malform) => {
+        const result = await repositories.appointments.cancel(
+          malform(created.id),
+          cancellation(),
+        )
+
+        expect(result).toBeNull()
+        expect(
+          await repositories.appointments.findById(created.id),
+        ).toMatchObject({ status: 'scheduled' })
+      },
+    )
+  })
+}
