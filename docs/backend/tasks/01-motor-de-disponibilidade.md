@@ -91,42 +91,42 @@
 
 ## Fase B3 · Casos de uso e adapters (obrigatório)
 
-- [ ] **B3-T1** · testes · `test: contrato dos repositórios`
+- [x] **B3-T1** · testes · `test: contrato dos repositórios`
   - Arquivos: `test/adapters/outbound/repository-contract.ts`, `test/adapters/outbound/memory/repositories.test.ts`, `test/adapters/outbound/postgres/repositories.test.ts`
   - Pronto quando: a mesma suíte roda nos dois adaptadores: buscar clínica e profissional (inclusive id mal formado), listar consultas de um período, gravar, recusar sobreposição com erro de conflito tipado, cancelar só se `scheduled`
   - Critérios: API-CA-40, API-CA-43
   - Decisões: API-D-02, 04, 15, 17
-- [ ] **B3-T2** · engenheiro · `feat: portas e repositórios em memória`
+- [x] **B3-T2** · engenheiro · `feat: portas e repositórios em memória`
   - Arquivos: `src/application/ports/`, `src/adapters/outbound/memory/`
   - Pronto quando: a suíte de contrato passa em memória; o adaptador imita a constraint
   - Critérios: API-CA-42, API-CA-43
   - Decisões: API-D-02, 04, 17
-- [ ] **B3-T3** · engenheiro · `feat: repositórios Postgres com Drizzle`
+- [x] **B3-T3** · engenheiro · `feat: repositórios Postgres com Drizzle`
   - Arquivos: `src/adapters/outbound/postgres/repositories/`
   - Pronto quando: a suíte de contrato passa no Postgres; `23P01` vira o erro de conflito tipado (conferir o `cause`, caso o Drizzle embrulhe o erro)
   - Critérios: API-CA-40, API-CA-43
   - Decisões: API-D-03, 04, 17
-- [ ] **B3-T4** · testes · `test: casos de uso de consultar, marcar e cancelar`
+- [x] **B3-T4** · testes · `test: casos de uso de consultar, marcar e cancelar`
   - Arquivos: `test/application/get-availability.test.ts`, `test/application/book-appointment.test.ts`, `test/application/cancel-appointment.test.ts`
   - Pronto quando: com memória e relógio fixo, cobre profissional e consulta não encontrados, dias vazios, recusa sem gravar, conflito vindo do repositório virando `SLOT_TAKEN`, cancelada liberando o horário, cancelamento idempotente (o primeiro motivo fica) e de consulta passada
   - Critérios: API-CA-05, 15, 18, 22, 27, 32, 34, 35, 36, 37, 42
   - Decisões: API-D-04, 11, 15, 17
-- [ ] **B3-T5** · engenheiro · `feat: casos de uso de disponibilidade, marcação e cancelamento`
+- [x] **B3-T5** · engenheiro · `feat: casos de uso de disponibilidade, marcação e cancelamento`
   - Arquivos: `src/application/get-availability.ts`, `src/application/book-appointment.ts`, `src/application/cancel-appointment.ts`
   - Pronto quando: testes do B3-T4 passam; os resultados são tipados (sem HTTP) e o relógio entra pela porta
   - Critérios: os do B3-T4
   - Decisões: API-D-02, 04, 11, 17
-- [ ] **B3-T6** · testes · `test: seed fictício e semana de demonstração`
+- [x] **B3-T6** · testes · `test: seed fictício e semana de demonstração`
   - Arquivos: `test/adapters/outbound/postgres/seed.test.ts`
   - Pronto quando: roda o seed duas vezes, confere ids e dados da API-D-19 sem duplicar, e confere pelo caso de uso as contagens da semana com relógio em `2027-02-26T09:00:00-03:00`
   - Critérios: API-CA-39, API-CA-41
   - Decisões: API-D-19, API-D-20
-- [ ] **B3-T7** · engenheiro · `feat: seed da clínica e dos dois profissionais`
+- [x] **B3-T7** · engenheiro · `feat: seed da clínica e dos dois profissionais`
   - Arquivos: `src/adapters/outbound/postgres/seed.ts`, `package.json`
   - Pronto quando: testes do B3-T6 passam e o script de seed roda em banco recém-migrado
   - Critérios: API-CA-39, API-CA-41
   - Decisões: API-D-19
-- [ ] **B3-T8** · qa-pr · revisão da fase B3
+- [x] **B3-T8** · qa-pr · revisão da fase B3
   - Arquivos: diff da fase
   - Pronto quando: contrato verde nos dois adaptadores, `domain` e `application` passam sem Postgres, seed só com dados fictícios e sem achado bloqueante
 

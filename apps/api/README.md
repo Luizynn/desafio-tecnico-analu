@@ -1,6 +1,6 @@
 # API: motor de disponibilidade de agenda
 
-Backend do monorepo, para o desafio [Motor de disponibilidade de agenda](https://github.com/analu-hq/jobs/blob/main/desafios/disponibilidade-agenda.md) da Analu. Em construção: a fase B1 (fundação) está pronta, com `GET /health`, o relógio injetado, o Postgres e a trava contra marcação dupla no banco. A fase B2 também: as regras de disponibilidade ficam em `src/domain/` como funções puras, testadas sem banco. Os casos de uso e as rotas chegam nas fases B3 e B4 (`docs/backend/tasks/01-motor-de-disponibilidade.md`).
+Backend do monorepo, para o desafio [Motor de disponibilidade de agenda](https://github.com/analu-hq/jobs/blob/main/desafios/disponibilidade-agenda.md) da Analu. Em construção: a fase B1 (fundação) está pronta, com `GET /health`, o relógio injetado, o Postgres e a trava contra marcação dupla no banco. A fase B2 também: as regras de disponibilidade ficam em `src/domain/` como funções puras, testadas sem banco. A B3 ligou essas regras aos repositórios (em memória e no Postgres), aos casos de uso de consultar, marcar e cancelar, e ao seed fictício. As rotas HTTP chegam na fase B4 (`docs/backend/tasks/01-motor-de-disponibilidade.md`).
 
 ## Stack
 
