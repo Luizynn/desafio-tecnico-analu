@@ -1,28 +1,60 @@
-/** Repositórios em memória (B3-T2). Ainda sem implementação. */
+/**
+ * Repositórios em memória (B3-T2), para os testes de aplicação rodarem sem
+ * Postgres. Seguem o mesmo contrato do adaptador Postgres (topo de
+ * test/adapters/outbound/repository-contract.ts), inclusive a constraint de
+ * marcação dupla.
+ */
 import type {
   ProfessionalRecord,
   Repositories,
 } from '../../../application/ports/repositories'
 import type { Clinic } from '../../../domain/entities'
+import { createMemoryAppointments } from './appointments'
+import { normalizeId, requireId } from './ids'
 
 export interface MemorySeed {
   clinics: readonly Clinic[]
   professionals: readonly ProfessionalRecord[]
 }
 
-async function notImplemented(): Promise<never> {
-  throw new Error('não implementado')
+/**
+ * Cada chamada cria um armazenamento novo e vazio de consultas. O seed é
+ * copiado: mudar o objeto passado depois não muda o que os repositórios
+ * devolvem.
+ */
+export function createMemoryRepositories(seed: MemorySeed): Repositories {
+  const clinics = new Map<string, Clinic>()
+  for (const clinic of seed.clinics) {
+    const id = requireId(clinic.id, 'clinic.id')
+    clinics.set(id, { ...structuredClone(clinic), id })
+  }
+
+  const professionals = new Map<string, ProfessionalRecord>()
+  for (const professional of seed.professionals) {
+    const id = requireId(professional.id, 'professional.id')
+    const clinicId = requireId(professional.clinicId, 'professional.clinicId')
+    if (!clinics.has(clinicId))
+      throw new Error(`Clínica não encontrada no seed: "${clinicId}"`)
+    professionals.set(id, { ...structuredClone(professional), id, clinicId })
+  }
+
+  return {
+    clinics: {
+      async findById(id) {
+        return findCopy(clinics, id)
+      },
+    },
+    professionals: {
+      async findById(id) {
+        return findCopy(professionals, id)
+      },
+    },
+    appointments: createMemoryAppointments((id) => professionals.has(id)),
+  }
 }
 
-export function createMemoryRepositories(_seed: MemorySeed): Repositories {
-  return {
-    clinics: { findById: notImplemented },
-    professionals: { findById: notImplemented },
-    appointments: {
-      findById: notImplemented,
-      listByProfessional: notImplemented,
-      create: notImplemented,
-      cancel: notImplemented,
-    },
-  }
+function findCopy<T>(items: ReadonlyMap<string, T>, id: string): T | null {
+  const normalized = normalizeId(id)
+  const item = normalized === null ? undefined : items.get(normalized)
+  return item === undefined ? null : structuredClone(item)
 }
