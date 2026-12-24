@@ -1,6 +1,6 @@
 # API: motor de disponibilidade de agenda
 
-Backend do monorepo, para o desafio [Motor de disponibilidade de agenda](https://github.com/analu-hq/jobs/blob/main/desafios/disponibilidade-agenda.md) da Analu. Em construção: a fase B1 (fundação) está pronta, com `GET /health`, o relógio injetado, o Postgres e a trava contra marcação dupla no banco. A fase B2 também: as regras de disponibilidade ficam em `src/domain/` como funções puras, testadas sem banco. Os casos de uso e as rotas chegam nas fases B3 e B4 (`docs/backend/tasks/01-motor-de-disponibilidade.md`).
+Backend do monorepo, para o desafio [Motor de disponibilidade de agenda](https://github.com/analu-hq/jobs/blob/main/desafios/disponibilidade-agenda.md) da Analu. Em construção: a fase B1 (fundação) está pronta, com `GET /health`, o relógio injetado, o Postgres e a trava contra marcação dupla no banco. A fase B2 também: as regras de disponibilidade ficam em `src/domain/` como funções puras, testadas sem banco. A B3 ligou essas regras aos repositórios (em memória e no Postgres), aos casos de uso de consultar, marcar e cancelar, e ao seed fictício. As rotas HTTP chegam na fase B4 (`docs/backend/tasks/01-motor-de-disponibilidade.md`).
 
 ## Stack
 
@@ -18,6 +18,7 @@ npm install
 cp apps/api/.env.example apps/api/.env   # DATABASE_URL, PORT e API_NOW (comentado)
 npm run db:up                            # sobe o Postgres e espera o healthcheck
 npm run db:migrate                       # aplica as migrações (explica o erro se não achar o banco)
+npm run db:seed                          # dados fictícios da API-D-19 (apaga as consultas da Ana e do Bruno)
 npm run dev:api                          # http://localhost:3001/health
 npm run test:api                         # todos os testes
 npm run test:api:tz                      # os mesmos com TZ=Asia/Tokyo

@@ -1,0 +1,158 @@
+/**
+ * Contrato dos repositórios no adaptador Postgres (API-CA-43) e instantes em
+ * UTC (API-CA-40). O seed vai em SQL cru, no formato do banco (`weekday` 0 a 6,
+ * `time`), para a tradução ao formato do domínio ser testada de verdade.
+ */
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import {
+  createDatabase,
+  type DatabaseConnection,
+} from '../../../../src/adapters/outbound/postgres/client'
+import { createPostgresRepositories } from '../../../../src/adapters/outbound/postgres/repositories'
+import type { Block, WorkingHours } from '../../../../src/domain/entities'
+import {
+  createTestDatabase,
+  describeWithDatabase,
+  type TestDatabase,
+} from '../../../support/database'
+import {
+  ANA,
+  contractSeed,
+  repositoryContract,
+  type ContractSeed,
+} from '../repository-contract'
+
+const WEEKDAY_NUMBERS: Record<keyof WorkingHours, number> = {
+  sunday: 0,
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+}
+
+describeWithDatabase('repositórios Postgres', () => {
+  let testDb: TestDatabase
+  let connection: DatabaseConnection
+
+  beforeAll(async () => {
+    testDb = await createTestDatabase()
+    connection = createDatabase(testDb.url)
+  }, 30_000)
+
+  afterAll(async () => {
+    await connection?.close()
+    await testDb?.drop()
+  }, 30_000)
+
+  async function reset(seed: ContractSeed) {
+    const { sql } = testDb
+    await sql`
+      TRUNCATE appointments, blocks, working_hours, professionals, clinics`
+
+    const insertBlock = (
+      block: Block,
+      clinicId: string,
+      professionalId: string | null,
+    ) => sql`
+      INSERT INTO blocks
+        (clinic_id, professional_id, from_date, to_date, start_time, end_time,
+         reason)
+      VALUES
+        (${clinicId}, ${professionalId}, ${block.from}, ${block.to},
+         ${block.start ?? null}, ${block.end ?? null}, ${block.reason})`
+
+    for (const clinic of seed.clinics) {
+      await sql`
+        INSERT INTO clinics
+          (id, name, time_zone, min_notice_minutes, horizon_days)
+        VALUES
+          (${clinic.id}, ${clinic.name}, ${clinic.timeZone},
+           ${clinic.minNoticeMinutes}, ${clinic.horizonDays})`
+      for (const block of clinic.blocks)
+        await insertBlock(block, clinic.id, null)
+    }
+
+    for (const professional of seed.professionals) {
+      await sql`
+        INSERT INTO professionals
+          (id, clinic_id, name, specialty, appointment_duration_minutes)
+        VALUES
+          (${professional.id}, ${professional.clinicId}, ${professional.name},
+           'Especialidade teste', ${professional.durationMinutes})`
+      for (const [day, periods] of Object.entries(professional.workingHours)) {
+        // De trás para a frente: a ordem certa tem de vir do repositório.
+        for (const period of [...periods].reverse())
+          await sql`
+            INSERT INTO working_hours
+              (professional_id, weekday, start_time, end_time)
+            VALUES
+              (${professional.id},
+               ${WEEKDAY_NUMBERS[day as keyof WorkingHours]},
+               ${period.start}, ${period.end})`
+      }
+      for (const block of professional.blocks)
+        await insertBlock(block, professional.clinicId, professional.id)
+    }
+  }
+
+  repositoryContract(async (seed) => {
+    await reset(seed)
+    return createPostgresRepositories(connection.db)
+  })
+
+  describe('instantes em UTC', () => {
+    const data = () => ({
+      professionalId: ANA,
+      patientName: 'Paciente Teste',
+      start: new Date('2027-03-02T09:00:00-03:00'),
+      end: new Date('2027-03-02T09:30:00-03:00'),
+      durationMinutes: 30,
+      serviceId: null,
+    })
+
+    it('grava o início e o fim como o instante em UTC', async () => {
+      await reset(contractSeed())
+      const repositories = createPostgresRepositories(connection.db)
+
+      const { id } = await repositories.appointments.create(data())
+
+      const rows = await testDb.sql<{ start_utc: string; end_utc: string }[]>`
+        SELECT to_char(start_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS start_utc,
+               to_char(end_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS end_utc
+        FROM appointments WHERE id = ${id}`
+      expect([...rows]).toEqual([
+        { start_utc: '2027-03-02 12:00', end_utc: '2027-03-02 12:30' },
+      ])
+    })
+
+    it.each(['Asia/Tokyo', 'America/New_York'])(
+      'lê o mesmo instante com o TimeZone da sessão em %s',
+      async (timeZone) => {
+        await reset(contractSeed())
+        const { id } = await createPostgresRepositories(
+          connection.db,
+        ).appointments.create(data())
+        // Vale para as sessões abertas depois: por isso a conexão nova.
+        const name = new URL(testDb.url).pathname.slice(1)
+        await testDb.sql.unsafe(
+          `ALTER DATABASE ${name} SET timezone TO '${timeZone}'`,
+        )
+        const session = createDatabase(testDb.url)
+
+        try {
+          const found = await createPostgresRepositories(
+            session.db,
+          ).appointments.findById(id)
+
+          expect(found?.start.toISOString()).toBe('2027-03-02T12:00:00.000Z')
+          expect(found?.end.toISOString()).toBe('2027-03-02T12:30:00.000Z')
+        } finally {
+          await session.close()
+          await testDb.sql.unsafe(`ALTER DATABASE ${name} RESET timezone`)
+        }
+      },
+    )
+  })
+})

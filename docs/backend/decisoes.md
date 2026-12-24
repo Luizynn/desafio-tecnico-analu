@@ -327,7 +327,7 @@ Termos usados aqui:
 
 - **Data:** 2026-12-22
 - **Situação:** Aprovada (2026-12-24)
-- **Decisão:** o seed cria os dados abaixo com ids fixos. Rodar o seed de novo apaga e recria esses mesmos registros (idempotente). Todos os nomes são inventados, os mesmos do front (`apps/web/data/seed.ts`), sem pessoa real (LGPD).
+- **Decisão:** o seed cria os dados abaixo com ids fixos. Rodar o seed de novo apaga e recria esses mesmos registros (idempotente). Todos os nomes são inventados, no mesmo estilo do front (`apps/web/data/seed.ts`), sem pessoa real (LGPD).
   1. **Clínica Exemplo** (`11111111-1111-4111-8111-111111111111`): fuso `America/Sao_Paulo`, antecedência de 120 minutos, horizonte de 90 dias.
      - Bloqueios: Carnaval de `2027-02-08` a `2027-02-10` (dia inteiro). Reunião geral em `2027-03-10`, das 14:00 às 16:00. Sexta-feira Santa em `2027-03-26`. Tiradentes em `2027-04-21`.
   2. **Dra. Ana Exemplo** (`22222222-2222-4222-8222-222222222222`), Clínica geral, consulta de 30 minutos.

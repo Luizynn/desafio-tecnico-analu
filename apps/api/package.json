@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "bun --bun drizzle-kit generate",
     "db:migrate": "bun scripts/migrate.ts",
-    "db:seed": "echo O seed fictício ainda não existe: chega com as tarefas B3-T6 e B3-T7. && exit 1"
+    "db:seed": "bun scripts/seed.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
