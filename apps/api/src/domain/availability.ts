@@ -90,9 +90,11 @@ export function checkAvailability(
     rejections.push({ code: 'OUTSIDE_WORKING_HOURS' })
 
   // `appointments` pode trazer canceladas e consultas de outro profissional.
+  // Só a cancelada libera o horário (API-D-24): confirmada, realizada e falta
+  // ocupam, como na exclusion constraint do banco.
   const taken = appointments.some(
     (appointment) =>
-      appointment.status === 'scheduled' &&
+      appointment.status !== 'cancelled' &&
       appointment.professionalId === professional.id &&
       overlaps(appointment, interval),
   )

@@ -31,24 +31,38 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import { OVERRIDABLE_REJECTION_CODES } from '../../../application/ports/repositories'
+import type { AppointmentStatus } from '../../../domain/availability'
 
-export const appointmentStatuses = ['scheduled', 'cancelled'] as const
+/** Os cinco status da consulta (API-D-24). */
+export const appointmentStatuses = [
+  'scheduled',
+  'confirmed',
+  'completed',
+  'no_show',
+  'cancelled',
+] as const satisfies readonly AppointmentStatus[]
+
+/**
+ * Lista de textos como literal SQL (`'a', 'b'`), para os CHECKs que o
+ * drizzle-kit escreve na migração e que não levam parâmetros. Só aceita
+ * códigos em letras minúsculas ou maiúsculas e `_`, então ir cru não abre
+ * brecha.
+ */
+function sqlTextList(values: readonly string[]): string {
+  for (const value of values) {
+    if (!/^[A-Za-z_]+$/.test(value))
+      throw new Error(`Valor inválido para o SQL: ${value}`)
+  }
+  return values.map((value) => `'${value}'`).join(', ')
+}
 
 /**
  * Os códigos que o encaixe pode ignorar como literal SQL
  * (`ARRAY['TOO_SOON', ...]::text[]`), gerado da mesma lista que a API usa.
- * Vai cru no SQL porque o drizzle-kit escreve o CHECK na migração e não sabe
- * levar parâmetros para lá; a checagem do formato garante que cru não abre
- * brecha.
  */
-const overridableCodesArray = (() => {
-  for (const code of OVERRIDABLE_REJECTION_CODES) {
-    if (!/^[A-Z_]+$/.test(code))
-      throw new Error(`Código de encaixe inválido para o SQL: ${code}`)
-  }
-  const literals = OVERRIDABLE_REJECTION_CODES.map((code) => `'${code}'`)
-  return sql.raw(`ARRAY[${literals.join(', ')}]::text[]`)
-})()
+const overridableCodesArray = sql.raw(
+  `ARRAY[${sqlTextList(OVERRIDABLE_REJECTION_CODES)}]::text[]`,
+)
 
 export const clinics = pgTable('clinics', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -196,6 +210,15 @@ export const appointments = pgTable(
     /** Motivo do cancelamento, obrigatório no `DELETE` (API-D-17, item 6). */
     cancellationReason: text('cancellation_reason'),
     /**
+     * O status que a consulta tinha ao ser cancelada (API-D-26, item 4), para
+     * o desfazer voltar a ele (API-D-28). Nulo em consulta não cancelada e
+     * na cancelada sem status anterior conhecido (de antes desta coluna ou
+     * gravada direto, como a do seed). Nunca sai na resposta.
+     */
+    statusBeforeCancel: text('status_before_cancel', {
+      enum: appointmentStatuses,
+    }),
+    /**
      * Encaixe (API-D-22): as três colunas são nulas juntas na consulta comum
      * e preenchidas juntas no encaixe. `overridden_rules` guarda os códigos
      * das regras ignoradas na ordem da API-D-16, e pode ser lista vazia.
@@ -216,7 +239,7 @@ export const appointments = pgTable(
     ),
     check(
       'appointments_status_check',
-      sql`${table.status} IN ('scheduled', 'cancelled')`,
+      sql`${table.status} IN (${sql.raw(sqlTextList(appointmentStatuses))})`,
     ),
     // `tstzrange` recusaria fim antes do início com um erro genérico, e com
     // início igual ao fim criaria um intervalo vazio que nunca conflita.
