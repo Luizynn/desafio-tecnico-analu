@@ -16,7 +16,8 @@ import { fitsWorkingHours } from './working-hours'
 
 const MINUTE_MS = 60_000
 
-export type AppointmentStatus = 'scheduled' | 'cancelled'
+export type AppointmentStatus =
+  'scheduled' | 'confirmed' | 'completed' | 'no_show' | 'cancelled'
 
 export interface BookedAppointment extends Interval {
   professionalId: string

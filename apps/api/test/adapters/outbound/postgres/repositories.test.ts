@@ -9,6 +9,7 @@ import {
   type DatabaseConnection,
 } from '../../../../src/adapters/outbound/postgres/client'
 import { createPostgresRepositories } from '../../../../src/adapters/outbound/postgres/repositories'
+import { AppointmentConflictError } from '../../../../src/application/errors'
 import type { Block, WorkingHours } from '../../../../src/domain/entities'
 import {
   createTestDatabase,
@@ -109,6 +110,34 @@ describeWithDatabase('repositórios Postgres', () => {
   repositoryContract(async (seed) => {
     await reset(seed)
     return createPostgresRepositories(connection.db)
+  })
+
+  describe('status que ocupam o horário (API-CA-52, API-D-24)', () => {
+    const data = () => ({
+      professionalId: ANA,
+      patientName: 'Paciente Teste',
+      start: new Date('2027-03-02T09:00:00-03:00'),
+      end: new Date('2027-03-02T09:30:00-03:00'),
+      durationMinutes: 30,
+      serviceId: null,
+      override: null,
+    })
+
+    it.each(['confirmed', 'completed', 'no_show'] as const)(
+      'lê a consulta %s e recusa outra no mesmo horário',
+      async (status) => {
+        await reset(contractSeed())
+        const { appointments } = createPostgresRepositories(connection.db)
+        const { id } = await appointments.create(data())
+        await testDb.sql`
+          UPDATE appointments SET status = ${status} WHERE id = ${id}`
+
+        expect((await appointments.findById(id))?.status).toBe(status)
+        await expect(appointments.create(data())).rejects.toBeInstanceOf(
+          AppointmentConflictError,
+        )
+      },
+    )
   })
 
   describe('colunas do encaixe (API-D-22)', () => {

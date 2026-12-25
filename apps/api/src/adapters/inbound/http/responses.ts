@@ -105,9 +105,12 @@ export const appointmentResponseSchema = z
       .string()
       .nullable()
       .meta({ description: 'Serviço da consulta; null quando não há.' }),
-    status: z.enum(['scheduled', 'cancelled']).meta({
-      description: 'scheduled (marcada) ou cancelled (cancelada).',
-    }),
+    status: z
+      .enum(['scheduled', 'confirmed', 'completed', 'no_show', 'cancelled'])
+      .meta({
+        description:
+          'scheduled (aguardando confirmação), confirmed (confirmada), completed (realizada), no_show (não compareceu) ou cancelled (cancelada).',
+      }),
     cancelledAt: clinicInstant('Quando a consulta foi cancelada.')
       .nullable()
       .meta({

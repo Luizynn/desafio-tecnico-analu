@@ -1,7 +1,8 @@
 /*
  * Contrato de `src/domain/availability.ts` (API-D-06 a API-D-11, API-D-16).
  *
- *   AppointmentStatus = 'scheduled' | 'cancelled'
+ *   AppointmentStatus = 'scheduled' | 'confirmed' | 'completed' | 'no_show' |
+ *                       'cancelled' (API-D-24)
  *   BookedAppointment = Interval & { professionalId: string; status }
  *   AvailabilityContext = { clinic: Clinic; professional: Professional;
  *                           appointments: readonly BookedAppointment[];
@@ -23,8 +24,8 @@
  *       CLINIC_BLOCKED e
  *       PROFESSIONAL_BLOCKED   os bloqueios devolvidos por `findBlocks`
  *       OUTSIDE_WORKING_HOURS  `fitsWorkingHours` é falso
- *       SLOT_TAKEN             sobrepõe (`overlaps`) uma consulta 'scheduled'
- *                              do mesmo professional.id
+ *       SLOT_TAKEN             sobrepõe (`overlaps`) uma consulta não
+ *                              'cancelled' do mesmo professional.id (API-D-24)
  *     `appointments` pode trazer canceladas e consultas de outro profissional:
  *     quem filtra é o domínio. Não exige início na grade (API-D-11).
  *
@@ -312,6 +313,32 @@ describe('conflito com consulta marcada', () => {
     expect(free(day, ctx)).toEqual(ANA_DAY)
     expect(codes(at(day, '09:00', 30), ctx)).toEqual([])
   })
+})
+
+describe('status que ocupam o horário (API-CA-52, API-D-24)', () => {
+  const day = '2027-03-02'
+
+  it.each(['confirmed', 'completed', 'no_show'] as const)(
+    'consulta %s recusa o mesmo horário',
+    (status) => {
+      const ctx = context({
+        appointments: [booked(ana(), day, '09:00', 30, status)],
+      })
+
+      expect(codes(at(day, '09:00', 30), ctx)).toEqual(['SLOT_TAKEN'])
+    },
+  )
+
+  it.each(['confirmed', 'completed', 'no_show'] as const)(
+    'consulta %s tira o horário da listagem',
+    (status) => {
+      const ctx = context({
+        appointments: [booked(ana(), day, '09:00', 30, status)],
+      })
+
+      expect(free(day, ctx)).toEqual(without('09:00'))
+    },
+  )
 })
 
 describe('início fora da grade (API-D-11)', () => {
