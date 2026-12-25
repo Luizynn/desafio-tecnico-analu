@@ -141,8 +141,28 @@ export function createMemoryAppointments({
       return structuredClone(moved)
     },
 
-    async undoCancellation() {
-      throw new Error('Não implementado (I5-T2).')
+    async undoCancellation(id) {
+      const stored = find(id)
+      if (!stored || stored.status !== 'cancelled') return null
+      // Cancelada sem status guardado (como a do seed) não se desfaz
+      // (API-D-28, item 2).
+      const previous = statusesBeforeCancel.get(stored.id)
+      if (previous === undefined) return null
+
+      // O resto da consulta (horário, paciente, serviço, encaixe) não muda.
+      const restored: Appointment = {
+        ...stored,
+        status: previous,
+        cancelledAt: null,
+        cancellationReason: null,
+      }
+      // Volta a ocupar o horário: a constraint confere como numa marcação, e
+      // com conflito nada muda, nem o status guardado (API-D-28, item 4).
+      if (conflictsWithActive(restored)) throw new AppointmentConflictError()
+
+      appointments.set(restored.id, restored)
+      statusesBeforeCancel.delete(restored.id)
+      return structuredClone(restored)
     },
 
     async cancel(id, cancellation: Cancellation) {

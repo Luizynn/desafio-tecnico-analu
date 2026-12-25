@@ -1,6 +1,6 @@
-// Mudanças de status da consulta (API-D-25), remarcação (API-D-27) e
-// cancelamento (API-D-26). O contrato está no topo de
-// test/domain/transitions.test.ts.
+// Mudanças de status da consulta (API-D-25), remarcação (API-D-27),
+// cancelamento (API-D-26) e desfazer o cancelamento (API-D-28). O contrato está
+// no topo de test/domain/transitions.test.ts.
 //
 // É a tabela da D-07 do front (apps/web/lib/appointment-rules.ts), com os
 // mesmos textos e ponto final: a recusa da API vai direto para a tela.
@@ -30,7 +30,10 @@ export type OpenStatus = (typeof OPEN_STATUSES)[number]
 
 type FinalStatus = Exclude<AppointmentStatus, OpenStatus>
 
-/** O único lugar com os textos das recusas de status e da remarcação. */
+/**
+ * O único lugar com os textos das recusas de status, da remarcação e do
+ * desfazer.
+ */
 const REFUSALS = {
   cancelled: 'Consultas canceladas não podem ser alteradas.',
   completed: 'Consultas realizadas não podem ser alteradas.',
@@ -41,6 +44,7 @@ const REFUSALS = {
   alreadyStarted: 'A consulta já começou.',
   notStartedYet: 'A consulta ainda não começou.',
   sameStart: 'Escolha uma data ou um horário diferente do atual.',
+  undoNotAllowed: 'Este cancelamento não pode mais ser desfeito.',
 } as const
 
 const FINAL_STATUS_REFUSALS: Record<FinalStatus, string> = {
@@ -124,3 +128,11 @@ export function rescheduleRefusal(
 export function cancellationRefusal(status: AppointmentStatus): string | null {
   return status === 'completed' ? FINAL_STATUS_REFUSALS.completed : null
 }
+
+/**
+ * A recusa do desfazer (API-D-28, item 2; texto da D-35 do front). Vale para
+ * a consulta que não está cancelada e para a cancelada sem o status anterior
+ * guardado. Quem sabe se há status guardado é o repositório, que devolve
+ * `null` nos dois casos; por isso aqui só o texto, sem condição.
+ */
+export const UNDO_CANCELLATION_REFUSAL = REFUSALS.undoNotAllowed

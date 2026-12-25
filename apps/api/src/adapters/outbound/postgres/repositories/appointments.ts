@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, inArray, lt, sql } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, inArray, isNotNull, lt, sql } from 'drizzle-orm'
 import { AppointmentConflictError } from '../../../../application/errors'
 import type {
   Appointment,
@@ -84,7 +84,8 @@ function hasSqlState(error: unknown, sqlState: string): boolean {
 
 /**
  * Roda uma gravação que passa pela exclusion constraint: o `INSERT` da
- * marcação e o `UPDATE` da remarcação (API-D-04, API-D-27).
+ * marcação e os `UPDATE` da remarcação e do desfazer (API-D-04, API-D-27,
+ * API-D-28).
  *
  * Duas gravações sobrepostas ao mesmo tempo podem entrar em deadlock na
  * constraint: cada uma já pôs a sua entrada no índice GiST e, ao procurar
@@ -240,8 +241,37 @@ export function createAppointmentRepository(
       return moved ? appointmentFromRow(moved) : null
     },
 
-    async undoCancellation() {
-      throw new Error('Não implementado (I5-T2).')
+    async undoCancellation(rawId) {
+      const id = parseUuid(rawId)
+      if (!id) return null
+
+      // Uma instrução só, condicionada a 'cancelled' com o status anterior
+      // guardado (API-D-28, item 2). No `SET`, `status_before_cancel` à
+      // direita ainda é o valor de antes do `UPDATE`: é ele que volta para
+      // `status`, enquanto a coluna em si fica nula. A volta passa pela
+      // exclusion constraint como uma marcação: `23P01` é horário ocupado e
+      // a transação desfeita não muda nada. De dois desfazer simultâneos, o
+      // segundo espera a trava da linha, relê a condição já sem 'cancelled'
+      // e não atualiza nada.
+      const [restored] = await writeUnderNoOverlap(() =>
+        db
+          .update(appointments)
+          .set({
+            status: sql`${appointments.statusBeforeCancel}`,
+            statusBeforeCancel: null,
+            cancelledAt: null,
+            cancellationReason: null,
+          })
+          .where(
+            and(
+              eq(appointments.id, id),
+              eq(appointments.status, 'cancelled'),
+              isNotNull(appointments.statusBeforeCancel),
+            ),
+          )
+          .returning(),
+      )
+      return restored ? appointmentFromRow(restored) : null
     },
 
     async cancel(rawId, cancellation) {

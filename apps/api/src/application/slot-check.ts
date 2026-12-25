@@ -73,6 +73,9 @@ export function rejectionError(rejection: Rejection): {
  * Outra gravação entrou entre a conferência e esta, e a constraint do banco
  * recusou (API-D-04): o resultado é o mesmo de um horário ocupado.
  */
-export function slotTakenError() {
-  return rejectionError({ code: 'SLOT_TAKEN' })
+export function slotTakenError(): { code: 'SLOT_TAKEN'; message: string } {
+  return {
+    code: 'SLOT_TAKEN',
+    message: rejectionMessage({ code: 'SLOT_TAKEN' }),
+  }
 }

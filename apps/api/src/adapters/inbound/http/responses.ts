@@ -6,7 +6,7 @@
  * documento não fica para trás.
  *
  * O formatador da consulta (`formatAppointment`) mora aqui também, ao lado do
- * schema dele, porque três rotas devolvem a consulta no mesmo formato.
+ * schema dele, porque várias rotas devolvem a consulta no mesmo formato.
  */
 import { z } from 'zod'
 import {
@@ -92,7 +92,11 @@ const overrideResponseSchema = z
     description: 'Encaixe (API-D-22); null na consulta marcada sem encaixe.',
   })
 
-/** A consulta, no mesmo formato no `POST` e no `DELETE` (API-D-14, item 5). */
+/**
+ * A consulta, no mesmo formato em todas as rotas que a devolvem (API-D-14,
+ * item 5): marcar, cancelar, mudar o status, remarcar, desfazer e a lista da
+ * clínica.
+ */
 export const appointmentResponseSchema = z
   .object({
     id: z.string(),
@@ -121,13 +125,13 @@ export const appointmentResponseSchema = z
     }),
     override: overrideResponseSchema,
   })
-  .meta({ description: 'Consulta marcada ou cancelada.' })
+  .meta({ description: 'Uma consulta, com o status atual.' })
 
 export type AppointmentResponse = z.infer<typeof appointmentResponseSchema>
 
 /**
- * O formato único da consulta nas respostas (API-D-14, item 5): no `POST`, no
- * `DELETE` e na lista da clínica.
+ * O formato único da consulta nas respostas (API-D-14, item 5), em todas as
+ * rotas que a devolvem.
  */
 export function formatAppointment(
   appointment: Appointment,

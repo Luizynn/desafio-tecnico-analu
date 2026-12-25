@@ -17,6 +17,7 @@ import { createListAppointments } from '../../../application/list-appointments'
 import type { Clock } from '../../../application/ports/clock'
 import type { Repositories } from '../../../application/ports/repositories'
 import { createRescheduleAppointment } from '../../../application/reschedule-appointment'
+import { createUndoCancellation } from '../../../application/undo-cancellation'
 import { routeNotFoundResponse, unexpectedErrorResponse } from './errors'
 import { appointmentRoutes } from './routes/appointments'
 import { availabilityRoutes } from './routes/availability'
@@ -76,6 +77,7 @@ export function createApp({
       createCancelAppointment({ repositories, clock }),
       createChangeStatus({ repositories, clock }),
       createRescheduleAppointment({ repositories, clock }),
+      createUndoCancellation({ repositories }),
     ),
   )
   app.route(

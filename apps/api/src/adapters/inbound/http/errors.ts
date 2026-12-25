@@ -26,7 +26,7 @@ export interface ErrorBody {
 
 /**
  * Os erros que os casos de uso devolvem. As recusas de regra (API-D-16) e de
- * status (API-D-25 a API-D-27) já vêm com o texto montado pelo domínio; as
+ * status (API-D-25 a API-D-28) já vêm com o texto montado pelo domínio; as
  * demais têm texto fixo, definido abaixo.
  */
 export type ApplicationError =
@@ -36,7 +36,10 @@ export type ApplicationError =
   | { code: 'APPOINTMENT_NOT_FOUND' }
   | { code: 'SERVICE_NOT_FOUND' }
   | { code: RejectionCode; message: string }
-  | { code: 'TRANSITION_NOT_ALLOWED' | 'SAME_START'; message: string }
+  | {
+      code: 'TRANSITION_NOT_ALLOWED' | 'SAME_START' | 'UNDO_NOT_ALLOWED'
+      message: string
+    }
 
 // `Record` sobre todos os códigos: um código novo nos casos de uso não compila
 // enquanto não ganhar um status aqui.
@@ -53,6 +56,7 @@ export const STATUS_BY_CODE: Record<
   // (API-D-15); 422: pedido bem formado que a regra recusa.
   SLOT_TAKEN: 409,
   TRANSITION_NOT_ALLOWED: 409,
+  UNDO_NOT_ALLOWED: 409,
   SAME_START: 422,
   IN_THE_PAST: 422,
   TOO_SOON: 422,
