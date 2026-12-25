@@ -443,6 +443,5 @@ Consequências aceitas nas decisões:
 
 Adotados no código, mas ainda pendentes de aval (podem mudar):
 
-- A nova tentativa depois de um deadlock `40P01` (API-D-04, item 4).
 - O campo `cancellationReason` na resposta do `POST` e do `DELETE` (ajuste da API-D-14).
 - O 404 `NOT_FOUND` no envelope de erro para rota que não existe (ponto em aberto 4 das tarefas).
