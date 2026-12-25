@@ -4,11 +4,14 @@ Backend do monorepo, para o desafio [Motor de disponibilidade de agenda](https:/
 
 O obrigatório, os três bônus (concorrência, durações diferentes e OpenAPI) e os dois itens de hard core (fuso de verdade e encaixe) estão entregues. O que ficou de fora está em [O que ficou de fora](#o-que-ficou-de-fora-e-por-quê).
 
+A história 02 do backend prepara a API para a agenda do front: cinco status de consulta, mudança de status, remarcação, desfazer o cancelamento, as leituras da clínica e das consultas de uma semana, CORS e um seed de demonstração em volta de hoje. Tudo o que ela previa está entregue, inclusive os bônus (desfazer, seed de demonstração e OpenAPI); nada foi cortado. Veja [Integração com o front](#integração-com-o-front) e [Rodando com o front](#rodando-com-o-front).
+
 Documentos de apoio:
 
-- [Decisões do backend](../../docs/backend/decisoes.md) (API-D-01 a API-D-23). Este README cita as decisões pelo número e não repete o conteúdo delas.
+- [Decisões do backend](../../docs/backend/decisoes.md) (API-D-01 a API-D-32). Este README cita as decisões pelo número e não repete o conteúdo delas. As API-D-24 a API-D-32, da história 02, estão pendentes de aval.
 - [História 01 do backend](../../docs/backend/historias/01-motor-de-disponibilidade.md), com os critérios de aceite (API-CA-01 a API-CA-51).
 - [Tarefas da história 01](../../docs/backend/tasks/01-motor-de-disponibilidade.md), por fase, com os pontos em aberto.
+- [História 02 do backend](../../docs/backend/historias/02-integracao-com-o-front.md), a integração com o front (API-CA-52 a API-CA-65), e as [tarefas dela](../../docs/backend/tasks/02-integracao-com-o-front.md).
 
 ## Stack
 
@@ -60,6 +63,8 @@ Todos os comandos rodam na raiz do repositório.
 
    **Atenção:** o seed apaga todas as consultas da Dra. Ana e do Dr. Bruno, inclusive as marcadas à mão, e recria só as duas do seed. Rodar de novo devolve o banco ao estado inicial. Isso é útil depois de testar os exemplos abaixo.
 
+   Para ver a agenda do front com consultas na semana de hoje, use `npm run db:seed:demo` no lugar (veja [Seed de demonstração](#seed-de-demonstração)). Os exemplos de curl deste README partem do `db:seed`.
+
 6. Rode os testes (veja [Testes](#testes)).
 
    ```bash
@@ -86,11 +91,12 @@ Todos os comandos rodam na raiz do repositório.
 
 ### Variáveis de ambiente
 
-| Variável       | Para que serve                                                                         |
-| -------------- | -------------------------------------------------------------------------------------- |
-| `DATABASE_URL` | Conexão com o Postgres. Sem ela, o servidor não sobe e os testes de banco são pulados. |
-| `PORT`         | Porta do servidor HTTP. O padrão é 3001, porque o front usa a 3000.                    |
-| `API_NOW`      | Instante ISO 8601 com offset. Fixa o relógio da API nesse instante (API-D-20).         |
+| Variável       | Para que serve                                                                                                                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL` | Conexão com o Postgres. Sem ela, o servidor não sobe e os testes de banco são pulados.                                                                                                                    |
+| `PORT`         | Porta do servidor HTTP. O padrão é 3001, porque o front usa a 3000.                                                                                                                                       |
+| `API_NOW`      | Instante ISO 8601 com offset. Fixa o relógio da API nesse instante (API-D-20). O `db:seed:demo` também a lê.                                                                                              |
+| `CORS_ORIGINS` | Origens que o navegador pode usar para chamar a API, separadas por vírgula, como `http://localhost:3000,http://127.0.0.1:3000` (API-D-30). Sem valor vale `http://localhost:3000`, a porta do `next dev`. |
 
 ### Testes
 
@@ -317,6 +323,336 @@ Depois disso, 2027-03-01 passa a ter 16 slots, com 09:00 de volta. Cancelar de n
 }
 ```
 
+## Integração com o front
+
+As rotas desta seção são da história 02 (API-D-24 a API-D-32). Os exemplos supõem o mesmo servidor com `API_NOW=2027-02-26T09:00:00-03:00` e rodam em ordem, a partir do banco recém-semeado: rode `npm run db:seed` antes de começar, porque os exemplos de cima também mudam a consulta de Paula Reis. As respostas foram coladas de uma execução real.
+
+### Os cinco status
+
+| Status      | Na tela                | Ocupa o horário |
+| ----------- | ---------------------- | --------------- |
+| `scheduled` | Aguardando confirmação | Sim             |
+| `confirmed` | Confirmada             | Sim             |
+| `completed` | Realizada              | Sim             |
+| `no_show`   | Não compareceu         | Sim             |
+| `cancelled` | Cancelada              | Não             |
+
+Toda consulta nova nasce `scheduled`. Só a cancelada libera o horário, na conferência do domínio e na constraint do banco (API-D-24). As regras de cada mudança estão na API-D-25 (status), API-D-26 (cancelar), API-D-27 (remarcar) e API-D-28 (desfazer), com os mesmos textos do front.
+
+### Ler a clínica
+
+`GET /clinics/:clinicId` traz numa chamada só o que a agenda precisa antes da semana (API-D-29). `now` é o instante do relógio da API, com o offset da clínica.
+
+```bash
+curl http://localhost:3001/clinics/11111111-1111-4111-8111-111111111111
+```
+
+Resposta 200:
+
+```json
+{
+  "id": "11111111-1111-4111-8111-111111111111",
+  "name": "Clínica Exemplo",
+  "timeZone": "America/Sao_Paulo",
+  "now": "2027-02-26T09:00:00-03:00",
+  "minNoticeMinutes": 120,
+  "horizonDays": 90,
+  "professionals": [
+    {
+      "id": "22222222-2222-4222-8222-222222222222",
+      "name": "Dra. Ana Exemplo",
+      "specialty": "Clínica geral",
+      "durationMinutes": 30
+    },
+    {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "name": "Dr. Bruno Fictício",
+      "specialty": "Dermatologia",
+      "durationMinutes": 45
+    }
+  ],
+  "services": [
+    {
+      "id": "77777777-7777-4777-8777-000000000001",
+      "name": "Consulta",
+      "durationMinutes": 30
+    },
+    {
+      "id": "77777777-7777-4777-8777-000000000003",
+      "name": "Procedimento",
+      "durationMinutes": 60
+    },
+    {
+      "id": "77777777-7777-4777-8777-000000000002",
+      "name": "Retorno",
+      "durationMinutes": 15
+    }
+  ]
+}
+```
+
+Clínica que não existe, ou id mal formado, dá 404 `CLINIC_NOT_FOUND`.
+
+### Consultas de um período
+
+`GET /clinics/:clinicId/appointments?from=YYYY-MM-DD&to=YYYY-MM-DD` devolve as consultas de todos os profissionais da clínica que começam entre `from` e `to`, inclusive, no calendário da clínica. Entram todos os status, também as canceladas, por início e id. O período segue a regra do `GET` de disponibilidade (até 31 dias).
+
+```bash
+curl "http://localhost:3001/clinics/11111111-1111-4111-8111-111111111111/appointments?from=2027-03-01&to=2027-03-07"
+```
+
+Resposta 200:
+
+```json
+{
+  "appointments": [
+    {
+      "id": "66666666-6666-4666-8666-000000000001",
+      "professionalId": "22222222-2222-4222-8222-222222222222",
+      "patientName": "Paula Reis",
+      "start": "2027-03-01T09:00:00-03:00",
+      "end": "2027-03-01T09:30:00-03:00",
+      "durationMinutes": 30,
+      "serviceId": null,
+      "status": "scheduled",
+      "cancelledAt": null,
+      "cancellationReason": null,
+      "override": null
+    },
+    {
+      "id": "66666666-6666-4666-8666-000000000002",
+      "professionalId": "22222222-2222-4222-8222-222222222222",
+      "patientName": "Marcos Exemplo",
+      "start": "2027-03-01T10:00:00-03:00",
+      "end": "2027-03-01T10:30:00-03:00",
+      "durationMinutes": 30,
+      "serviceId": null,
+      "status": "cancelled",
+      "cancelledAt": "2027-02-25T16:00:00-03:00",
+      "cancellationReason": "Paciente pediu para remarcar (exemplo fictício)",
+      "override": null
+    }
+  ]
+}
+```
+
+### Mudar o status
+
+`POST /appointments/:id/status`, com `status` igual a `confirmed`, `completed` ou `no_show` (API-D-25). Quem decide o que é passado é o relógio da API, nunca o do front. Confirmar Paula Reis, que é na segunda seguinte:
+
+```bash
+curl -X POST http://localhost:3001/appointments/66666666-6666-4666-8666-000000000001/status \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"confirmed"}'
+```
+
+Resposta 200, com a consulta no formato de sempre:
+
+```json
+{
+  "id": "66666666-6666-4666-8666-000000000001",
+  "professionalId": "22222222-2222-4222-8222-222222222222",
+  "patientName": "Paula Reis",
+  "start": "2027-03-01T09:00:00-03:00",
+  "end": "2027-03-01T09:30:00-03:00",
+  "durationMinutes": 30,
+  "serviceId": null,
+  "status": "confirmed",
+  "cancelledAt": null,
+  "cancellationReason": null,
+  "override": null
+}
+```
+
+Marcar como realizada uma consulta que ainda não começou dá 409, com o texto do front:
+
+```bash
+curl -X POST http://localhost:3001/appointments/66666666-6666-4666-8666-000000000001/status \
+  -H 'Content-Type: application/json' \
+  -d '{"status":"completed"}'
+```
+
+```json
+{
+  "error": {
+    "code": "TRANSITION_NOT_ALLOWED",
+    "message": "A consulta ainda não começou."
+  }
+}
+```
+
+`scheduled` e `cancelled` não entram nessa rota: voltar a aguardar é remarcar, e cancelar é o `DELETE`. Pedir um deles dá 400:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Dados inválidos.",
+    "details": [
+      {
+        "field": "status",
+        "message": "Informe status: confirmed, completed, no_show."
+      }
+    ]
+  }
+}
+```
+
+### Desfazer o cancelamento
+
+`POST /appointments/:id/undo-cancellation`, sem corpo (API-D-28). Ao cancelar, a API guarda o status de antes; desfazer volta a ele e limpa `cancelledAt` e `cancellationReason`. Primeiro, cancele a consulta que acabou de ser confirmada:
+
+```bash
+curl -X DELETE http://localhost:3001/appointments/66666666-6666-4666-8666-000000000001 \
+  -H 'Content-Type: application/json' \
+  -d '{"reason":"Paciente pediu para desmarcar"}'
+```
+
+A resposta é 200 com `"status": "cancelled"` e `"cancelledAt": "2027-02-26T09:00:00-03:00"`. Agora desfaça:
+
+```bash
+curl -X POST http://localhost:3001/appointments/66666666-6666-4666-8666-000000000001/undo-cancellation
+```
+
+Resposta 200, de volta a confirmada:
+
+```json
+{
+  "id": "66666666-6666-4666-8666-000000000001",
+  "professionalId": "22222222-2222-4222-8222-222222222222",
+  "patientName": "Paula Reis",
+  "start": "2027-03-01T09:00:00-03:00",
+  "end": "2027-03-01T09:30:00-03:00",
+  "durationMinutes": 30,
+  "serviceId": null,
+  "status": "confirmed",
+  "cancelledAt": null,
+  "cancellationReason": null,
+  "override": null
+}
+```
+
+Desfazer de novo, ou desfazer o cancelamento de Marcos Exemplo, que o seed gravou sem status anterior, dá 409:
+
+```bash
+curl -X POST http://localhost:3001/appointments/66666666-6666-4666-8666-000000000002/undo-cancellation
+```
+
+```json
+{
+  "error": {
+    "code": "UNDO_NOT_ALLOWED",
+    "message": "Este cancelamento não pode mais ser desfeito."
+  }
+}
+```
+
+Desfazer não confere relógio nem regra de horário: uma consulta no passado ou num bloqueio volta mesmo assim. O único limite é o horário: se outra consulta o ocupou depois do cancelamento, a resposta é 409 `SLOT_TAKEN`, "Horário já ocupado.", e a consulta continua cancelada, com o motivo e o status guardado. Não há prazo para desfazer; quem decide quando oferecer o botão é a tela.
+
+### Remarcar
+
+`POST /appointments/:id/reschedule`, com `start` no mesmo formato do `POST /appointments` (API-D-27). Valem as mesmas regras da marcação, com a duração gravada na consulta, e a própria consulta não conta como conflito. A consulta mantém o id, o paciente e o serviço, volta a `scheduled` e perde o encaixe, se tinha.
+
+```bash
+curl -X POST http://localhost:3001/appointments/66666666-6666-4666-8666-000000000001/reschedule \
+  -H 'Content-Type: application/json' \
+  -d '{"start":"2027-03-02T10:00:00-03:00"}'
+```
+
+Resposta 200, de confirmada para aguardando confirmação:
+
+```json
+{
+  "id": "66666666-6666-4666-8666-000000000001",
+  "professionalId": "22222222-2222-4222-8222-222222222222",
+  "patientName": "Paula Reis",
+  "start": "2027-03-02T10:00:00-03:00",
+  "end": "2027-03-02T10:30:00-03:00",
+  "durationMinutes": 30,
+  "serviceId": null,
+  "status": "scheduled",
+  "cancelledAt": null,
+  "cancellationReason": null,
+  "override": null
+}
+```
+
+Repetir o mesmo pedido dá 422 `SAME_START`, "Escolha uma data ou um horário diferente do atual.". Remarcar para o dia do Congresso (`2027-03-03T10:00:00-03:00`) dá 422 `PROFESSIONAL_BLOCKED`, "Data indisponível: Congresso.", como no `POST`. Consulta cancelada ou realizada dá 409 `TRANSITION_NOT_ALLOWED`.
+
+### CORS
+
+O navegador só aceita a resposta da API se a origem da página estiver em `CORS_ORIGINS` (API-D-30). A resposta traz a origem exata, nunca `*`, e sem credenciais. O preflight do navegador, sem o cabeçalho `Date`:
+
+```bash
+curl -i -X OPTIONS http://localhost:3001/appointments/66666666-6666-4666-8666-000000000001/undo-cancellation \
+  -H 'Origin: http://localhost:3000' \
+  -H 'Access-Control-Request-Method: POST' \
+  -H 'Access-Control-Request-Headers: Content-Type'
+```
+
+```text
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: http://localhost:3000
+Vary: Origin, Access-Control-Request-Headers
+Access-Control-Allow-Methods: GET,POST,DELETE,OPTIONS
+Access-Control-Allow-Headers: Content-Type
+```
+
+Com uma origem de fora da lista, a resposta sai sem `Access-Control-Allow-Origin` e o navegador a bloqueia. Pedidos sem `Origin`, como os do curl, funcionam como sempre.
+
+## Seed de demonstração
+
+`npm run db:seed:demo` roda o seed fixo e depois cria consultas fictícias da Dra. Ana e do Dr. Bruno na semana anterior, na atual e na seguinte à data de hoje no fuso da clínica, de segunda a domingo (API-D-31). "Hoje" é a do relógio da API: com `API_NOW`, a data dele.
+
+```bash
+npm run db:seed:demo
+```
+
+Com `API_NOW=2027-02-26T09:00:00-03:00`, a saída foi:
+
+```text
+Seed de demonstração aplicado em postgres://agenda:***@localhost:5433/agenda com o relógio em 2027-02-26T09:00:00-03:00 (API_NOW): 169 consultas da Dra. Ana e do Dr. Bruno de 2027-02-15 a 2027-03-06, além das duas do seed fixo.
+Aviso: todas as consultas da Dra. Ana e do Dr. Bruno foram apagadas e recriadas, inclusive as marcadas à mão.
+```
+
+- **O que ele apaga:** como o `db:seed`, todas as consultas da Dra. Ana e do Dr. Bruno, inclusive as marcadas à mão. Rodar de novo apaga e recria. O `db:seed` depois apaga as de demonstração e deixa só as duas do seed fixo.
+- **O que ele cria:** consultas dentro do expediente e da duração de cada profissional, fora dos bloqueios, sem sobreposição entre elas (nem com as canceladas) e sem cobrir as duas do seed fixo. Entre as que já passaram há os cinco status; entre as do futuro, só aguardando, confirmada e cancelada. As canceladas têm motivo e não têm status anterior guardado, então não se desfazem.
+- **Determinístico:** a semente é fixa e os ids saem de um hash dela, do profissional e do início. Para o mesmo instante, as linhas são sempre as mesmas, com os mesmos ids. Em outro dia, a agenda é outra.
+- Os nomes são fictícios, os mesmos do mock do front. Tudo é gravado numa transação só: se algo falhar, o banco fica como estava.
+- Com o seed de demonstração, a disponibilidade e os exemplos de curl acima mudam. Rode `npm run db:seed` para voltar a eles.
+
+## Rodando com o front
+
+A agenda do front (`apps/web`) pode falar com esta API em vez da API fake dela. São dois terminais, ambos na raiz.
+
+Uma vez só, prepare o banco com o seed de demonstração, para a semana de hoje ter consultas:
+
+```bash
+npm install
+cp apps/api/.env.example apps/api/.env
+npm run db:up
+npm run db:migrate
+npm run db:seed:demo
+```
+
+Terminal 1, a API em `http://localhost:3001`:
+
+```bash
+npm run dev:api
+```
+
+Terminal 2, o front em `http://localhost:3000`, apontando para a API:
+
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:3001 npm run dev
+```
+
+- O front lê `NEXT_PUBLIC_API_URL` para escolher a API de verdade. Quem implementa essa leitura e o adaptador HTTP é a história 08 do front ([tarefas](../../docs/tasks/08-api-real.md)). Sem a variável, o front continua com a API fake.
+- No modo integrado, rode a API **sem** `API_NOW` (D-83 do front). A tela usa o relógio do navegador e a API decide com o dela; com o relógio fixo, a API recusaria ações que a tela oferece. Deixe `API_NOW` comentado no `.env`.
+- O CORS padrão já libera `http://localhost:3000`. Se abrir o front por outro endereço, como `http://127.0.0.1:3000`, inclua-o em `CORS_ORIGINS`.
+- O id da Clínica Exemplo é `11111111-1111-4111-8111-111111111111`.
+- A API só roda local. O site publicado na Vercel continua com a API fake.
+
 ## Arquitetura
 
 O código segue portas e adaptadores (hexagonal), conforme a API-D-02.
@@ -325,15 +661,16 @@ O código segue portas e adaptadores (hexagonal), conforme a API-D-02.
 src/
   domain/                  entidades e regras puras: tempo da clínica, intervalos, grade,
                            expediente, bloqueios, disponibilidade e motivos de recusa
-  application/             casos de uso: consultar disponibilidade, marcar e cancelar
+  application/             casos de uso: disponibilidade, marcar, cancelar, mudar o status,
+                           remarcar, desfazer o cancelamento e as leituras da clínica
     ports/                 interfaces que os casos de uso usam: repositórios e relógio
   adapters/
     inbound/http/          app Hono, rotas, schemas Zod, tradutor de erros e OpenAPI
     outbound/clock/        relógio real e relógio fixo (API_NOW)
     outbound/memory/       repositórios em memória, para os testes de caso de uso
-    outbound/postgres/     schema Drizzle, migrações, seed e repositórios Postgres
+    outbound/postgres/     schema Drizzle, migrações, seeds e repositórios Postgres
   main.ts                  composition root: monta os adaptadores reais e sobe o servidor
-scripts/                   db:migrate e db:seed, com mensagens de erro em português
+scripts/                   db:migrate, db:seed e db:seed:demo, com mensagens de erro em português
 test/                      espelha src/, mais architecture.test.ts e support/
 ```
 
@@ -377,7 +714,7 @@ São duas camadas, conforme a API-D-04.
 O repositório Postgres (`src/adapters/outbound/postgres/repositories/appointments.ts`) traduz o que o banco devolve:
 
 - **`23P01` (`exclusion_violation`)** vira `AppointmentConflictError`. O caso de uso responde com o mesmo 409 `SLOT_TAKEN` da conferência no domínio.
-- **`40P01` (`deadlock_detected`)** leva a uma nova tentativa da inserção, até 3 vezes no total. Duas inserções sobrepostas ao mesmo tempo podem travar uma à outra no índice GiST. O Postgres derruba uma das duas e desfaz a transação dela. Na nova tentativa, a perdedora recebe `23P01` e responde 409, ou grava, se a vencedora não ficou. Se o deadlock se repetir nas 3 tentativas, o erro sobe como veio (500 `INTERNAL_ERROR`), porque deadlock nem sempre quer dizer horário ocupado.
+- **`40P01` (`deadlock_detected`)** leva a uma nova tentativa da gravação, até 3 vezes no total. Vale para a inserção da marcação e para os `UPDATE` da remarcação e do desfazer, que passam pela mesma constraint (API-D-27 e API-D-28). Duas inserções sobrepostas ao mesmo tempo podem travar uma à outra no índice GiST. O Postgres derruba uma das duas e desfaz a transação dela. Na nova tentativa, a perdedora recebe `23P01` e responde 409, ou grava, se a vencedora não ficou. Se o deadlock se repetir nas 3 tentativas, o erro sobe como veio (500 `INTERNAL_ERROR`), porque deadlock nem sempre quer dizer horário ocupado.
 
 O teste `test/adapters/inbound/http/concurrency.test.ts` (API-CA-44) dispara pares de pedidos simultâneos em duas conexões. Ele confere, 20 vezes por par, que sempre sai um 201 e um 409 e que só uma consulta fica gravada. Os pares usam o mesmo horário e horários que só se sobrepõem em parte. Um caso força os dois pedidos a ler a agenda livre antes de qualquer gravação, para só a constraint poder recusar.
 
@@ -404,11 +741,15 @@ Só o `VALIDATION_ERROR` traz também `details`, uma lista de `{ "field": "...",
 | HTTP | Código                   | Mensagem                                                                                    |
 | ---- | ------------------------ | ------------------------------------------------------------------------------------------- |
 | 400  | `VALIDATION_ERROR`       | Dados inválidos.                                                                            |
+| 404  | `CLINIC_NOT_FOUND`       | Clínica não encontrada.                                                                     |
 | 404  | `PROFESSIONAL_NOT_FOUND` | Profissional não encontrado.                                                                |
 | 404  | `APPOINTMENT_NOT_FOUND`  | Consulta não encontrada.                                                                    |
 | 404  | `SERVICE_NOT_FOUND`      | Serviço não encontrado.                                                                     |
 | 404  | `NOT_FOUND`              | Rota não encontrada.                                                                        |
 | 409  | `SLOT_TAKEN`             | Horário já ocupado.                                                                         |
+| 409  | `TRANSITION_NOT_ALLOWED` | O motivo da recusa, com o texto do front, como A consulta ainda não começou. (API-D-25)     |
+| 409  | `UNDO_NOT_ALLOWED`       | Este cancelamento não pode mais ser desfeito.                                               |
+| 422  | `SAME_START`             | Escolha uma data ou um horário diferente do atual.                                          |
 | 422  | `IN_THE_PAST`            | Horário já passou.                                                                          |
 | 422  | `TOO_SOON`               | Antecedência mínima de 120 minutos não respeitada.                                          |
 | 422  | `BEYOND_HORIZON`         | Fora do horizonte de agendamento: só é possível marcar até 27/05/2027.                      |
@@ -425,18 +766,24 @@ Só o `VALIDATION_ERROR` traz também `details`, uma lista de `{ "field": "...",
 
 ## O que ficou de fora e por quê
 
-Fora do escopo, conforme a história 01:
+Fora do escopo, conforme as histórias 01 e 02 (API-D-32, item 3):
 
 - **Login e registro de quem fez cada ação.** Por isso o encaixe guarda o motivo e o instante, mas não quem o fez.
 - **Cadastro pela API** de clínica, profissional, serviço e bloqueio. Os dados vêm do seed.
-- **Remarcar, confirmar e os outros status do front.** Aqui só existem `scheduled` e `cancelled`.
 - **Dados do paciente além do nome**, como CPF, telefone e e-mail. A API guarda só o mínimo, pela LGPD.
-- **Ligar o front a esta API e fazer o deploy da API.** O front continua com a API fake dele.
+- **Deploy da API.** Ela roda só local, e o site publicado do front continua com a API fake.
+- **Encaixe na remarcação** e **trocar o profissional ou o serviço ao remarcar.**
+- **Prazo para desfazer um cancelamento** e **paginação** das listas.
 - **Expediente que cruza a meia-noite.**
+
+Da história 02, nada foi cortado: o desfazer, o seed de demonstração e o OpenAPI das rotas novas, que eram cortáveis, estão entregues.
 
 Consequências aceitas nas decisões:
 
 - No dia em que o relógio volta, a hora repetida aparece uma vez só na grade (API-D-18). A segunda ocorrência só entra pelo `POST`, com offset.
 - Uma consulta marcada fora da grade pode esconder dois slots e deixar um buraco que o `GET` não oferece (API-D-07 e API-D-11).
 - A página `/docs` carrega o Swagger UI por CDN. Sem internet, ela mostra o link para `/openapi.json`, que funciona offline.
-- Rodar o seed de novo apaga todas as consultas da Dra. Ana e do Dr. Bruno, inclusive as marcadas à mão, antes de recriar as dele. Assim os exemplos deste README sempre batem e o seed nunca esbarra na constraint (ponto em aberto 1 das tarefas, aprovado).
+- Rodar o seed de novo apaga todas as consultas da Dra. Ana e do Dr. Bruno, inclusive as marcadas à mão, antes de recriar as dele. Assim os exemplos deste README sempre batem e o seed nunca esbarra na constraint (ponto em aberto 1 das tarefas, aprovado). O `db:seed:demo` faz o mesmo.
+- O seed de demonstração depende da data em que roda: em outro dia, gera outra agenda (API-D-31).
+- Sem login, qualquer cliente da API pode desfazer um cancelamento antigo que tenha o status anterior guardado (API-D-28).
+- Perto do início de uma consulta, a tela e a API podem discordar por alguns segundos sobre o que já passou. A API decide (API-D-25).
