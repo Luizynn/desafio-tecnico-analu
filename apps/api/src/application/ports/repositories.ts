@@ -17,6 +17,15 @@ export interface ServiceRecord extends Service {
   clinicId: string
 }
 
+/** O profissional como aparece na leitura da clínica (API-D-29). */
+export interface ProfessionalProfile {
+  id: string
+  clinicId: string
+  name: string
+  specialty: string
+  durationMinutes: number
+}
+
 /**
  * Regras que o encaixe pode ignorar (API-D-22). Passado e horário ocupado
  * nunca: são os únicos motivos que o encaixe continua a respeitar.
@@ -86,10 +95,14 @@ export interface ClinicRepository {
 
 export interface ProfessionalRepository {
   findById(id: string): Promise<ProfessionalRecord | null>
+  /** Os profissionais da clínica, por nome. */
+  listByClinic(clinicId: string): Promise<ProfessionalProfile[]>
 }
 
 export interface ServiceRepository {
   findById(id: string): Promise<ServiceRecord | null>
+  /** Os serviços da clínica, por nome. */
+  listByClinic(clinicId: string): Promise<ServiceRecord[]>
 }
 
 export interface AppointmentRepository {
@@ -98,6 +111,11 @@ export interface AppointmentRepository {
     professionalId: string,
     period: Interval,
   ): Promise<Appointment[]>
+  /**
+   * As consultas dos profissionais da clínica com início em
+   * [period.start, period.end), por início e id.
+   */
+  listByClinic(clinicId: string, period: Interval): Promise<Appointment[]>
   /** Lança `AppointmentConflictError` se sobrepuser uma consulta ativa. */
   create(appointment: NewAppointment): Promise<Appointment>
   cancel(id: string, cancellation: Cancellation): Promise<Appointment | null>

@@ -73,10 +73,16 @@ export function createMemoryRepositories(seed: MemorySeed): Repositories {
       async findById(id) {
         return findCopy(professionals, id)
       },
+      async listByClinic() {
+        throw new Error('Não implementado (I1-T2).')
+      },
     },
     services: {
       async findById(id) {
         return findCopy(services, id)
+      },
+      async listByClinic() {
+        throw new Error('Não implementado (I1-T2).')
       },
     },
     appointments: createMemoryAppointments({

@@ -15,6 +15,7 @@
  *   ServiceRepository       findById(id): Promise<ServiceRecord | null>
  *   Repositories            { clinics, professionals, appointments, services }
  *   ServiceRecord           { id, clinicId, name, durationMinutes }
+ *   ProfessionalProfile     { id, clinicId, name, specialty, durationMinutes }
  *   ProfessionalRecord      Professional do domínio + clinicId
  *   Appointment             id, professionalId, patientName, start, end (Date),
  *                           durationMinutes, serviceId (string | null), status,
@@ -61,6 +62,20 @@
  *     clinic_id uuid NOT NULL REFERENCES clinics, name text NOT NULL,
  *     duration_minutes integer NOT NULL (CHECK > 0).
  *
+ * Leituras da agenda (I1-T1, API-D-29; API-CA-53, 54 e 65)
+ *   - professionals.listByClinic(clinicId): Promise<ProfessionalProfile[]>,
+ *     exatamente com esses cinco campos, só os da clínica, por nome.
+ *     No Postgres, specialty é a coluna que já existe. Em memória, o seed
+ *     passa a trazer `specialty` em cada profissional.
+ *   - services.listByClinic(clinicId): Promise<ServiceRecord[]>, só os da
+ *     clínica, por nome.
+ *   - appointments.listByClinic(clinicId, period): Promise<Appointment[]>, as
+ *     dos profissionais da clínica com INÍCIO em [period.start, period.end)
+ *     (o fim não conta, ao contrário de listByProfessional), de todos os
+ *     status, por início e, no empate, por id. Mesmo objeto de findById. Quem
+ *     converte os dias da clínica em instantes é o caso de uso.
+ *   - Nas três, clínica que não existe, id mal formado ou sem itens: [].
+ *
  * Consultas
  *   - listByProfessional devolve as do profissional que se sobrepõem a
  *     [period.start, period.end), em ordem de início, inclusive canceladas.
@@ -96,7 +111,7 @@ const UNKNOWN = '99999999-9999-4999-8999-999999999999'
 
 export interface ContractSeed {
   clinics: Clinic[]
-  professionals: ProfessionalRecord[]
+  professionals: (ProfessionalRecord & { specialty: string })[]
   services?: ServiceRecord[]
 }
 
@@ -143,6 +158,7 @@ export function contractSeed(): ContractSeed {
         id: ANA,
         clinicId: CLINIC,
         name: 'Ana Teste',
+        specialty: 'Clínica geral',
         durationMinutes: 30,
         workingHours: {
           monday: weekday(),
@@ -157,6 +173,7 @@ export function contractSeed(): ContractSeed {
         id: BRUNO,
         clinicId: CLINIC,
         name: 'Bruno Teste',
+        specialty: 'Dermatologia',
         durationMinutes: 45,
         // Domingo e sábado são as pontas da numeração do banco (0 e 6).
         workingHours: {
@@ -774,6 +791,222 @@ export function repositoryContract(
         expect(
           await repositories.appointments.findById(created.id),
         ).toMatchObject({ status: 'scheduled' })
+      },
+    )
+  })
+
+  describe('leituras da agenda (API-CA-53 e 54)', () => {
+    const PROFESSIONAL_OF_OTHER = '88888888-8888-4888-8888-888888888888'
+
+    // Gravados fora da ordem alfabética, e com ids em ordem diferente da dos
+    // nomes, para a ordem só poder vir do repositório.
+    function agendaSeed(): ContractSeed {
+      const base = contractSeed()
+      const [ana, bruno] = base.professionals
+      return {
+        clinics: base.clinics,
+        professionals: [
+          bruno!,
+          {
+            id: PROFESSIONAL_OF_OTHER,
+            clinicId: OTHER_CLINIC,
+            name: 'Beatriz Teste',
+            specialty: 'Pediatria',
+            durationMinutes: 20,
+            workingHours: {},
+            blocks: [],
+          },
+          ana!,
+        ],
+        services: [
+          {
+            id: '77777777-0000-4000-8000-000000000011',
+            clinicId: CLINIC,
+            name: 'Retorno',
+            durationMinutes: 15,
+          },
+          {
+            id: '77777777-0000-4000-8000-000000000012',
+            clinicId: CLINIC,
+            name: 'Procedimento',
+            durationMinutes: 60,
+          },
+          {
+            id: '77777777-0000-4000-8000-000000000013',
+            clinicId: CLINIC,
+            name: 'Consulta',
+            durationMinutes: 30,
+          },
+          {
+            id: '77777777-0000-4000-8000-000000000014',
+            clinicId: OTHER_CLINIC,
+            name: 'Exame de Outra Clínica',
+            durationMinutes: 45,
+          },
+        ],
+      }
+    }
+
+    /** De 2027-03-02 00:00 a 2027-03-04 00:00 no relógio da clínica. */
+    const twoDays = () => ({
+      start: instant('00:00'),
+      end: instant('00:00', '2027-03-04'),
+    })
+
+    /** Consulta de 30 minutos que começa em `date` às `time`. */
+    function startingAt(date: string, time: string, professionalId = ANA) {
+      const start = instant(time, date)
+      return repositories.appointments.create(
+        newAppointment('09:00', '09:30', {
+          professionalId,
+          start,
+          end: new Date(start.getTime() + 30 * 60_000),
+        }),
+      )
+    }
+
+    const clinicIds = async (clinicId = CLINIC) =>
+      (await repositories.appointments.listByClinic(clinicId, twoDays())).map(
+        (appointment) => appointment.id,
+      )
+
+    beforeEach(async () => {
+      repositories = await createRepositories(agendaSeed())
+    })
+
+    it('lista os profissionais da clínica por nome, com a especialidade e a duração', async () => {
+      expect(await repositories.professionals.listByClinic(CLINIC)).toEqual([
+        {
+          id: ANA,
+          clinicId: CLINIC,
+          name: 'Ana Teste',
+          specialty: 'Clínica geral',
+          durationMinutes: 30,
+        },
+        {
+          id: BRUNO,
+          clinicId: CLINIC,
+          name: 'Bruno Teste',
+          specialty: 'Dermatologia',
+          durationMinutes: 45,
+        },
+      ])
+    })
+
+    it('lista os serviços da clínica por nome', async () => {
+      const services = await repositories.services.listByClinic(CLINIC)
+
+      expect(services).toEqual(
+        ['Consulta', 'Procedimento', 'Retorno'].map((name) =>
+          agendaSeed().services!.find((service) => service.name === name)!,
+        ),
+      )
+    })
+
+    it('traz as consultas de todos os profissionais da clínica, por início', async () => {
+      const late = await startingAt('2027-03-03', '09:00')
+      const early = await startingAt('2027-03-02', '10:00', BRUNO)
+      const middle = await startingAt('2027-03-02', '11:00')
+
+      expect(await clinicIds()).toEqual([early.id, middle.id, late.id])
+    })
+
+    it('devolve a consulta igual à do findById', async () => {
+      const { id } = await startingAt('2027-03-02', '09:00')
+
+      expect(
+        await repositories.appointments.listByClinic(CLINIC, twoDays()),
+      ).toEqual([(await repositories.appointments.findById(id))!])
+    })
+
+    it('inclui marcadas e canceladas', async () => {
+      const scheduled = await startingAt('2027-03-02', '09:00')
+      const cancelled = await startingAt('2027-03-02', '10:00')
+      await repositories.appointments.cancel(cancelled.id, cancellation())
+
+      const listed = await repositories.appointments.listByClinic(
+        CLINIC,
+        twoDays(),
+      )
+
+      expect(listed.map(({ id, status }) => [id, status])).toEqual([
+        [scheduled.id, 'scheduled'],
+        [cancelled.id, 'cancelled'],
+      ])
+    })
+
+    it('desempata o mesmo início pelo id', async () => {
+      const ids: string[] = []
+      // Canceladas não ocupam o horário: várias cabem no mesmo início. São
+      // seis para a ordem de gravação não coincidir com a dos ids por acaso.
+      for (let index = 0; index < 6; index++) {
+        const { id } = await startingAt('2027-03-02', '09:00')
+        await repositories.appointments.cancel(id, cancellation())
+        ids.push(id)
+      }
+
+      expect(await clinicIds()).toEqual([...ids].sort())
+    })
+
+    it('deixa de fora os profissionais, serviços e consultas de outra clínica', async () => {
+      const mine = await startingAt('2027-03-02', '09:00')
+      const theirs = await startingAt(
+        '2027-03-02',
+        '09:00',
+        PROFESSIONAL_OF_OTHER,
+      )
+
+      expect(await clinicIds()).toEqual([mine.id])
+      expect(await clinicIds(OTHER_CLINIC)).toEqual([theirs.id])
+      expect(
+        (await repositories.professionals.listByClinic(OTHER_CLINIC)).map(
+          ({ name }) => name,
+        ),
+      ).toEqual(['Beatriz Teste'])
+      expect(
+        (await repositories.services.listByClinic(OTHER_CLINIC)).map(
+          ({ name }) => name,
+        ),
+      ).toEqual(['Exame de Outra Clínica'])
+    })
+
+    it.each([
+      ['exatamente no começo do período', '2027-03-02', '00:00'],
+      [
+        'às 23:30 do último dia, terminando no dia seguinte',
+        '2027-03-03',
+        '23:30',
+      ],
+    ])('inclui a consulta que começa %s', async (_case, date, time) => {
+      const { id } = await startingAt(date, time)
+
+      expect(await clinicIds()).toEqual([id])
+    })
+
+    it.each([
+      ['à 00:00 do dia seguinte ao último', '2027-03-04', '00:00'],
+      ['na véspera, mesmo terminando dentro do período', '2027-03-01', '23:45'],
+    ])('deixa de fora a consulta que começa %s', async (_case, date, time) => {
+      await startingAt(date, time)
+
+      expect(await clinicIds()).toEqual([])
+    })
+
+    it('devolve lista vazia num período sem consultas', async () => {
+      await startingAt('2027-03-10', '09:00')
+
+      expect(await clinicIds()).toEqual([])
+    })
+
+    it.each([['um UUID que não existe', () => UNKNOWN], ...MALFORMED_IDS])(
+      'devolve as três listas vazias quando a clínica é %s',
+      async (_case, malform) => {
+        await startingAt('2027-03-02', '09:00')
+        const id = malform(CLINIC)
+
+        expect(await repositories.professionals.listByClinic(id)).toEqual([])
+        expect(await repositories.services.listByClinic(id)).toEqual([])
+        expect(await clinicIds(id)).toEqual([])
       },
     )
   })

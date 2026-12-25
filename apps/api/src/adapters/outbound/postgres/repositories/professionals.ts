@@ -55,5 +55,8 @@ export function createProfessionalRepository(
         blocks: blockRows.map(blockFromRow),
       }
     },
+    async listByClinic() {
+      throw new Error('Não implementado (I1-T2).')
+    },
   }
 }

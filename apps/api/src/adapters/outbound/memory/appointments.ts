@@ -47,6 +47,10 @@ export function createMemoryAppointments({
         .map((appointment) => structuredClone(appointment))
     },
 
+    async listByClinic() {
+      throw new Error('Não implementado (I1-T2).')
+    },
+
     async create(data: NewAppointment) {
       const professionalId = requireId(data.professionalId, 'professionalId')
       // Imita a chave estrangeira de appointments.professional_id.

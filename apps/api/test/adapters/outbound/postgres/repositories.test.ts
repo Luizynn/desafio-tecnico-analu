@@ -89,7 +89,7 @@ describeWithDatabase('repositórios Postgres', () => {
           (id, clinic_id, name, specialty, appointment_duration_minutes)
         VALUES
           (${professional.id}, ${professional.clinicId}, ${professional.name},
-           'Especialidade teste', ${professional.durationMinutes})`
+           ${professional.specialty}, ${professional.durationMinutes})`
       for (const [day, periods] of Object.entries(professional.workingHours)) {
         // De trás para a frente: a ordem certa tem de vir do repositório.
         for (const period of [...periods].reverse())

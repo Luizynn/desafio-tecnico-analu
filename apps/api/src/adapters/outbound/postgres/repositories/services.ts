@@ -23,5 +23,8 @@ export function createServiceRepository(db: Database): ServiceRepository {
         .where(eq(services.id, id))
       return service ?? null
     },
+    async listByClinic() {
+      throw new Error('Não implementado (I1-T2).')
+    },
   }
 }

@@ -135,6 +135,10 @@ export function createAppointmentRepository(
       return rows.map(appointmentFromRow)
     },
 
+    async listByClinic() {
+      throw new Error('Não implementado (I1-T2).')
+    },
+
     async create(appointment) {
       // Duas inserções sobrepostas ao mesmo tempo podem entrar em deadlock na
       // exclusion constraint: cada uma já pôs a sua entrada no índice GiST e,
