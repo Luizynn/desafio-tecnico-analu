@@ -20,6 +20,8 @@ import { docsRoutes } from './routes/docs'
 export interface AppDependencies {
   repositories: Repositories
   clock: Clock
+  /** Origens do CORS (API-D-30). Ainda sem efeito: stub do I1-T5. */
+  corsOrigins?: readonly string[]
 }
 
 export function createApp({ repositories, clock }: AppDependencies): Hono {
