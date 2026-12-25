@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, gte, inArray, lt } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, inArray, lt, sql } from 'drizzle-orm'
 import { AppointmentConflictError } from '../../../../application/errors'
 import type {
   Appointment,
@@ -6,6 +6,7 @@ import type {
   AppointmentRepository,
   NewAppointment,
 } from '../../../../application/ports/repositories'
+import { OPEN_STATUSES } from '../../../../domain/transitions'
 import type { Database } from '../client'
 import { appointments, professionals } from '../schema'
 import { overriddenRuleFromDatabase, parseUuid } from './rows'
@@ -69,7 +70,7 @@ const EXCLUSION_VIOLATION = '23P01'
 const DEADLOCK_DETECTED = '40P01'
 
 /** Tentativas de gravar uma consulta quando o banco acusa deadlock. */
-const MAX_CREATE_ATTEMPTS = 3
+const MAX_WRITE_ATTEMPTS = 3
 
 /**
  * O Drizzle embrulha o erro do postgres.js num `DrizzleQueryError` e põe o
@@ -79,6 +80,35 @@ function hasSqlState(error: unknown, sqlState: string): boolean {
   for (let current = error; current instanceof Error; current = current.cause)
     if ((current as { code?: unknown }).code === sqlState) return true
   return false
+}
+
+/**
+ * Roda uma gravação que passa pela exclusion constraint: o `INSERT` da
+ * marcação e o `UPDATE` da remarcação (API-D-04, API-D-27).
+ *
+ * Duas gravações sobrepostas ao mesmo tempo podem entrar em deadlock na
+ * constraint: cada uma já pôs a sua entrada no índice GiST e, ao procurar
+ * conflitos, acha a da outra ainda sem commit e espera por ela. O Postgres
+ * derruba uma das duas com `40P01` e desfaz a transação dela (a gravação é
+ * uma instrução só, sem nada gravado antes). Repetir é seguro: a nova
+ * tentativa vê o vencedor já gravado e recebe `23P01`, ou grava, se o
+ * vencedor não ficou. Deadlock que se repete em todas as tentativas não é
+ * tratado como horário ocupado: o erro sobe como veio.
+ */
+async function writeUnderNoOverlap<T>(write: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await write()
+    } catch (error) {
+      // A constraint é a garantia contra marcação dupla simultânea
+      // (API-D-04): o caso de uso traduz este erro em `SLOT_TAKEN`.
+      if (hasSqlState(error, EXCLUSION_VIOLATION))
+        throw new AppointmentConflictError({ cause: error })
+      if (hasSqlState(error, DEADLOCK_DETECTED) && attempt < MAX_WRITE_ATTEMPTS)
+        continue
+      throw error
+    }
+  }
 }
 
 export function createAppointmentRepository(
@@ -162,62 +192,83 @@ export function createAppointmentRepository(
     },
 
     async create(appointment) {
-      // Duas inserções sobrepostas ao mesmo tempo podem entrar em deadlock na
-      // exclusion constraint: cada uma já pôs a sua entrada no índice GiST e,
-      // ao procurar conflitos, acha a da outra ainda sem commit e espera por
-      // ela. O Postgres derruba uma das duas com `40P01` e desfaz a transação
-      // dela (o INSERT é uma instrução só, sem nada gravado antes). Repetir é
-      // seguro: a nova tentativa vê o vencedor já gravado e recebe `23P01`,
-      // ou grava, se o vencedor não ficou. Deadlock que se repete em todas as
-      // tentativas não é tratado como horário ocupado: o erro sobe como veio.
-      for (let attempt = 1; ; attempt++) {
-        try {
-          return await insert(appointment)
-        } catch (error) {
-          // A constraint é a garantia contra marcação dupla simultânea
-          // (API-D-04): o caso de uso traduz este erro em `SLOT_TAKEN`.
-          if (hasSqlState(error, EXCLUSION_VIOLATION))
-            throw new AppointmentConflictError({ cause: error })
-          if (
-            hasSqlState(error, DEADLOCK_DETECTED) &&
-            attempt < MAX_CREATE_ATTEMPTS
+      return writeUnderNoOverlap(() => insert(appointment))
+    },
+
+    async updateStatus(rawId, { from, to }) {
+      const id = parseUuid(rawId)
+      if (!id) return null
+
+      // Condicionada ao status que a regra conferiu (API-D-25, item 6): de
+      // duas mudanças simultâneas, a segunda espera a trava da linha, relê a
+      // condição com o status novo e não atualiza nada.
+      const [updated] = await db
+        .update(appointments)
+        .set({ status: to })
+        .where(and(eq(appointments.id, id), eq(appointments.status, from)))
+        .returning()
+      return updated ? appointmentFromRow(updated) : null
+    },
+
+    async reschedule(rawId, interval) {
+      const id = parseUuid(rawId)
+      if (!id) return null
+
+      // Uma instrução só, condicionada aos status abertos (API-D-27): uma
+      // consulta cancelada ou realizada no meio não é remarcada. A
+      // exclusion constraint confere o horário novo e não conta a própria
+      // linha, então mover 15 minutos para a frente passa.
+      const [moved] = await writeUnderNoOverlap(() =>
+        db
+          .update(appointments)
+          .set({
+            startAt: interval.start,
+            endAt: interval.end,
+            status: 'scheduled',
+            // O horário novo passou por todas as regras: o encaixe não vale
+            // mais (API-D-27, item 4).
+            ...overrideColumns(null),
+          })
+          .where(
+            and(
+              eq(appointments.id, id),
+              inArray(appointments.status, [...OPEN_STATUSES]),
+            ),
           )
-            continue
-          throw error
-        }
-      }
-    },
-
-    async updateStatus() {
-      throw new Error('não implementado')
-    },
-
-    async reschedule() {
-      throw new Error('não implementado')
+          .returning(),
+      )
+      return moved ? appointmentFromRow(moved) : null
     },
 
     async cancel(rawId, cancellation) {
       const id = parseUuid(rawId)
       if (!id) return null
 
-      // Uma instrução só, condicionada a 'scheduled' (API-D-17). Com dois
+      // Uma instrução só, condicionada aos status abertos (API-D-26). No
+      // `SET`, a coluna `status` à direita ainda é a de antes do `UPDATE`:
+      // é ela que fica guardada em `status_before_cancel`. Com dois
       // cancelamentos simultâneos, o segundo espera a trava da linha, relê a
-      // condição já com 'cancelled' e não atualiza nada: o instante e o motivo
-      // do primeiro ficam.
+      // condição já com 'cancelled' e não atualiza nada: o instante, o motivo
+      // e o status anterior do primeiro ficam.
       const [cancelled] = await db
         .update(appointments)
         .set({
           status: 'cancelled',
+          statusBeforeCancel: sql`${appointments.status}`,
           cancelledAt: cancellation.cancelledAt,
           cancellationReason: cancellation.reason,
         })
         .where(
-          and(eq(appointments.id, id), eq(appointments.status, 'scheduled')),
+          and(
+            eq(appointments.id, id),
+            inArray(appointments.status, [...OPEN_STATUSES]),
+          ),
         )
         .returning()
       if (cancelled) return appointmentFromRow(cancelled)
 
-      // Nada mudou: ou já estava cancelada (devolve como está) ou não existe.
+      // Nada mudou: já estava cancelada ou é realizada (devolve como está) ou
+      // não existe.
       return findById(id)
     },
   }

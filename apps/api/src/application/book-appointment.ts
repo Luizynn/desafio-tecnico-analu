@@ -2,9 +2,7 @@
 // (API-D-22). Os contratos estão no topo de
 // test/application/book-appointment.test.ts e test/application/override.test.ts.
 
-import { checkAvailability } from '../domain/availability'
-import type { Interval } from '../domain/interval'
-import { rejectionMessage, type RejectionCode } from '../domain/rejection'
+import type { RejectionCode } from '../domain/rejection'
 import { findAppointmentDuration } from './appointment-duration'
 import { AppointmentConflictError } from './errors'
 import type { Clock } from './ports/clock'
@@ -15,8 +13,12 @@ import {
   type Repositories,
 } from './ports/repositories'
 import { findProfessionalSchedule } from './professional-schedule'
-
-const MINUTE_MS = 60_000
+import {
+  appointmentInterval,
+  checkRequestedInterval,
+  rejectionError,
+  slotTakenError,
+} from './slot-check'
 
 export interface BookAppointmentInput {
   professionalId: string
@@ -75,28 +77,17 @@ export function createBookAppointment({
     )
     if (!duration) return { ok: false, error: { code: 'SERVICE_NOT_FOUND' } }
 
-    // O fim sai da duração usada, a do serviço ou a padrão (API-D-21, item
-    // 5). Cópias, para o chamador não mudar o intervalo depois de conferido.
-    const interval: Interval = {
-      start: new Date(start.getTime()),
-      end: new Date(start.getTime() + duration.durationMinutes * MINUTE_MS),
-    }
-
-    // Basta o que se sobrepõe ao intervalo pedido: só isso pode dar SLOT_TAKEN.
-    const appointments = await repositories.appointments.listByProfessional(
-      professional.id,
-      interval,
-    )
+    // O fim sai da duração usada, a do serviço ou a padrão (API-D-21, item 5).
+    const interval = appointmentInterval(start, duration.durationMinutes)
 
     // Lido uma vez: o mesmo instante confere as regras e registra o encaixe.
     const now = clock.now()
-    const rejections = checkAvailability(interval, {
-      clinic,
-      professional,
-      appointments,
-      now,
-      serviceDurationMinutes: duration.durationMinutes,
-    })
+    const rejections = await checkRequestedInterval(
+      repositories,
+      schedule,
+      interval,
+      { now, durationMinutes: duration.durationMinutes },
+    )
 
     // O encaixe tira da frente só as regras que pode ignorar; passado e
     // horário ocupado continuam recusando (API-D-22, itens 2 e 3). Do que
@@ -104,11 +95,7 @@ export function createBookAppointment({
     const [rejection] = override
       ? rejections.filter(({ code }) => !isOverridableRejectionCode(code))
       : rejections
-    if (rejection)
-      return {
-        ok: false,
-        error: { code: rejection.code, message: rejectionMessage(rejection) },
-      }
+    if (rejection) return { ok: false, error: rejectionError(rejection) }
 
     // Chegando aqui, todo motivo de `rejections` é dos que o encaixe ignora,
     // já na ordem da API-D-16 (API-D-22, item 4). O filtro só estreita o tipo.
@@ -136,13 +123,8 @@ export function createBookAppointment({
       // Outra marcação entrou entre a conferência e a gravação, e a
       // constraint do banco recusou esta (API-D-04). Vale também para o
       // encaixe, que nunca passa por cima de horário ocupado.
-      if (error instanceof AppointmentConflictError) {
-        const taken = { code: 'SLOT_TAKEN' } as const
-        return {
-          ok: false,
-          error: { ...taken, message: rejectionMessage(taken) },
-        }
-      }
+      if (error instanceof AppointmentConflictError)
+        return { ok: false, error: slotTakenError() }
       throw error
     }
   }

@@ -6,6 +6,7 @@ import type {
   NewAppointment,
 } from '../../../application/ports/repositories'
 import { overlaps, type Interval } from '../../../domain/interval'
+import { isOpenStatus, type OpenStatus } from '../../../domain/transitions'
 import { normalizeId, requireId } from './ids'
 
 /**
@@ -34,6 +35,9 @@ export function createMemoryAppointments({
   clinicOfProfessional,
 }: MemoryReferences): AppointmentRepository {
   const appointments = new Map<string, Appointment>()
+  // O status de antes do cancelamento (API-D-26, item 4), fora da consulta
+  // porque não faz parte de `Appointment`: é a coluna `status_before_cancel`.
+  const statusesBeforeCancel = new Map<string, OpenStatus>()
 
   return {
     async findById(id) {
@@ -104,35 +108,47 @@ export function createMemoryAppointments({
         cancellationReason: null,
       }
 
-      // Imita a exclusion constraint appointments_no_overlap (API-D-04):
-      // mesmo profissional, intervalos [start, end) sobrepostos, só entre
-      // consultas não canceladas. A regra de sobreposição é a do domínio.
-      const conflicts = [...appointments.values()].some(
-        (other) =>
-          other.status !== 'cancelled' &&
-          other.professionalId === professionalId &&
-          overlaps(other, appointment),
-      )
-      if (conflicts) throw new AppointmentConflictError()
+      if (conflictsWithActive(appointment)) throw new AppointmentConflictError()
 
       appointments.set(appointment.id, appointment)
       return structuredClone(appointment)
     },
 
-    async updateStatus() {
-      throw new Error('não implementado')
+    async updateStatus(id, { from, to }) {
+      const stored = find(id)
+      // Condicional como o `UPDATE ... WHERE status = from` (API-D-25, item 6).
+      if (!stored || stored.status !== from) return null
+      stored.status = to
+      return structuredClone(stored)
     },
 
-    async reschedule() {
-      throw new Error('não implementado')
+    async reschedule(id, interval: Interval) {
+      const stored = find(id)
+      if (!stored || !isOpenStatus(stored.status)) return null
+
+      const moved: Appointment = {
+        ...stored,
+        start: new Date(interval.start.getTime()),
+        end: new Date(interval.end.getTime()),
+        // Remarcar volta a aguardando confirmação e passa por todas as
+        // regras, então o encaixe deixa de valer (API-D-27, itens 3 e 4).
+        status: 'scheduled',
+        override: null,
+      }
+      if (conflictsWithActive(moved)) throw new AppointmentConflictError()
+
+      appointments.set(moved.id, moved)
+      return structuredClone(moved)
     },
 
     async cancel(id, cancellation: Cancellation) {
       const stored = find(id)
       if (!stored) return null
-      // Só muda se ainda estiver marcada: cancelar de novo devolve a
-      // consulta como está, com o primeiro instante e motivo (API-D-17).
-      if (stored.status === 'scheduled') {
+      // Só muda status aberto (API-D-26): cancelar de novo devolve a consulta
+      // como está, com o primeiro instante, motivo e status anterior
+      // (API-D-17), e a realizada volta sem mudar.
+      if (isOpenStatus(stored.status)) {
+        statusesBeforeCancel.set(stored.id, stored.status)
         stored.status = 'cancelled'
         stored.cancelledAt = new Date(cancellation.cancelledAt.getTime())
         stored.cancellationReason = cancellation.reason
@@ -144,5 +160,21 @@ export function createMemoryAppointments({
   function find(id: string): Appointment | undefined {
     const normalized = normalizeId(id)
     return normalized === null ? undefined : appointments.get(normalized)
+  }
+
+  /**
+   * Imita a exclusion constraint appointments_no_overlap (API-D-04): mesmo
+   * profissional, intervalos [start, end) sobrepostos, só entre consultas não
+   * canceladas. A própria consulta não conta, como no `UPDATE` do banco. A
+   * regra de sobreposição é a do domínio.
+   */
+  function conflictsWithActive(appointment: Appointment): boolean {
+    return [...appointments.values()].some(
+      (other) =>
+        other.id !== appointment.id &&
+        other.status !== 'cancelled' &&
+        other.professionalId === appointment.professionalId &&
+        overlaps(other, appointment),
+    )
   }
 }

@@ -78,12 +78,13 @@ const CANCEL_ERRORS = codes<
 >({
   VALIDATION_ERROR: true,
   APPOINTMENT_NOT_FOUND: true,
+  TRANSITION_NOT_ALLOWED: true,
 })
 
 const STATUS_DESCRIPTIONS: Record<number, string> = {
   400: 'Entrada inválida. details aponta cada campo com problema.',
   404: 'Recurso não encontrado.',
-  409: 'Horário já ocupado por outra consulta.',
+  409: 'Conflito com o estado atual: horário já ocupado por outra consulta ou status que não deixa a mudança.',
   422: 'Pedido bem formado que a regra de agenda recusa.',
   500: 'Erro inesperado. A resposta não traz detalhe interno.',
 }

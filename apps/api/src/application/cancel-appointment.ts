@@ -1,9 +1,10 @@
-// Cancelar consulta (API-D-17). O contrato está no topo de
+// Cancelar consulta (API-D-17, API-D-26). O contrato está no topo de
 // test/application/cancel-appointment.test.ts.
 
+import { cancellationRefusal } from '../domain/transitions'
 import type { Clock } from './ports/clock'
 import type { Appointment, Repositories } from './ports/repositories'
-import { findProfessionalSchedule } from './professional-schedule'
+import { requireAppointmentSchedule } from './professional-schedule'
 
 export interface CancelAppointmentInput {
   appointmentId: string
@@ -12,7 +13,12 @@ export interface CancelAppointmentInput {
 
 export type CancelAppointmentResult =
   | { ok: true; appointment: Appointment; timeZone: string }
-  | { ok: false; error: { code: 'APPOINTMENT_NOT_FOUND' } }
+  | {
+      ok: false
+      error:
+        | { code: 'APPOINTMENT_NOT_FOUND' }
+        | { code: 'TRANSITION_NOT_ALLOWED'; message: string }
+    }
 
 export type CancelAppointment = (
   input: CancelAppointmentInput,
@@ -26,9 +32,10 @@ export function createCancelAppointment({
   clock: Clock
 }): CancelAppointment {
   return async ({ appointmentId, reason }) => {
-    // Sem ler antes: o próprio repositório só muda a consulta se ela ainda
-    // estiver marcada, e a já cancelada volta como estava, com o primeiro
-    // instante e motivo (API-D-17). Ler e depois gravar abriria uma corrida.
+    // Sem ler antes: o próprio repositório só muda a consulta se o status
+    // ainda deixar cancelar (API-D-26), e devolve como está a já cancelada,
+    // com o primeiro instante e motivo (API-D-17), e a realizada. Ler e
+    // depois gravar abriria uma corrida.
     const appointment = await repositories.appointments.cancel(appointmentId, {
       cancelledAt: clock.now(),
       reason,
@@ -36,16 +43,16 @@ export function createCancelAppointment({
     if (!appointment)
       return { ok: false, error: { code: 'APPOINTMENT_NOT_FOUND' } }
 
-    const schedule = await findProfessionalSchedule(
-      repositories,
-      appointment.professionalId,
-    )
-    // A chave estrangeira garante o profissional de toda consulta gravada.
-    if (!schedule)
-      throw new Error(
-        `Profissional "${appointment.professionalId}" da consulta "${appointment.id}" não encontrado.`,
-      )
+    // A consulta volta cancelada (agora ou antes) ou com o status que não
+    // deixou cancelar: só a realizada recusa.
+    const refusal = cancellationRefusal(appointment.status)
+    if (refusal)
+      return {
+        ok: false,
+        error: { code: 'TRANSITION_NOT_ALLOWED', message: refusal },
+      }
 
+    const schedule = await requireAppointmentSchedule(repositories, appointment)
     return { ok: true, appointment, timeZone: schedule.clinic.timeZone }
   }
 }

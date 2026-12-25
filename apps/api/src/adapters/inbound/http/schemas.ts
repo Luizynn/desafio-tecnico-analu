@@ -11,6 +11,7 @@ import {
   MAX_PERIOD_DAYS,
   validatePeriod,
 } from '../../../application/get-availability'
+import { TARGET_STATUSES } from '../../../domain/transitions'
 
 const requiredDate = (field: 'from' | 'to', description: string) =>
   z.string({ error: `Informe ${field} no formato AAAA-MM-DD.` }).meta({
@@ -201,3 +202,31 @@ export const appointmentParamsSchema = z.object({
     description: 'Id da consulta. Inexistente dá 404 APPOINTMENT_NOT_FOUND.',
   }),
 })
+
+/**
+ * Corpo do `POST /appointments/:id/status` (API-D-25, item 1). Só os três
+ * status que a mudança aceita; `scheduled` e `cancelled` também são recusados
+ * aqui, porque voltar a aguardar é remarcar e cancelar é o `DELETE`.
+ */
+export const changeStatusBodySchema = z.object(
+  {
+    status: z
+      .enum(TARGET_STATUSES, {
+        error: `Informe status: ${TARGET_STATUSES.join(', ')}.`,
+      })
+      .meta({
+        description:
+          'confirmed (confirmar), completed (realizada) ou no_show (não compareceu).',
+      }),
+  },
+  { error: BODY_NOT_OBJECT },
+)
+
+/**
+ * Corpo do `POST /appointments/:id/reschedule` (API-D-27, item 1): o `start`
+ * no mesmo formato do `POST /appointments`.
+ */
+export const rescheduleAppointmentBodySchema = z.object(
+  { start: appointmentStart },
+  { error: BODY_NOT_OBJECT },
+)

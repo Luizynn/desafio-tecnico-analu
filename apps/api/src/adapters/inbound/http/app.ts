@@ -10,11 +10,13 @@ import { Hono } from 'hono'
 import { cors } from 'hono/cors'
 import { createBookAppointment } from '../../../application/book-appointment'
 import { createCancelAppointment } from '../../../application/cancel-appointment'
+import { createChangeStatus } from '../../../application/change-status'
 import { createGetAvailability } from '../../../application/get-availability'
 import { createGetClinic } from '../../../application/get-clinic'
 import { createListAppointments } from '../../../application/list-appointments'
 import type { Clock } from '../../../application/ports/clock'
 import type { Repositories } from '../../../application/ports/repositories'
+import { createRescheduleAppointment } from '../../../application/reschedule-appointment'
 import { routeNotFoundResponse, unexpectedErrorResponse } from './errors'
 import { appointmentRoutes } from './routes/appointments'
 import { availabilityRoutes } from './routes/availability'
@@ -72,6 +74,8 @@ export function createApp({
     appointmentRoutes(
       createBookAppointment({ repositories, clock }),
       createCancelAppointment({ repositories, clock }),
+      createChangeStatus({ repositories, clock }),
+      createRescheduleAppointment({ repositories, clock }),
     ),
   )
   app.route(
