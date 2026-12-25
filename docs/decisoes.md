@@ -1343,7 +1343,7 @@ Termos usados aqui:
 ## D-89. Deploy e como rodar os dois juntos
 
 - **Data:** 2026-12-25
-- **Situação:** Pendente de aval (história 08). Precisa da resposta da dona sobre publicar o backend.
+- **Situação:** Aprovada (2026-12-25): o backend não é publicado, a Vercel continua com a API fake.
 - **Decisão:**
   1. O projeto da Vercel continua sem `NEXT_PUBLIC_API_URL`, e a versão publicada continua com a fake. Nada muda na Vercel.
   2. O backend e o banco não são publicados nesta história.
