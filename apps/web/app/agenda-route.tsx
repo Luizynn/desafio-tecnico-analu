@@ -28,6 +28,7 @@ import {
 } from '@/lib/api'
 import { readApiConfig } from '@/lib/api-config'
 import { systemClock } from '@/lib/clock'
+import { withSimulatedFailures } from '@/lib/failure-simulation'
 import { createHttpApi, type HttpAgendaApi } from '@/lib/http-api'
 import {
   isFailureSimulationOn,
@@ -66,13 +67,19 @@ export function AgendaRoute() {
         })
       : null,
   )
-  const [api] = useState<AgendaApi>(
-    () =>
-      httpApi ??
-      createDefaultApi(simulatingFailures ? SIMULATED_FAILURE_RATE : 0),
-  )
-  // O fuso da clínica, para o aviso de modo (D-81, item 3). O adaptador
-  // guarda a leitura da clínica, então isto não faz pedido a mais.
+  const [api] = useState<AgendaApi>(() => {
+    if (!httpApi) {
+      return createDefaultApi(simulatingFailures ? SIMULATED_FAILURE_RATE : 0)
+    }
+    // No modo API, a simulação fica por fora do adaptador e falha antes de
+    // enviar o pedido: nada chega ao banco (D-88).
+    return simulatingFailures
+      ? withSimulatedFailures(httpApi, { failureRate: SIMULATED_FAILURE_RATE })
+      : httpApi
+  })
+  // O fuso e o relógio da clínica, para o aviso de modo (D-81, itens 3 e 4).
+  // O adaptador guarda a leitura da clínica, então isto não faz pedido a mais.
+  // Lida direto do adaptador: o invólucro de `?falhas=1` só mexe nas alterações.
   const clinicQuery = useQuery({
     queryKey: CLINIC_QUERY_KEY,
     queryFn: httpApi ? () => httpApi.getClinic() : skipToken,
@@ -123,7 +130,8 @@ export function AgendaRoute() {
     <>
       <ApiModeNotice
         config={apiConfig}
-        clinicTimeZone={clinicQuery.data?.timeZone ?? null}
+        clinic={clinicQuery.data ?? null}
+        browserNow={now}
       />
       <AgendaScreen
         api={api}

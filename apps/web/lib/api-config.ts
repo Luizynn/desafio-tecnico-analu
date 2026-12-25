@@ -7,8 +7,10 @@
  * inteiro pelo valor. Por isso o acesso é literal e fica só aqui; trocar o
  * valor pede reiniciar o `dev` ou outro build (D-80, item 5).
  */
+import { formatDayShort } from './agenda-view'
 import { CLINIC_TIME_ZONE } from './clinic-time'
 import { trimTrailingSlashes } from './http-api'
+import { formatClinicTime, toDayKey } from './week'
 
 /** A clínica do seed do backend, quando `NEXT_PUBLIC_CLINIC_ID` não vem. */
 export const DEFAULT_CLINIC_ID = '11111111-1111-4111-8111-111111111111'
@@ -59,26 +61,38 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
+/** O que o aviso de modo usa da clínica que a API devolveu. */
+export interface ClinicNoticeInfo {
+  readonly timeZone: string
+  /** Relógio da API, em ISO 8601 com offset. */
+  readonly now: string
+}
+
 /**
  * O texto do aviso de modo (D-81), ou `null` quando não há aviso (modo fake
- * sem endereço). `clinicTimeZone` é o fuso que a API devolveu, ou `null`
- * enquanto ele não chega: com a clínica em outro fuso, o aviso do modo API
- * ganha a frase do item 3.
+ * sem endereço). `clinic` é o que a API devolveu, ou `null` enquanto não
+ * chega. Com a clínica em outro fuso, o aviso do modo API ganha a frase do
+ * item 3; com o relógio da API longe de `browserNow`, a do item 4 (D-83).
  */
 export function apiNoticeText(
   config: ApiConfig,
-  clinicTimeZone: string | null,
+  clinic: ClinicNoticeInfo | null,
+  browserNow: Date,
 ): string | null {
   if (config.mode === 'fake') {
     return config.invalidUrl === null
       ? null
       : invalidApiUrlNotice(config.invalidUrl)
   }
-  const notice = apiModeNotice(config.baseUrl)
-  if (clinicTimeZone === null || clinicTimeZone === CLINIC_TIME_ZONE) {
-    return notice
+  const sentences = [apiModeNotice(config.baseUrl)]
+  if (clinic !== null) {
+    if (clinic.timeZone !== CLINIC_TIME_ZONE) {
+      sentences.push(clinicTimeZoneNotice(clinic.timeZone))
+    }
+    const clock = clockDriftNotice(clinic.now, browserNow)
+    if (clock !== null) sentences.push(clock)
   }
-  return `${notice} ${clinicTimeZoneNotice(clinicTimeZone)}`
+  return sentences.join(' ')
 }
 
 /** Aviso do modo API (D-81, item 1). */
@@ -96,15 +110,25 @@ export function clinicTimeZoneNotice(timeZone: string): string {
   return `A clínica da API está no fuso ${timeZone}. A agenda só funciona no fuso de São Paulo.`
 }
 
+/** Diferença entre os relógios que ainda não merece aviso (D-83, item 4). */
+export const CLOCK_DRIFT_TOLERANCE_MS = 5 * 60 * 1000
+
 /**
  * Frase da D-83, item 4, quando o relógio da API e o do navegador diferem em
- * mais de 5 minutos, ou `null`. Assinatura para R-T11.
+ * mais de 5 minutos, para qualquer lado; `null` com 5 minutos ou menos, ou com
+ * um `apiNow` que não é data. Pura: só compara os dois instantes, e a tela
+ * nunca troca o próprio relógio pelo da API.
  */
 export function clockDriftNotice(
   apiNow: string,
   browserNow: Date,
 ): string | null {
-  throw new Error(
-    `R-T11: não implementado (${apiNow}, ${browserNow.getTime()})`,
-  )
+  const apiMs = Date.parse(apiNow)
+  if (Number.isNaN(apiMs)) return null
+  if (Math.abs(apiMs - browserNow.getTime()) <= CLOCK_DRIFT_TOLERANCE_MS) {
+    return null
+  }
+  // "sex, 26 fev, 09:00", na hora de São Paulo, como os avisos da agenda.
+  const when = `${formatDayShort(toDayKey(apiMs))}, ${formatClinicTime(apiMs)}`
+  return `O relógio da API está em ${when}, diferente do seu. Algumas ações podem ser recusadas.`
 }

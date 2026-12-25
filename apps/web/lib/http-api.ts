@@ -3,7 +3,7 @@
  * conhece o formato do backend (`apps/api`): a tela, as regras e os testes
  * continuam falando só o modelo do front.
  *
- * Leituras (R-T2):
+ * Leituras:
  * - `GET /clinics/:clinicId` traz o fuso, o relógio, os profissionais e os
  *   serviços. É lido uma vez, antes de qualquer consulta, e a promessa fica
  *   guardada (chamadas ao mesmo tempo dividem o mesmo pedido). Se falhar, a
@@ -13,17 +13,40 @@
  *   carga sem pedir consulta (D-82, item 7). `getClinic` ainda resolve, para o
  *   aviso de modo dizer o motivo (D-81, item 3).
  *
- * Só o `fetch` recebido é usado (D-90), e os pedidos de leitura levam só o
- * cabeçalho `Accept`, que não dispara preflight de CORS.
+ * Alterações (D-82, D-85 a D-87):
+ * - confirmar, realizada e falta: `POST /appointments/:id/status`;
+ * - cancelar: `DELETE /appointments/:id` com o motivo fixo (D-86);
+ * - remarcar: `POST /appointments/:id/reschedule` com o início em ISO UTC;
+ * - desfazer: `POST /appointments/:id/undo-cancellation`, sem corpo (D-87);
+ * - criar: `POST /appointments` com o serviço de 30 minutos (D-85).
+ * O `now` que a tela passa não vai para a API: ela decide com o relógio dela
+ * (D-83, item 2). Aqui ele só serve para saber o dia de hoje na tradução de
+ * `IN_THE_PAST` e para a conferência da nova consulta antes de enviar.
  *
- * As alterações são da tarefa R-T7: até lá, `applyAppointmentAction` rejeita
- * e o adaptador não define `undoCancellation` nem `createAppointment` (a tela
- * esconde "Desfazer" e "Nova consulta").
+ * Recusas e falhas (D-84): 409 e 422 viram `ActionRefusedError` com a
+ * mensagem da API e o campo do modal (`translateChangeError`); rede fora,
+ * tempo esgotado, 5xx, corpo que não é JSON ou fora do formato e os outros
+ * 4xx viram um `Error` comum com os textos de `lib/api.ts`.
+ *
+ * Só o `fetch` recebido é usado (D-90). Os pedidos levam só `Accept` e, quando
+ * há corpo, `Content-Type: application/json`: são os cabeçalhos que o CORS do
+ * backend aceita (API-D-30). Todo pedido desiste depois de 10 segundos.
  */
-import { LOAD_ERROR_MESSAGE, SAVE_ERROR_MESSAGE, type AgendaApi } from './api'
-import { CLINIC_TIME_ZONE } from './clinic-time'
-import type { Appointment, Professional, Status } from './types'
-import { weekDays, type DayKey } from './week'
+import {
+  ActionRefusedError,
+  LOAD_ERROR_MESSAGE,
+  NOT_FOUND_MESSAGE,
+  SAVE_ERROR_MESSAGE,
+  UNDO_REFUSED_MESSAGE,
+  type AgendaApi,
+  type RefusedField,
+} from './api'
+import { DEFAULT_APPOINTMENT_MINUTES } from './clinic-hours'
+import { CLINIC_TIME_ZONE, type Instant } from './clinic-time'
+import { validateNewAppointment } from './new-appointment'
+import { RESCHEDULE_MESSAGES } from './reschedule'
+import type { Action, Appointment, Professional, Status } from './types'
+import { toDayKey, todayKey, weekDays, type DayKey } from './week'
 
 /** O que o adaptador usa do `fetch`: URL em texto e as opções. */
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>
@@ -63,13 +86,31 @@ export type HttpAgendaApi = AgendaApi & {
 }
 
 /** Status do backend para o do front (D-82, item 1). */
-const STATUS_FROM_API: Readonly<Record<string, Status>> = {
-  scheduled: 'awaiting_confirmation',
-  confirmed: 'confirmed',
-  completed: 'completed',
-  cancelled: 'cancelled',
-  no_show: 'no_show',
+const STATUS_FROM_API: ReadonlyMap<string, Status> = new Map([
+  ['scheduled', 'awaiting_confirmation'],
+  ['confirmed', 'confirmed'],
+  ['completed', 'completed'],
+  ['cancelled', 'cancelled'],
+  ['no_show', 'no_show'],
+])
+
+/** As ações que só mudam o status, e o status que vai no corpo (D-82, item 1). */
+type StatusAction = Exclude<Action, 'reschedule' | 'cancel'>
+const STATUS_TO_API: Readonly<Record<StatusAction, string>> = {
+  confirm: 'confirmed',
+  mark_completed: 'completed',
+  mark_no_show: 'no_show',
 }
+
+/** Motivo de todo cancelamento pelo adaptador: o diálogo não tem campo (D-86). */
+export const CANCELLATION_REASON = 'Cancelada pela recepção na agenda.'
+
+/** Recusa da criação sem serviço de 30 minutos na clínica (D-85, item 2). */
+export const NO_DEFAULT_SERVICE_MESSAGE =
+  'A clínica não tem um serviço de 30 minutos.'
+
+/** Quanto um pedido espera a resposta antes de desistir (D-84, item 6). */
+export const REQUEST_TIMEOUT_MS = 10_000
 
 /** Endereço sem as barras do fim, para nunca sair barra dupla (D-80, item 2). */
 export function trimTrailingSlashes(url: string): string {
@@ -168,7 +209,7 @@ export function toAppointment(body: unknown): Appointment | null {
   if (!isRecord(body)) return null
   const { id, patientName, professionalId, start, durationMinutes } = body
   const status = isString(body.status)
-    ? STATUS_FROM_API[body.status]
+    ? STATUS_FROM_API.get(body.status)
     : undefined
   if (
     !status ||
@@ -205,32 +246,238 @@ export function parseAppointmentList(body: unknown): Appointment[] | null {
     .filter((appointment) => appointment !== null)
 }
 
+/** O envelope de erro do backend, `{ error: { code, message, details? } }` (API-D-15). */
+export interface ApiErrorEnvelope {
+  readonly code: string
+  readonly message: string
+  /** Os `field` de `details`, que só o `VALIDATION_ERROR` traz. */
+  readonly fields: readonly string[]
+}
+
+/** Confere o envelope de erro. `null` se o corpo não está no formato. */
+export function parseApiError(body: unknown): ApiErrorEnvelope | null {
+  if (!isRecord(body) || !isRecord(body.error)) return null
+  const { code, message, details } = body.error
+  if (!isString(code) || !isString(message)) return null
+  const fields = Array.isArray(details)
+    ? details
+        .map((detail) => (isRecord(detail) ? detail.field : undefined))
+        .filter(isString)
+    : []
+  return { code, message, fields }
+}
+
+/**
+ * O dia do horário pedido e o dia de hoje, em São Paulo. Só existe nas
+ * alterações que vêm de um modal (remarcar e criar), as únicas em que a
+ * recusa tem um campo onde aparecer.
+ */
+export interface RequestedSlotDays {
+  readonly day: DayKey
+  readonly today: DayKey
+}
+
+export function requestedSlotDays(
+  start: Instant,
+  now: Instant,
+): RequestedSlotDays {
+  return { day: toDayKey(start), today: todayKey(now) }
+}
+
+/** Campo de cada código de recusa (D-84, item 4), fora `IN_THE_PAST`. */
+const FIELD_BY_CODE: ReadonlyMap<string, RefusedField> = new Map([
+  ['TOO_SOON', 'time'],
+  ['OUTSIDE_WORKING_HOURS', 'time'],
+  ['SAME_START', 'time'],
+  ['SLOT_TAKEN', 'time'],
+  ['BEYOND_HORIZON', 'date'],
+  ['CLINIC_BLOCKED', 'date'],
+  ['PROFESSIONAL_BLOCKED', 'date'],
+  ['PROFESSIONAL_NOT_FOUND', 'professional'],
+])
+
+/**
+ * Campo do modal em que a recusa aparece (D-84, item 4), ou `undefined` para
+ * a recusa sem campo (`TRANSITION_NOT_ALLOWED`, `UNDO_NOT_ALLOWED` e códigos
+ * que o front não conhece). `IN_THE_PAST` vai para a data quando o dia pedido
+ * é antes de hoje e para o horário quando é hoje. Sem `slot` (ações do menu
+ * sem modal), nunca há campo.
+ */
+export function refusalField(
+  envelope: ApiErrorEnvelope,
+  slot: RequestedSlotDays | undefined,
+): RefusedField | undefined {
+  if (!slot) return undefined
+  if (envelope.code === 'VALIDATION_ERROR') {
+    return envelope.fields.includes('patientName') ? 'patient' : undefined
+  }
+  if (envelope.code === 'IN_THE_PAST') {
+    // `DayKey` é "YYYY-MM-DD": a ordem do texto é a das datas.
+    return slot.day < slot.today ? 'date' : 'time'
+  }
+  return FIELD_BY_CODE.get(envelope.code)
+}
+
+export interface ChangeErrorContext {
+  /** Desfazer: consulta que sumiu é recusa, e não falha (D-84, item 6). */
+  readonly undo?: boolean
+  readonly slot?: RequestedSlotDays
+}
+
+/**
+ * Uma resposta de alteração que não é 2xx no erro que a tela entende (D-84).
+ * Pura: recebe o status HTTP e o corpo já lido (`undefined` se não era JSON).
+ *
+ * - 409 e 422 com envelope: recusa com a mensagem da API sem mudança.
+ * - 400 `VALIDATION_ERROR` no nome do paciente e 404 `PROFESSIONAL_NOT_FOUND`
+ *   numa criação: recusa no campo. Qualquer outro 400 é erro do adaptador, e
+ *   não da recepção: falha.
+ * - 404 `APPOINTMENT_NOT_FOUND`: o erro da fake (`NOT_FOUND_MESSAGE`), ou a
+ *   recusa de sempre no desfazer (`UNDO_REFUSED_MESSAGE`).
+ * - O resto (5xx, outros 4xx, corpo fora do envelope): falha ao salvar.
+ */
+export function translateChangeError(
+  status: number,
+  body: unknown,
+  context: ChangeErrorContext = {},
+): Error {
+  const envelope = parseApiError(body)
+  if (!envelope) return new Error(SAVE_ERROR_MESSAGE)
+  const refuse = () =>
+    new ActionRefusedError(
+      envelope.message,
+      refusalField(envelope, context.slot),
+    )
+
+  if (status === 409 || status === 422) return refuse()
+  if (status === 404) {
+    if (envelope.code === 'APPOINTMENT_NOT_FOUND') {
+      return context.undo
+        ? new ActionRefusedError(UNDO_REFUSED_MESSAGE)
+        : new Error(NOT_FOUND_MESSAGE)
+    }
+    if (envelope.code === 'PROFESSIONAL_NOT_FOUND' && context.slot) {
+      return refuse()
+    }
+  }
+  if (
+    status === 400 &&
+    envelope.code === 'VALIDATION_ERROR' &&
+    refusalField(envelope, context.slot) !== undefined
+  ) {
+    return refuse()
+  }
+  return new Error(SAVE_ERROR_MESSAGE)
+}
+
+const isSuccess = (status: number) => status >= 200 && status < 300
+
+/** Uma resposta já lida. `body` é `undefined` quando o corpo não era JSON. */
+interface ApiResponse {
+  readonly status: number
+  readonly body: unknown
+}
+
 export function createHttpApi(options: HttpApiOptions): HttpAgendaApi {
   const { clinicId, fetch } = options
-  const clinicUrl = `${trimTrailingSlashes(options.baseUrl)}/clinics/${encodeURIComponent(clinicId)}`
+  const baseUrl = trimTrailingSlashes(options.baseUrl)
+  const clinicUrl = `${baseUrl}/clinics/${encodeURIComponent(clinicId)}`
 
   /**
-   * Um GET de leitura. Rede fora, resposta que não é 2xx e corpo que não é
-   * JSON viram o mesmo erro de carga da fake, e a tela mostra o bloco de erro
-   * de sempre.
+   * Faz o pedido e lê o corpo como JSON, desistindo em `REQUEST_TIMEOUT_MS`.
+   * Rejeita se a rede falhar ou o tempo acabar; quem chama decide o texto.
+   *
+   * O tempo é um `setTimeout` com `AbortController`, e não
+   * `AbortSignal.timeout`, para os testes andarem o relógio com timers falsos.
+   * A corrida com o próprio timer garante a desistência mesmo com um `fetch`
+   * que não respeite o sinal; o pedido é abortado do mesmo jeito.
+   */
+  async function exchange(
+    url: string,
+    init: RequestInit,
+  ): Promise<ApiResponse> {
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        controller.abort()
+        reject(new Error(`Sem resposta em ${REQUEST_TIMEOUT_MS} ms: ${url}`))
+      }, REQUEST_TIMEOUT_MS)
+    })
+    const respond = async (): Promise<ApiResponse> => {
+      const response = await fetch(url, { ...init, signal: controller.signal })
+      let body: unknown
+      try {
+        body = await response.json()
+      } catch {
+        // Corpo que não é JSON: `undefined`, e quem chama trata como falha.
+        body = undefined
+      }
+      return { status: response.status, body }
+    }
+    try {
+      return await Promise.race([respond(), timeout])
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  /**
+   * Um GET de leitura, só com `Accept`, que não dispara preflight de CORS.
+   * Rede fora, tempo esgotado, resposta que não é 2xx e corpo que não é JSON
+   * viram o mesmo erro de carga da fake, e a tela mostra o bloco de erro de
+   * sempre.
    */
   async function getJson(url: string): Promise<unknown> {
-    let response: Response
+    let response: ApiResponse
     try {
-      response = await fetch(url, {
+      response = await exchange(url, {
         method: 'GET',
         headers: { Accept: 'application/json' },
       })
     } catch {
       throw new Error(LOAD_ERROR_MESSAGE)
     }
-    if (!response.ok) throw new Error(LOAD_ERROR_MESSAGE)
-    try {
-      return await response.json()
-    } catch {
+    if (!isSuccess(response.status) || response.body === undefined) {
       throw new Error(LOAD_ERROR_MESSAGE)
     }
+    return response.body
   }
+
+  /**
+   * Uma alteração. `body` vai como JSON, com `Content-Type`; sem ele, o
+   * pedido sai sem corpo e sem `Content-Type`. A resposta 2xx é a consulta
+   * alterada; fora do formato, ou qualquer erro, vira o que `translateChangeError`
+   * disser.
+   */
+  async function sendChange(
+    method: 'POST' | 'DELETE',
+    path: string,
+    body: unknown,
+    context: ChangeErrorContext = {},
+  ): Promise<Appointment> {
+    const headers: Record<string, string> = { Accept: 'application/json' }
+    const init: RequestInit = { method, headers }
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json'
+      init.body = JSON.stringify(body)
+    }
+    let response: ApiResponse
+    try {
+      response = await exchange(`${baseUrl}${path}`, init)
+    } catch {
+      throw new Error(SAVE_ERROR_MESSAGE)
+    }
+    if (!isSuccess(response.status)) {
+      throw translateChangeError(response.status, response.body, context)
+    }
+    const appointment = toAppointment(response.body)
+    if (!appointment) throw new Error(SAVE_ERROR_MESSAGE)
+    return appointment
+  }
+
+  const appointmentPath = (id: Appointment['id']) =>
+    `/appointments/${encodeURIComponent(id)}`
 
   async function fetchClinic(): Promise<ClinicInfo> {
     const clinic = parseClinic(await getJson(clinicUrl))
@@ -284,10 +531,71 @@ export function createHttpApi(options: HttpApiOptions): HttpAgendaApi {
       return appointments
     },
 
-    // Alterações: tarefa R-T7. Rejeitar com o erro de salvar faz a tela
-    // voltar atrás com os textos de sempre (D-28), sem enviar nada.
-    async applyAppointmentAction() {
-      throw new Error(SAVE_ERROR_MESSAGE)
+    async applyAppointmentAction(id, action, now, actionOptions) {
+      const path = appointmentPath(id)
+      if (action === 'cancel') {
+        return sendChange('DELETE', path, { reason: CANCELLATION_REASON })
+      }
+      if (action === 'reschedule') {
+        const start = actionOptions?.start
+        // Sem data válida não há o que enviar: a mesma recusa da fake.
+        if (!start || !Number.isFinite(start.getTime())) {
+          throw new ActionRefusedError(RESCHEDULE_MESSAGES.emptyDate, 'date')
+        }
+        return sendChange(
+          'POST',
+          `${path}/reschedule`,
+          { start: start.toISOString() },
+          { slot: requestedSlotDays(start, now) },
+        )
+      }
+      return sendChange('POST', `${path}/status`, {
+        status: STATUS_TO_API[action],
+      })
+    },
+
+    async undoCancellation(id) {
+      // Sem corpo: quem sabe o status de antes é a API (D-87, item 1).
+      return sendChange(
+        'POST',
+        `${appointmentPath(id)}/undo-cancellation`,
+        undefined,
+        { undo: true },
+      )
+    },
+
+    async createAppointment(input, now) {
+      let clinic: ClinicInfo
+      try {
+        clinic = await getAgendaClinic()
+      } catch {
+        // Sem a clínica não há o que conferir nem enviar: falha ao salvar.
+        throw new Error(SAVE_ERROR_MESSAGE)
+      }
+      // A forma, com a mesma regra do modal, sem as outras consultas: o
+      // conflito é da API (D-85, item 3).
+      const result = validateNewAppointment(input, {
+        now,
+        professionals: toProfessionals(clinic),
+      })
+      if (!result.ok) throw new ActionRefusedError(result.message, result.field)
+      // O primeiro serviço de 30 minutos na ordem da API (D-85, item 1).
+      const service = clinic.services.find(
+        ({ durationMinutes }) =>
+          durationMinutes === DEFAULT_APPOINTMENT_MINUTES,
+      )
+      if (!service) throw new ActionRefusedError(NO_DEFAULT_SERVICE_MESSAGE)
+      return sendChange(
+        'POST',
+        '/appointments',
+        {
+          professionalId: input.professionalId,
+          start: result.start.toISOString(),
+          patientName: result.patientName,
+          serviceId: service.id,
+        },
+        { slot: requestedSlotDays(result.start, now) },
+      )
     },
   }
 }

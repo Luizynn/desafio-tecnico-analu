@@ -120,6 +120,18 @@ export const NOT_FOUND_MESSAGE = 'Consulta não encontrada.'
 export const UNDO_REFUSED_MESSAGE =
   'Este cancelamento não pode mais ser desfeito.'
 
+/**
+ * O sorteio da simulação de falhas (D-29): falha quando `random() < failureRate`.
+ * Usado pela fake e pelo invólucro do modo API (`lib/failure-simulation.ts`,
+ * D-88), para as duas sortearem do mesmo jeito.
+ */
+export function drawsSimulatedFailure(
+  failureRate: number,
+  random: () => number,
+): boolean {
+  return random() < failureRate
+}
+
 /** Dia da consulta em São Paulo, ou `null` se o `start` não for data (D-11). */
 function appointmentDay(appointment: Appointment): DayKey | null {
   const ms = Date.parse(appointment.start)
@@ -165,7 +177,7 @@ export function createFakeApi(options: FakeApiOptions): FakeAgendaApi {
     const failureMessage = isChange ? SAVE_ERROR_MESSAGE : LOAD_ERROR_MESSAGE
     // O sorteio acontece na hora da chamada, não depois da espera.
     const canFail = isChange || !failOnlyOnChanges
-    const fails = canFail && random() < failureRate
+    const fails = canFail && drawsSimulatedFailure(failureRate, random)
     return new Promise<T>((resolve, reject) => {
       setTimeout(() => {
         if (fails) {
