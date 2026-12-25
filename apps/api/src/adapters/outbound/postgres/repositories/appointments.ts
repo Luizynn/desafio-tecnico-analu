@@ -188,6 +188,10 @@ export function createAppointmentRepository(
       }
     },
 
+    async updateStatus() {
+      throw new Error('não implementado')
+    },
+
     async cancel(rawId, cancellation) {
       const id = parseUuid(rawId)
       if (!id) return null

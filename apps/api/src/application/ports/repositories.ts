@@ -2,10 +2,14 @@
  * Portas de persistência (API-D-02). O comportamento de cada método está no
  * topo de test/adapters/outbound/repository-contract.ts.
  */
-import type { BookedAppointment } from '../../domain/availability'
+import type {
+  AppointmentStatus,
+  BookedAppointment,
+} from '../../domain/availability'
 import type { Clinic, Professional, Service } from '../../domain/entities'
 import type { Interval } from '../../domain/interval'
 import type { RejectionCode } from '../../domain/rejection'
+import type { TargetStatus } from '../../domain/transitions'
 
 /** O profissional do domínio e a clínica a que ele pertence. */
 export interface ProfessionalRecord extends Professional {
@@ -119,6 +123,14 @@ export interface AppointmentRepository {
   /** Lança `AppointmentConflictError` se sobrepuser uma consulta ativa. */
   create(appointment: NewAppointment): Promise<Appointment>
   cancel(id: string, cancellation: Cancellation): Promise<Appointment | null>
+  /**
+   * Muda o status só se ele ainda for `from`; senão, `null` e nada muda
+   * (API-D-25, item 6).
+   */
+  updateStatus(
+    id: string,
+    change: { from: AppointmentStatus; to: TargetStatus },
+  ): Promise<Appointment | null>
 }
 
 export interface Repositories {

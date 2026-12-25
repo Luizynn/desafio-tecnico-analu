@@ -12,6 +12,7 @@
  *     listByProfessional(professionalId, period): Promise<Appointment[]>
  *     create(NewAppointment): Promise<Appointment>
  *     cancel(id, { cancelledAt, reason }): Promise<Appointment | null>
+ *     updateStatus(id, { from, to }): Promise<Appointment | null>
  *   ServiceRepository       findById(id): Promise<ServiceRecord | null>
  *   Repositories            { clinics, professionals, appointments, services }
  *   ServiceRecord           { id, clinicId, name, durationMinutes }
@@ -1009,5 +1010,102 @@ export function repositoryContract(
         expect(await clinicIds(id)).toEqual([])
       },
     )
+  })
+
+  describe('mudar o status (API-CA-55, API-D-25)', () => {
+    let created: Appointment
+
+    beforeEach(async () => {
+      created = await repositories.appointments.create(newAppointment())
+    })
+
+    const update = (
+      to: 'confirmed' | 'completed' | 'no_show',
+      from: Appointment['status'] = 'scheduled',
+      id = created.id,
+    ) => repositories.appointments.updateStatus(id, { from, to })
+
+    const stored = () => repositories.appointments.findById(created.id)
+
+    it.each(['confirmed', 'completed', 'no_show'] as const)(
+      'muda para %s e não mexe no resto',
+      async (to) => {
+        const expected = { ...created, status: to }
+
+        expect(await update(to)).toEqual(expected)
+        expect(await stored()).toEqual(expected)
+      },
+    )
+
+    it('devolve null e não muda se o status já não é o esperado', async () => {
+      await update('confirmed')
+
+      expect(await update('no_show', 'scheduled')).toBeNull()
+      expect(await stored()).toMatchObject({ status: 'confirmed' })
+    })
+
+    it('não muda uma consulta cancelada', async () => {
+      await repositories.appointments.cancel(created.id, cancellation())
+
+      expect(await update('confirmed')).toBeNull()
+      expect(await stored()).toMatchObject({ status: 'cancelled' })
+    })
+
+    it('de duas mudanças simultâneas a partir do mesmo status, só uma vale', async () => {
+      const results = await Promise.all([
+        update('completed'),
+        update('no_show'),
+      ])
+
+      const winners = results.filter((result) => result !== null)
+      expect(winners).toHaveLength(1)
+      expect(await stored()).toEqual(winners[0]!)
+    })
+
+    it('devolve null para uma consulta que não existe', async () => {
+      expect(await update('confirmed', 'scheduled', UNKNOWN)).toBeNull()
+    })
+
+    it.each(MALFORMED_IDS)(
+      'devolve null e não muda quando o id é %s',
+      async (_case, malform) => {
+        expect(
+          await update('confirmed', 'scheduled', malform(created.id)),
+        ).toBeNull()
+        expect(await stored()).toEqual(created)
+      },
+    )
+
+    it('alterar a consulta devolvida não altera a gravada', async () => {
+      const updated = await update('confirmed')
+      updated!.start.setTime(0)
+
+      expect(await stored()).toMatchObject({ start: instant('09:00') })
+    })
+
+    it.each(['confirmed', 'completed', 'no_show'] as const)(
+      'a consulta %s continua ocupando o horário (API-CA-52)',
+      async (to) => {
+        await update(to)
+
+        await expect(
+          repositories.appointments.create(newAppointment()),
+        ).rejects.toBeInstanceOf(AppointmentConflictError)
+      },
+    )
+
+    it('as listagens trazem o status novo', async () => {
+      await update('no_show')
+
+      const [byProfessional] =
+        await repositories.appointments.listByProfessional(ANA, wholeDay())
+      const [byClinic] = await repositories.appointments.listByClinic(
+        CLINIC,
+        wholeDay(),
+      )
+
+      expect(byProfessional?.status).toBe('no_show')
+      expect(byClinic?.status).toBe('no_show')
+    })
   })
 }

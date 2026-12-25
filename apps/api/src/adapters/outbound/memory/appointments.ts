@@ -119,6 +119,10 @@ export function createMemoryAppointments({
       return structuredClone(appointment)
     },
 
+    async updateStatus() {
+      throw new Error('não implementado')
+    },
+
     async cancel(id, cancellation: Cancellation) {
       const stored = find(id)
       if (!stored) return null
