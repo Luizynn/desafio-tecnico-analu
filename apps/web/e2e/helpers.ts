@@ -5,6 +5,25 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect } from './fixtures'
 
+/**
+ * Passa para a próxima opção de um `<select>` com o foco, só com teclado.
+ * No Linux e no Windows, ↓ troca a opção. No macOS, ↓ abre a lista nativa do
+ * sistema, que o Playwright não controla; lá a troca é feita pelo
+ * `selectOption`, com o foco no mesmo campo. O CI roda no Linux, então o
+ * caminho só com teclado continua coberto.
+ */
+export async function selectNextOption(page: Page, select: Locator) {
+  await expect(select).toBeFocused()
+  if (process.platform !== 'darwin') {
+    await page.keyboard.press('ArrowDown')
+    return
+  }
+  const index = await select.evaluate(
+    (el) => (el as HTMLSelectElement).selectedIndex,
+  )
+  await select.selectOption({ index: index + 1 })
+}
+
 export const MENU_BUTTON = /^Ações da consulta de /
 
 /**
