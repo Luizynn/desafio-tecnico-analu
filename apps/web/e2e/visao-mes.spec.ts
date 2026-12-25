@@ -16,7 +16,7 @@ const MAX_TABS = 200
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const DECEMBER = 'Consultas · dezembro de 2026'
 
-const viewButton = (page: Page, name: 'Semana' | 'Mês') =>
+const viewButton = (page: Page, name: 'Semana' | 'Horários' | 'Mês') =>
   page
     .getByRole('group', { name: 'Visão da agenda' })
     .getByRole('button', { name, exact: true })
@@ -187,6 +187,9 @@ test.describe('desktop', () => {
     await loadWeek(page)
     await tabUntilFocused(page, viewButton(page, 'Semana'))
     await expectFocusRing(viewButton(page, 'Semana'))
+    // CA-300 (D-68): "Horários" fica entre "Semana" e "Mês".
+    await page.keyboard.press('Tab')
+    await expect(viewButton(page, 'Horários')).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(viewButton(page, 'Mês')).toBeFocused()
     await expectFocusRing(viewButton(page, 'Mês'))
@@ -735,6 +738,7 @@ function headerParts(page: Page, range: string) {
     eyebrow: header.getByText(/Painel · Agenda/),
     group: header.getByRole('group', { name: 'Visão da agenda' }),
     semana: button('Semana'),
+    horarios: button('Horários'),
     mes: button('Mês'),
     previous: header.getByRole('button', { name: /(anterior)$/ }),
     today: button('Hoje'),
@@ -792,15 +796,17 @@ for (const width of [320, 375]) {
         expect(create.x).toBeGreaterThanOrEqual(interval.x + interval.width)
         expect(Math.abs(create.x + create.width - right)).toBeLessThanOrEqual(1)
 
-        for (const size of [
+        // CA-254 e CA-336 (D-68): três botões em partes iguais.
+        const views = [
           await box(parts.semana),
+          await box(parts.horarios),
           await box(parts.mes),
-          previous,
-          today,
-          next,
-          help,
-          create,
-        ]) {
+        ]
+        for (const view of views) {
+          expect(Math.abs(view.width - views[0].width)).toBeLessThanOrEqual(1.5)
+        }
+
+        for (const size of [...views, previous, today, next, help, create]) {
           expect(size.width).toBeGreaterThanOrEqual(TOUCH)
           expect(size.height).toBeGreaterThanOrEqual(TOUCH)
         }
@@ -808,12 +814,13 @@ for (const width of [320, 375]) {
       })
     }
 
-    test('a ordem do Tab é a do CA-226', async ({ page }) => {
+    test('a ordem do Tab é a do CA-300', async ({ page }) => {
       await loadWeek(page)
       const parts = headerParts(page, '14 dez – 20 dez')
       await expect(parts.create).not.toHaveAttribute('aria-disabled', 'true')
       await tabUntilFocused(page, parts.semana)
       for (const target of [
+        parts.horarios,
         parts.mes,
         parts.previous,
         parts.today,

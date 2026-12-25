@@ -104,3 +104,11 @@ export function countByDayForStrip(
   }
   return counts
 }
+
+/** O filtro da semana inteira, para a grade de horários (D-69, item 6). */
+export function filterWeekAppointments(
+  _appointments: readonly Appointment[],
+  _filters: Omit<AppointmentFilters, 'day'> & { readonly weekStart: DayKey },
+): Appointment[] {
+  throw new Error('Não implementado')
+}

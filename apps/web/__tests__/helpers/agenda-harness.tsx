@@ -19,7 +19,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AgendaScreen } from '@/components/agenda/AgendaScreen'
 import { createFakeApi, type AgendaApi } from '@/lib/api'
 import type { Clock } from '@/lib/clock'
-import type { AgendaParams } from '@/lib/url-state'
+import { toAgendaSearch, type AgendaParams } from '@/lib/url-state'
 import type { Appointment, Professional, Status } from '@/lib/types'
 import { installDialogStub } from './dialog-stub'
 
@@ -117,6 +117,12 @@ export const FRIDAY: AgendaParams = {
   query: '',
 }
 export const WEDNESDAY: AgendaParams = { ...FRIDAY, day: '2026-12-16' }
+/** "A grade" da história 07. */
+export const SCHEDULE: AgendaParams = { ...FRIDAY, view: 'schedule' }
+/** Só as consultas de referência: a semana de 2026-12-21 fica vazia. */
+export const STORY_APPOINTMENTS = APPOINTMENTS.filter((a) =>
+  a.id.startsWith('a'),
+)
 
 export function makeBaseApi(
   appointments: readonly Appointment[] = APPOINTMENTS,
@@ -174,16 +180,23 @@ export function gatedApi(
   }
 }
 
+export interface ParamsChange {
+  readonly params: AgendaParams
+  readonly replace: boolean
+}
+
 function Harness({
   api,
   initial,
   now,
   clock,
+  onChange,
 }: {
   api: AgendaApi
   initial: AgendaParams
   now: Date
   clock?: Clock
+  onChange: (change: ParamsChange) => void
 }) {
   const [params, setParams] = useState(initial)
   return (
@@ -192,7 +205,10 @@ function Harness({
       now={now}
       clock={clock}
       params={params}
-      onParamsChange={(next) => setParams(next)}
+      onParamsChange={(next, { replace }) => {
+        onChange({ params: next, replace })
+        setParams(next)
+      }}
     />
   )
 }
@@ -206,6 +222,7 @@ export function renderScreen(
     defaultOptions: { queries: { retry: false } },
   })
   const user = userEvent.setup()
+  const changes: ParamsChange[] = []
   render(
     <QueryClientProvider client={client}>
       <Harness
@@ -213,10 +230,17 @@ export function renderScreen(
         initial={initial}
         now={options.now ?? NOW}
         clock={options.clock}
+        onChange={(change) => changes.push(change)}
       />
     </QueryClientProvider>,
   )
-  return { user }
+  return {
+    user,
+    changes,
+    /** A query string que a página gravaria agora. */
+    lastUrl: () =>
+      toAgendaSearch(changes.at(-1)?.params ?? initial, options.now ?? NOW),
+  }
 }
 
 export type User = ReturnType<typeof userEvent.setup>
@@ -267,4 +291,33 @@ export function dialog(name: string) {
 /** Texto do alerta, sem espaços nas pontas, para comparar com `toBe`. */
 export async function alertText() {
   return (await screen.findByRole('alert')).textContent?.trim()
+}
+
+// --- Grade de horários (história 07) ---------------------------------------
+
+export function scheduleCard() {
+  return screen.getByRole('region', { name: /^Horários · / })
+}
+
+/** Coluna de um dia, pelo nome do `h3` (D-78): /^Quarta, 16 de dezembro/. */
+export function dayColumn(name: RegExp) {
+  return within(scheduleCard()).getByRole('region', { name })
+}
+
+/** Item de lista do bloco de um paciente na grade. */
+export function blockItem(patient: string) {
+  const item = within(scheduleCard())
+    .queryAllByRole('listitem')
+    .find((li) => li.textContent?.includes(patient))
+  if (!item) throw new Error(`Bloco de ${patient} não encontrado`)
+  return item
+}
+
+/** Elemento posicionado do bloco, com `data-top`, `data-height` e trilhas. */
+export function scheduleBlock(patient: string) {
+  const element = blockItem(patient).querySelector<HTMLElement>(
+    '[data-schedule-block]',
+  )
+  if (!element) throw new Error(`Bloco de ${patient} sem data-schedule-block`)
+  return element
 }

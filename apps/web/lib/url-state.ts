@@ -35,7 +35,7 @@ export interface AgendaParams {
    * Visão do mês (`visao=mes`, D-49). Ausente na visão da semana, que é o
    * padrão e nunca vai para a URL. O mês mostrado é o mês de `day`.
    */
-  readonly view?: 'month'
+  readonly view?: 'month' | 'schedule'
 }
 
 /** As duas visões da agenda (controle "Semana | Mês", D-53). */

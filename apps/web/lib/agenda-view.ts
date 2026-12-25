@@ -332,3 +332,54 @@ export function listAnnouncement(
     ? `Nenhuma consulta para “${query}” ${where}`
     : `Nenhuma consulta ${where}`
 }
+
+// --- Grade de horários (D-69, D-70, D-78): assinaturas da tarefa G-T3 -------
+
+/** Título do card: "Horários · 14 dez – 20 dez". */
+export function formatScheduleTitle(_days: readonly DayKey[]): string {
+  throw new Error('Não implementado')
+}
+
+/** Linha 1 do bloco: "15:00 · Paula Reis". */
+export function formatBlockTitle(_appointment: Appointment): string {
+  throw new Error('Não implementado')
+}
+
+/** Linha 2 do bloco: "Aguardando · Dra. Ana Exemplo". */
+export function formatBlockSubtitle(
+  _appointment: Appointment,
+  _professionalName: string,
+): string {
+  throw new Error('Não implementado')
+}
+
+/** Nome acessível do bloco (D-70, item 6). */
+export function formatBlockName(
+  _appointment: Appointment,
+  _professionalName: string,
+  _options?: { readonly saving?: boolean },
+): string {
+  throw new Error('Não implementado')
+}
+
+/** Nome do título `h3` de uma coluna (D-78, item 1). */
+export function formatColumnName(
+  _day: DayKey,
+  _count: DayCount,
+  _today: DayKey,
+): string {
+  throw new Error('Não implementado')
+}
+
+/** Texto do aviso de semana sem blocos (D-69, item 7). */
+export function formatEmptyScheduleWeek(_params: AgendaParams): string {
+  throw new Error('Não implementado')
+}
+
+/** Frase da região viva na grade (D-78, item 2). */
+export function scheduleAnnouncement(
+  _params: AgendaParams,
+  _visibleCount: number,
+): string {
+  throw new Error('Não implementado')
+}
