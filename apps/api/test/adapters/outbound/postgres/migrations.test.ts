@@ -25,7 +25,9 @@
  *   id uuid PK, professional_id uuid FK professionals, patient_name text,
  *   start_at timestamptz, end_at timestamptz, duration_minutes integer,
  *   service_id uuid NULL, status ('scheduled' | 'cancelled'),
- *   cancelled_at timestamptz NULL, cancellation_reason text NULL (API-D-17)
+ *   cancelled_at timestamptz NULL, cancellation_reason text NULL (API-D-17),
+ *   override_reason text NULL, overridden_rules text[] NULL,
+ *   overridden_at timestamptz NULL (API-D-22)
  *
  * Constraints:
  *   appointments_no_overlap  EXCLUDE USING gist (professional_id WITH =,
@@ -181,6 +183,32 @@ describeWithDatabase('migrações do Postgres', () => {
     )
 
     expect(columns).toMatchObject(expected)
+  })
+
+  it('cria as colunas do encaixe, que aceitam nulo (API-D-22)', async () => {
+    const rows = await db.sql<
+      { column_name: string; udt_name: string; is_nullable: string }[]
+    >`
+      SELECT column_name, udt_name, is_nullable
+      FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'appointments'
+        AND column_name IN
+          ('override_reason', 'overridden_rules', 'overridden_at')
+      ORDER BY column_name`
+
+    expect([...rows]).toEqual([
+      {
+        column_name: 'overridden_at',
+        udt_name: 'timestamptz',
+        is_nullable: 'YES',
+      },
+      {
+        column_name: 'overridden_rules',
+        udt_name: '_text',
+        is_nullable: 'YES',
+      },
+      { column_name: 'override_reason', udt_name: 'text', is_nullable: 'YES' },
+    ])
   })
 
   it('aceita consulta sem serviço e sem data de cancelamento', async () => {

@@ -18,6 +18,8 @@ export interface BookAppointmentInput {
   patientName: string
   /** Serviço opcional (API-D-21). Sem ele, vale a duração do profissional. */
   serviceId?: string
+  /** Encaixe explícito (API-D-22). Implementação na B6-T4. */
+  override?: { reason: string }
 }
 
 export type BookAppointmentResult =
@@ -92,6 +94,7 @@ export function createBookAppointment({
         ...interval,
         durationMinutes: duration.durationMinutes,
         serviceId: duration.serviceId,
+        override: null,
       })
       return { ok: true, appointment, timeZone: clinic.timeZone }
     } catch (error) {

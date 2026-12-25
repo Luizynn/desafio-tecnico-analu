@@ -68,6 +68,7 @@ export function createMemoryAppointments({
         end: new Date(data.end.getTime()),
         durationMinutes: data.durationMinutes,
         serviceId,
+        override: null,
         status: 'scheduled',
         cancelledAt: null,
         cancellationReason: null,

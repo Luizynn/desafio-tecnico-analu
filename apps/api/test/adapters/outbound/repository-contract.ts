@@ -22,6 +22,16 @@
  *                           cancellationReason (string | null)
  *   NewAppointment          Appointment sem id, status, cancelledAt e
  *                           cancellationReason
+ *
+ * Encaixe (B6-T4, API-D-22)
+ *   AppointmentOverride     { reason, overriddenRules, at (Date) }
+ *   Appointment.override e NewAppointment.override:
+ *     AppointmentOverride | null (null é consulta sem encaixe)
+ *   create grava o que recebe; findById, listByProfessional e cancel devolvem
+ *   igual, com overriddenRules na mesma ordem (lista vazia continua lista).
+ *   No Postgres, migração nova (0004) com três colunas em appointments, nulas
+ *   sem encaixe: override_reason text, overridden_rules text[] e
+ *   overridden_at timestamptz.
  * Erro:     src/application/errors.ts, AppointmentConflictError
  * Fábricas: createMemoryRepositories(seed: { clinics, professionals, services? })
  *             em src/adapters/outbound/memory/index.ts
@@ -70,6 +80,7 @@ import { beforeEach, describe, expect, it } from 'bun:test'
 import { AppointmentConflictError } from '../../../src/application/errors'
 import type {
   Appointment,
+  AppointmentOverride,
   NewAppointment,
   ProfessionalRecord,
   Repositories,
@@ -196,6 +207,7 @@ function newAppointment(
     end,
     durationMinutes: (end.getTime() - start.getTime()) / 60_000,
     serviceId: null,
+    override: null,
     ...overrides,
   }
 }
@@ -442,6 +454,98 @@ export function repositoryContract(
         end: instant('09:30'),
         status: 'scheduled',
       })
+    })
+  })
+
+  describe('encaixe (API-CA-50)', () => {
+    const override = (): AppointmentOverride => ({
+      reason: 'Paciente com dor',
+      overriddenRules: ['CLINIC_BLOCKED', 'OUTSIDE_WORKING_HOURS'],
+      at: new Date('2027-03-01T10:00:00.123Z'),
+    })
+
+    const createOverride = (data = override()) =>
+      repositories.appointments.create(
+        newAppointment('19:00', '19:30', { override: data }),
+      )
+
+    it('create devolve a consulta com o encaixe', async () => {
+      const created = await createOverride()
+
+      expect(created.override).toEqual(override())
+    })
+
+    it('findById devolve o encaixe gravado', async () => {
+      const { id } = await createOverride()
+
+      const found = await repositories.appointments.findById(id)
+
+      expect(found?.override).toEqual(override())
+    })
+
+    it('listByProfessional devolve o encaixe gravado', async () => {
+      await createOverride()
+
+      const [listed] = await repositories.appointments.listByProfessional(
+        ANA,
+        wholeDay(),
+      )
+
+      expect(listed?.override).toEqual(override())
+    })
+
+    it('cancel mantém o encaixe', async () => {
+      const { id } = await createOverride()
+
+      const cancelled = await repositories.appointments.cancel(
+        id,
+        cancellation(),
+      )
+
+      expect(cancelled?.override).toEqual(override())
+      expect((await repositories.appointments.findById(id))?.override).toEqual(
+        override(),
+      )
+    })
+
+    it('guarda a lista vazia de regras ignoradas como lista vazia', async () => {
+      const data = { ...override(), overriddenRules: [] }
+      const { id } = await createOverride(data)
+
+      const found = await repositories.appointments.findById(id)
+
+      expect(found?.override).toEqual(data)
+    })
+
+    it('devolve override null na consulta sem encaixe', async () => {
+      const { id } = await repositories.appointments.create(newAppointment())
+
+      const found = await repositories.appointments.findById(id)
+
+      expect(found?.override).toBeNull()
+    })
+
+    it('alterar o encaixe de entrada e de saída não altera o gravado', async () => {
+      const data = override()
+      const created = await createOverride(data)
+
+      data.overriddenRules.push('TOO_SOON')
+      data.at.setTime(0)
+      created.override!.reason = 'Outro motivo'
+      const found = await repositories.appointments.findById(created.id)
+      found!.override!.overriddenRules.length = 0
+
+      expect(
+        (await repositories.appointments.findById(created.id))?.override,
+      ).toEqual(override())
+    })
+
+    it('encaixe sobre horário ocupado é recusado como qualquer consulta', async () => {
+      await repositories.appointments.create(newAppointment('19:00', '19:30'))
+
+      await expect(createOverride()).rejects.toBeInstanceOf(
+        AppointmentConflictError,
+      )
     })
   })
 

@@ -5,6 +5,7 @@
 import type { BookedAppointment } from '../../domain/availability'
 import type { Clinic, Professional, Service } from '../../domain/entities'
 import type { Interval } from '../../domain/interval'
+import type { RejectionCode } from '../../domain/rejection'
 
 /** O profissional do domínio e a clínica a que ele pertence. */
 export interface ProfessionalRecord extends Professional {
@@ -16,11 +17,27 @@ export interface ServiceRecord extends Service {
   clinicId: string
 }
 
+/** Regras que o encaixe pode ignorar (API-D-22). */
+export type OverridableRejectionCode = Exclude<
+  RejectionCode,
+  'IN_THE_PAST' | 'SLOT_TAKEN'
+>
+
+/** O registro do encaixe (API-D-22). Sem login, não guarda quem fez. */
+export interface AppointmentOverride {
+  reason: string
+  /** Na ordem da API-D-16; vazia se nenhuma regra falhou. */
+  overriddenRules: OverridableRejectionCode[]
+  /** Instante do relógio na marcação. */
+  at: Date
+}
+
 export interface Appointment extends BookedAppointment {
   id: string
   patientName: string
   durationMinutes: number
   serviceId: string | null
+  override: AppointmentOverride | null
   cancelledAt: Date | null
   cancellationReason: string | null
 }

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, lt } from 'drizzle-orm'
+import { and, asc, eq, gt, lt, sql } from 'drizzle-orm'
 import { AppointmentConflictError } from '../../../../application/errors'
 import type {
   Appointment,
@@ -21,6 +21,8 @@ const appointmentColumns = {
   end: appointments.endAt,
   durationMinutes: appointments.durationMinutes,
   serviceId: appointments.serviceId,
+  // Ainda sem colunas de encaixe (B6-T4).
+  override: sql<null>`NULL`,
   status: appointments.status,
   cancelledAt: appointments.cancelledAt,
   cancellationReason: appointments.cancellationReason,

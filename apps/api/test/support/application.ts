@@ -84,6 +84,7 @@ export function storeAppointment(
     ...at(date, time, minutes),
     durationMinutes: minutes,
     serviceId: null,
+    override: null,
   })
 }
 

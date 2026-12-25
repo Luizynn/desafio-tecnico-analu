@@ -111,6 +111,58 @@ describeWithDatabase('repositórios Postgres', () => {
     return createPostgresRepositories(connection.db)
   })
 
+  describe('colunas do encaixe (API-D-22)', () => {
+    const data = () => ({
+      professionalId: ANA,
+      patientName: 'Paciente Teste',
+      start: new Date('2027-03-02T19:00:00-03:00'),
+      end: new Date('2027-03-02T19:30:00-03:00'),
+      durationMinutes: 30,
+      serviceId: null,
+    })
+
+    async function columnsOf(id: string) {
+      const rows = await testDb.sql`
+        SELECT override_reason, overridden_rules,
+               to_char(overridden_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS overridden_utc
+        FROM appointments WHERE id = ${id}`
+      return rows[0]
+    }
+
+    it('grava o motivo, as regras e o instante do encaixe', async () => {
+      await reset(contractSeed())
+      const { id } = await createPostgresRepositories(
+        connection.db,
+      ).appointments.create({
+        ...data(),
+        override: {
+          reason: 'Paciente com dor',
+          overriddenRules: ['OUTSIDE_WORKING_HOURS'],
+          at: new Date('2027-03-01T07:00:00-03:00'),
+        },
+      })
+
+      expect(await columnsOf(id)).toEqual({
+        override_reason: 'Paciente com dor',
+        overridden_rules: ['OUTSIDE_WORKING_HOURS'],
+        overridden_utc: '2027-03-01 10:00',
+      })
+    })
+
+    it('deixa as três colunas nulas sem encaixe', async () => {
+      await reset(contractSeed())
+      const { id } = await createPostgresRepositories(
+        connection.db,
+      ).appointments.create({ ...data(), override: null })
+
+      expect(await columnsOf(id)).toEqual({
+        override_reason: null,
+        overridden_rules: null,
+        overridden_utc: null,
+      })
+    })
+  })
+
   describe('instantes em UTC', () => {
     const data = () => ({
       professionalId: ANA,
@@ -119,6 +171,7 @@ describeWithDatabase('repositórios Postgres', () => {
       end: new Date('2027-03-02T09:30:00-03:00'),
       durationMinutes: 30,
       serviceId: null,
+      override: null,
     })
 
     it('grava o início e o fim como o instante em UTC', async () => {

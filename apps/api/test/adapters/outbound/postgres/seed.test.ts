@@ -393,6 +393,7 @@ describeWithDatabase('seed fictício', () => {
         end: new Date('2027-03-02T09:30:00-03:00'),
         durationMinutes: 30,
         serviceId: null,
+        override: null,
       })
 
       await seed()
@@ -417,6 +418,7 @@ describeWithDatabase('seed fictício', () => {
         end: new Date('2027-03-01T09:30:00-03:00'),
         durationMinutes: 30,
         serviceId: null,
+        override: null,
       })
 
       await seed()
