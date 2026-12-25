@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "bun --bun drizzle-kit generate",
     "db:migrate": "bun scripts/migrate.ts",
-    "db:seed": "bun scripts/seed.ts"
+    "db:seed": "bun scripts/seed.ts",
+    "db:seed:demo": "bun scripts/seed-demo.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
