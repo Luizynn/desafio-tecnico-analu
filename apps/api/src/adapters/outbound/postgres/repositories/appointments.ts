@@ -192,6 +192,10 @@ export function createAppointmentRepository(
       throw new Error('não implementado')
     },
 
+    async reschedule() {
+      throw new Error('não implementado')
+    },
+
     async cancel(rawId, cancellation) {
       const id = parseUuid(rawId)
       if (!id) return null

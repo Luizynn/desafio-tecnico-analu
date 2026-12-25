@@ -123,6 +123,10 @@ export function createMemoryAppointments({
       throw new Error('não implementado')
     },
 
+    async reschedule() {
+      throw new Error('não implementado')
+    },
+
     async cancel(id, cancellation: Cancellation) {
       const stored = find(id)
       if (!stored) return null

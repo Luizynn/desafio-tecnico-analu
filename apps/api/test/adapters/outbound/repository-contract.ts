@@ -13,6 +13,7 @@
  *     create(NewAppointment): Promise<Appointment>
  *     cancel(id, { cancelledAt, reason }): Promise<Appointment | null>
  *     updateStatus(id, { from, to }): Promise<Appointment | null>
+ *     reschedule(id, { start, end }): Promise<Appointment | null>
  *   ServiceRepository       findById(id): Promise<ServiceRecord | null>
  *   Repositories            { clinics, professionals, appointments, services }
  *   ServiceRecord           { id, clinicId, name, durationMinutes }
@@ -1106,6 +1107,137 @@ export function repositoryContract(
 
       expect(byProfessional?.status).toBe('no_show')
       expect(byClinic?.status).toBe('no_show')
+    })
+  })
+
+  describe('remarcar (API-CA-60 e 61, API-D-27)', () => {
+    let created: Appointment
+
+    beforeEach(async () => {
+      created = await repositories.appointments.create(
+        newAppointment('09:00', '09:30', {
+          override: {
+            reason: 'Paciente com dor',
+            overriddenRules: ['OUTSIDE_WORKING_HOURS'],
+            at: new Date('2027-03-01T10:00:00.000Z'),
+          },
+        }),
+      )
+    })
+
+    const slot = (from = '10:00', to = '10:30') => ({
+      start: instant(from),
+      end: instant(to),
+    })
+
+    const reschedule = (interval = slot(), id = created.id) =>
+      repositories.appointments.reschedule(id, interval)
+
+    const stored = () => repositories.appointments.findById(created.id)
+
+    const moveTo = (status: 'confirmed' | 'completed' | 'no_show') =>
+      repositories.appointments.updateStatus(created.id, {
+        from: 'scheduled',
+        to: status,
+      })
+
+    it('muda o horário, apaga o encaixe e mantém o resto', async () => {
+      const expected = { ...created, ...slot(), override: null }
+
+      expect(await reschedule()).toEqual(expected)
+      expect(await stored()).toEqual(expected)
+    })
+
+    it.each(['confirmed', 'no_show'] as const)(
+      'remarca a consulta %s, que volta a scheduled',
+      async (status) => {
+        await moveTo(status)
+
+        expect(await reschedule()).toMatchObject({
+          ...slot(),
+          status: 'scheduled',
+        })
+      },
+    )
+
+    it('não remarca uma consulta cancelada', async () => {
+      await repositories.appointments.cancel(created.id, cancellation())
+      const before = await stored()
+
+      expect(await reschedule()).toBeNull()
+      expect(await stored()).toEqual(before)
+    })
+
+    it('não remarca uma consulta realizada', async () => {
+      await moveTo('completed')
+      const before = await stored()
+
+      expect(await reschedule()).toBeNull()
+      expect(await stored()).toEqual(before)
+    })
+
+    it('aceita um horário que só se sobrepõe ao antigo dela', async () => {
+      expect(await reschedule(slot('09:15', '09:45'))).toMatchObject(
+        slot('09:15', '09:45'),
+      )
+    })
+
+    it('recusa com AppointmentConflictError o horário de outra e não muda', async () => {
+      await repositories.appointments.create(newAppointment('10:00', '10:30'))
+
+      await expect(reschedule(slot('10:15', '10:45'))).rejects.toBeInstanceOf(
+        AppointmentConflictError,
+      )
+      expect(await stored()).toEqual(created)
+    })
+
+    it('aceita o horário de uma cancelada', async () => {
+      const other = await repositories.appointments.create(
+        newAppointment('10:00', '10:30'),
+      )
+      await repositories.appointments.cancel(other.id, cancellation())
+
+      expect(await reschedule()).toMatchObject(slot())
+    })
+
+    it('libera o horário antigo e ocupa o novo', async () => {
+      await reschedule()
+
+      await expect(
+        repositories.appointments.create(newAppointment('09:00', '09:30')),
+      ).resolves.toMatchObject({ status: 'scheduled' })
+      await expect(
+        repositories.appointments.create(newAppointment('10:00', '10:30')),
+      ).rejects.toBeInstanceOf(AppointmentConflictError)
+    })
+
+    it('com um cancelamento ao mesmo tempo, a consulta termina cancelada', async () => {
+      await Promise.all([
+        reschedule(),
+        repositories.appointments.cancel(created.id, cancellation()),
+      ])
+
+      expect(await stored()).toMatchObject({ status: 'cancelled' })
+    })
+
+    it('devolve null para uma consulta que não existe', async () => {
+      expect(await reschedule(slot(), UNKNOWN)).toBeNull()
+    })
+
+    it.each(MALFORMED_IDS)(
+      'devolve null e não muda quando o id é %s',
+      async (_case, malform) => {
+        expect(await reschedule(slot(), malform(created.id))).toBeNull()
+        expect(await stored()).toEqual(created)
+      },
+    )
+
+    it('alterar o intervalo de entrada não altera o gravado', async () => {
+      const interval = slot()
+      await reschedule(interval)
+      interval.start.setTime(0)
+
+      expect(await stored()).toMatchObject({ start: instant('10:00') })
     })
   })
 }
