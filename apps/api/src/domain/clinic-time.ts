@@ -166,19 +166,44 @@ export function fromWallClock(
   time: WallTime,
   timeZone: string,
 ): Date | null {
+  const matches = wallClockMatches(date, time, timeZone)
+  if (matches.length === 0) return null
+  return new Date(Math.min(...matches))
+}
+
+/**
+ * Como `fromWallClock`, mas na hora repetida fica a última ocorrência. Serve ao
+ * fim de um bloqueio por trecho, que pega as duas passagens da hora repetida
+ * (ponto em aberto 3 das tarefas, aprovado).
+ */
+export function lastFromWallClock(
+  date: LocalDate,
+  time: WallTime,
+  timeZone: string,
+): Date | null {
+  const matches = wallClockMatches(date, time, timeZone)
+  if (matches.length === 0) return null
+  return new Date(Math.max(...matches))
+}
+
+/** Os instantes (0, 1 ou 2) em que o relógio da clínica mostra aquela parede. */
+function wallClockMatches(
+  date: LocalDate,
+  time: WallTime,
+  timeZone: string,
+): number[] {
   const [year, month, day] = parseDate(date)
   const [hour, minute] = time.split(':').map(Number)
   const wallAsUtc = utcMs(year, month, day, hour, minute)
 
-  const matches = [wallAsUtc - DAY_MS, wallAsUtc + DAY_MS]
+  const candidates = [wallAsUtc - DAY_MS, wallAsUtc + DAY_MS]
     .map((probe) => wallAsUtc - offsetMsAt(new Date(probe), timeZone))
     .filter((candidate) => {
       const wall = toWallClock(new Date(candidate), timeZone)
       return wall.date === date && wall.time === time
     })
-
-  if (matches.length === 0) return null
-  return new Date(Math.min(...matches))
+  // Sem mudança de offset os dois candidatos são o mesmo instante.
+  return [...new Set(candidates)]
 }
 
 /** 'YYYY-MM-DDTHH:MM:SS±HH:MM', sempre com offset numérico, nunca 'Z'. */

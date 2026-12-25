@@ -25,7 +25,9 @@
  *   id uuid PK, professional_id uuid FK professionals, patient_name text,
  *   start_at timestamptz, end_at timestamptz, duration_minutes integer,
  *   service_id uuid NULL, status ('scheduled' | 'cancelled'),
- *   cancelled_at timestamptz NULL, cancellation_reason text NULL (API-D-17)
+ *   cancelled_at timestamptz NULL, cancellation_reason text NULL (API-D-17),
+ *   override_reason text NULL, overridden_rules text[] NULL,
+ *   overridden_at timestamptz NULL (API-D-22)
  *
  * Constraints:
  *   appointments_no_overlap  EXCLUDE USING gist (professional_id WITH =,
@@ -34,6 +36,12 @@
  *   blocks_date_range_check  CHECK: from_date <= to_date
  *   blocks_time_pair_check   CHECK: start_time e end_time, os dois ou nenhum
  *   blocks_time_order_check  CHECK: start_time < end_time quando os dois existem (API-D-10)
+ *   appointments_override_columns_check  CHECK: as três colunas do encaixe,
+ *                            nulas juntas ou preenchidas juntas
+ *   appointments_overridden_rules_check  CHECK: overridden_rules só tem os
+ *                            cinco códigos ignoráveis; lista vazia vale
+ *   appointments_override_reason_check  CHECK: override_reason aparado tem de
+ *                            3 a 200 caracteres
  *
  * Os inserts daqui informam só as colunas acima (os de `id` inclusive). Coluna
  * a mais precisa aceitar nulo ou ter valor padrão.
@@ -181,6 +189,32 @@ describeWithDatabase('migrações do Postgres', () => {
     )
 
     expect(columns).toMatchObject(expected)
+  })
+
+  it('cria as colunas do encaixe, que aceitam nulo (API-D-22)', async () => {
+    const rows = await db.sql<
+      { column_name: string; udt_name: string; is_nullable: string }[]
+    >`
+      SELECT column_name, udt_name, is_nullable
+      FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'appointments'
+        AND column_name IN
+          ('override_reason', 'overridden_rules', 'overridden_at')
+      ORDER BY column_name`
+
+    expect([...rows]).toEqual([
+      {
+        column_name: 'overridden_at',
+        udt_name: 'timestamptz',
+        is_nullable: 'YES',
+      },
+      {
+        column_name: 'overridden_rules',
+        udt_name: '_text',
+        is_nullable: 'YES',
+      },
+      { column_name: 'override_reason', udt_name: 'text', is_nullable: 'YES' },
+    ])
   })
 
   it('aceita consulta sem serviço e sem data de cancelamento', async () => {
@@ -336,6 +370,98 @@ describeWithDatabase('migrações do Postgres', () => {
       await expect(insertAppointment(times)).rejects.toMatchObject({
         code: '23514',
         constraint_name: 'appointments_time_order_check',
+      })
+    })
+  })
+
+  describe('encaixe (API-D-22)', () => {
+    beforeEach(cleanAppointments)
+
+    const REASON = 'Retorno urgente'
+    const OVERRIDDEN_AT = '2027-03-01T12:00:00Z'
+
+    /** `rules` é o literal do Postgres para `text[]`, como `{TOO_SOON}`. */
+    async function insertOverride({
+      reason = REASON as string | null,
+      rules = '{}' as string | null,
+      overriddenAt = OVERRIDDEN_AT as string | null,
+    } = {}) {
+      await db.sql`
+        INSERT INTO appointments
+          (id, professional_id, patient_name, start_at, end_at,
+           duration_minutes, override_reason, overridden_rules, overridden_at)
+        VALUES
+          (${randomUUID()}, ${ANA}, 'Paciente Teste',
+           '2027-03-02T09:00:00-03:00', '2027-03-02T09:30:00-03:00', 30,
+           ${reason}, ${rules}::text[], ${overriddenAt})`
+    }
+
+    it.each([
+      ['só com o motivo', { rules: null, overriddenAt: null }],
+      ['só com as regras', { reason: null, overriddenAt: null }],
+      ['só com a data', { reason: null, rules: null }],
+      ['sem o motivo', { reason: null }],
+      ['sem as regras', { rules: null }],
+      ['sem a data', { overriddenAt: null }],
+    ])('recusa encaixe %s', async (_case, columns) => {
+      await expect(insertOverride(columns)).rejects.toMatchObject({
+        code: '23514',
+        constraint_name: 'appointments_override_columns_check',
+      })
+    })
+
+    it.each([
+      ['lista de regras vazia', '{}'],
+      ['a regra TOO_SOON', '{TOO_SOON}'],
+      ['a regra BEYOND_HORIZON', '{BEYOND_HORIZON}'],
+      ['a regra CLINIC_BLOCKED', '{CLINIC_BLOCKED}'],
+      ['a regra PROFESSIONAL_BLOCKED', '{PROFESSIONAL_BLOCKED}'],
+      ['a regra OUTSIDE_WORKING_HOURS', '{OUTSIDE_WORKING_HOURS}'],
+      [
+        'as cinco regras juntas',
+        '{TOO_SOON,BEYOND_HORIZON,CLINIC_BLOCKED,PROFESSIONAL_BLOCKED,OUTSIDE_WORKING_HOURS}',
+      ],
+    ])('aceita encaixe com %s', async (_case, rules) => {
+      await insertOverride({ rules })
+
+      expect(await countAppointments()).toBe(1)
+    })
+
+    it.each([
+      ['um código desconhecido', '{FOO}'],
+      ['IN_THE_PAST', '{IN_THE_PAST}'],
+      ['SLOT_TAKEN', '{SLOT_TAKEN}'],
+      ['um código inválido junto de um válido', '{TOO_SOON,FOO}'],
+      ['um código em minúsculas', '{too_soon}'],
+      ['um elemento nulo', '{NULL}'],
+    ])('recusa encaixe com %s nas regras', async (_case, rules) => {
+      await expect(insertOverride({ rules })).rejects.toMatchObject({
+        code: '23514',
+        constraint_name: 'appointments_overridden_rules_check',
+      })
+    })
+
+    it.each([
+      ['de 3 caracteres', 'abc'],
+      ['de 200 caracteres', 'a'.repeat(200)],
+      ['de 200 caracteres acentuados', 'á'.repeat(200)],
+      ['de 200 caracteres com espaços em volta', `  ${'a'.repeat(200)}  `],
+    ])('aceita encaixe com motivo %s', async (_case, reason) => {
+      await insertOverride({ reason })
+
+      expect(await countAppointments()).toBe(1)
+    })
+
+    it.each([
+      ['vazio', ''],
+      ['só de espaços', '     '],
+      ['de 2 caracteres', 'ab'],
+      ['de 2 caracteres com espaços em volta', '  ab  '],
+      ['de 201 caracteres', 'a'.repeat(201)],
+    ])('recusa encaixe com motivo %s', async (_case, reason) => {
+      await expect(insertOverride({ reason })).rejects.toMatchObject({
+        code: '23514',
+        constraint_name: 'appointments_override_reason_check',
       })
     })
   })

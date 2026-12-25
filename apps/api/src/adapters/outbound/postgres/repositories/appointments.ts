@@ -2,28 +2,64 @@ import { and, asc, eq, gt, lt } from 'drizzle-orm'
 import { AppointmentConflictError } from '../../../../application/errors'
 import type {
   Appointment,
+  AppointmentOverride,
   AppointmentRepository,
   NewAppointment,
 } from '../../../../application/ports/repositories'
 import type { Database } from '../client'
 import { appointments } from '../schema'
-import { parseUuid } from './rows'
+import { overriddenRuleFromDatabase, parseUuid } from './rows'
 
-// Colunas do banco com os nomes da porta. Os instantes são `timestamptz` em
-// modo `date` (API-D-03): o Drizzle grava `toISOString()` e lê o texto com o
-// offset da sessão, então o resultado não depende do `TimeZone` do banco nem
-// do `TZ` do processo.
-const appointmentColumns = {
-  id: appointments.id,
-  professionalId: appointments.professionalId,
-  patientName: appointments.patientName,
-  start: appointments.startAt,
-  end: appointments.endAt,
-  durationMinutes: appointments.durationMinutes,
-  serviceId: appointments.serviceId,
-  status: appointments.status,
-  cancelledAt: appointments.cancelledAt,
-  cancellationReason: appointments.cancellationReason,
+/**
+ * Linha do banco com os nomes da porta. Os instantes são `timestamptz` em modo
+ * `date` (API-D-03): o Drizzle grava `toISOString()` e lê o texto com o offset
+ * da sessão, então o resultado não depende do `TimeZone` do banco nem do `TZ`
+ * do processo. As três colunas do encaixe viram um objeto só, ou `null` na
+ * consulta comum (a `appointments_override_columns_check` garante que andam
+ * juntas).
+ */
+function appointmentFromRow(
+  row: typeof appointments.$inferSelect,
+): Appointment {
+  return {
+    id: row.id,
+    professionalId: row.professionalId,
+    patientName: row.patientName,
+    start: row.startAt,
+    end: row.endAt,
+    durationMinutes: row.durationMinutes,
+    serviceId: row.serviceId,
+    override: overrideFromRow(row),
+    status: row.status,
+    cancelledAt: row.cancelledAt,
+    cancellationReason: row.cancellationReason,
+  }
+}
+
+function overrideFromRow(
+  row: typeof appointments.$inferSelect,
+): AppointmentOverride | null {
+  const { overrideReason, overriddenRules, overriddenAt } = row
+  if (
+    overrideReason === null ||
+    overriddenRules === null ||
+    overriddenAt === null
+  )
+    return null
+  return {
+    reason: overrideReason,
+    overriddenRules: overriddenRules.map(overriddenRuleFromDatabase),
+    at: overriddenAt,
+  }
+}
+
+/** Colunas do encaixe a gravar; nulas na consulta comum. */
+function overrideColumns(override: AppointmentOverride | null) {
+  return {
+    overrideReason: override?.reason ?? null,
+    overriddenRules: override?.overriddenRules ?? null,
+    overriddenAt: override?.at ?? null,
+  }
 }
 
 /** SQLSTATE `exclusion_violation`, disparado pela `appointments_no_overlap`. */
@@ -53,10 +89,10 @@ export function createAppointmentRepository(
     if (!id) return null
 
     const [found] = await db
-      .select(appointmentColumns)
+      .select()
       .from(appointments)
       .where(eq(appointments.id, id))
-    return found ?? null
+    return found ? appointmentFromRow(found) : null
   }
 
   async function insert(appointment: NewAppointment): Promise<Appointment> {
@@ -69,9 +105,10 @@ export function createAppointmentRepository(
         endAt: appointment.end,
         durationMinutes: appointment.durationMinutes,
         serviceId: appointment.serviceId,
+        ...overrideColumns(appointment.override),
       })
-      .returning(appointmentColumns)
-    return created!
+      .returning()
+    return appointmentFromRow(created!)
   }
 
   return {
@@ -83,20 +120,19 @@ export function createAppointmentRepository(
 
       // Sobreposição com [period.start, period.end) (API-D-06): encostar nas
       // pontas fica de fora. Canceladas entram.
-      return (
-        db
-          .select(appointmentColumns)
-          .from(appointments)
-          .where(
-            and(
-              eq(appointments.professionalId, professionalId),
-              lt(appointments.startAt, period.end),
-              gt(appointments.endAt, period.start),
-            ),
-          )
-          // O id só desempata, para a ordem não variar entre chamadas.
-          .orderBy(asc(appointments.startAt), asc(appointments.id))
-      )
+      const rows = await db
+        .select()
+        .from(appointments)
+        .where(
+          and(
+            eq(appointments.professionalId, professionalId),
+            lt(appointments.startAt, period.end),
+            gt(appointments.endAt, period.start),
+          ),
+        )
+        // O id só desempata, para a ordem não variar entre chamadas.
+        .orderBy(asc(appointments.startAt), asc(appointments.id))
+      return rows.map(appointmentFromRow)
     },
 
     async create(appointment) {
@@ -144,8 +180,8 @@ export function createAppointmentRepository(
         .where(
           and(eq(appointments.id, id), eq(appointments.status, 'scheduled')),
         )
-        .returning(appointmentColumns)
-      if (cancelled) return cancelled
+        .returning()
+      if (cancelled) return appointmentFromRow(cancelled)
 
       // Nada mudou: ou já estava cancelada (devolve como está) ou não existe.
       return findById(id)

@@ -67,7 +67,7 @@ Termos usados aqui:
   1. A tabela de consultas tem uma exclusion constraint no Postgres: mesmo profissional e intervalo `[início, fim)` sobreposto não podem coexistir, ignorando as consultas canceladas (constraint parcial, `WHERE status <> 'cancelled'`, com `btree_gist`).
   2. Antes de gravar, o caso de uso carrega as consultas do profissional e o domínio confere a sobreposição, para devolver o motivo "Horário já ocupado." (API-D-16).
   3. Se duas marcações passam juntas pela conferência, a constraint recusa a segunda. O adaptador traduz essa violação (SQLSTATE `23P01`) no mesmo motivo `SLOT_TAKEN`, com HTTP 409.
-  4. Ajuste de 2026-12-24 (B5-T2, pendente de aval): duas inserções sobrepostas ao mesmo tempo podem entrar em deadlock (`40P01`) no índice da constraint. O adaptador repete a inserção até 3 vezes; a nova tentativa recebe `23P01` (409) ou grava. Deadlock que persiste sobe como erro (500).
+  4. Ajuste de 2026-12-24 (B5-T2, aprovado em 2026-12-25): duas inserções sobrepostas ao mesmo tempo podem entrar em deadlock (`40P01`) no índice da constraint. O adaptador repete a inserção até 3 vezes; a nova tentativa recebe `23P01` (409) ou grava. Deadlock que persiste sobe como erro (500).
 - **Motivo:** decisão da dona do projeto. Conferir no domínio dá a mensagem certa no caso comum. A constraint é a única garantia que vale com pedidos simultâneos, sem lock manual nem transação serializável.
 - **Impacto no código:** migração com `btree_gist` e a constraint. O repositório de consultas devolve um erro de conflito tipado quando a constraint dispara. O repositório em memória imita a mesma regra.
 - **Impacto nos testes:** teste de migração que insere direto no banco (sobreposição recusada, cancelada aceita, encostada aceita), no API-CA-38. Teste de concorrência do bônus (API-CA-44).
@@ -210,7 +210,7 @@ Termos usados aqui:
 ## API-D-14. Corpo e resposta do `POST /appointments`
 
 - **Data:** 2026-12-22
-- **Situação:** Aprovada (2026-12-24). Ajuste de 2026-12-24, pendente de aval: a resposta passa a trazer `cancellationReason` (nulo até o cancelamento), para o `POST` e o `DELETE` terem o mesmo formato, como pede a API-D-17.
+- **Situação:** Aprovada (2026-12-24). Ajuste de 2026-12-24, aprovado em 2026-12-25: a resposta passa a trazer `cancellationReason` (nulo até o cancelamento), para o `POST` e o `DELETE` terem o mesmo formato, como pede a API-D-17.
 - **Decisão:**
   1. Corpo:
 
@@ -320,6 +320,7 @@ Termos usados aqui:
   3. A duração da consulta é sempre em minutos reais: fim = início + duração em instantes. Uma consulta de 30 minutos que começa 01:30 (EST) no dia do pulo termina 03:00 (EDT). Ela cabe no intervalo se o instante do fim não passa do instante do fim do intervalo.
   4. O `POST` recebe instante com offset (API-D-14), então não tem ambiguidade: a segunda ocorrência de 01:30 (`-05:00`) é aceita se passar nas regras, mesmo sem aparecer na grade.
   5. O offset de cada `start` e `end` na resposta é o do instante (pode mudar dentro do mesmo dia).
+  6. **Bloqueio por trecho na hora repetida (aprovado em 2026-12-25):** pega as duas ocorrências. O início é a primeira ocorrência. O fim é um minuto depois da última ocorrência do minuto anterior a ele. Em `America/New_York`, `2027-11-07`, o bloqueio 01:00–01:30 vai de `05:00Z` a `06:30Z`, e o 00:30–01:00, que não tem minuto repetido, termina na primeira 01:00 (`05:00Z`). O bloqueio de dia inteiro não muda.
 - **Motivo:** é a mesma escolha do `Temporal` com `disambiguation: "compatible"` para horas repetidas, sem oferecer um horário que o relógio da clínica nunca mostra. O Brasil não tem horário de verão desde 2019, mas o hard core pede um país que tenha, e o código lê o offset do próprio `Intl`, então continua certo se a regra voltar.
 - **Consequência que aceitamos:** no dia em que o relógio volta, a hora repetida aparece uma vez só na grade. A clínica raramente atende nesse horário.
 - **Impacto no código:** a conversão de parede para instante devolve "não existe" ou o instante escolhido, e a grade pula o "não existe".

@@ -8,8 +8,9 @@
  * `migrations/0001_appointments_no_overlap.sql`.
  *
  * Convenções:
- * - Instantes (`start_at`, `end_at`, `cancelled_at`) em `timestamptz`: o banco
- *   guarda UTC e não depende do fuso do servidor nem da sessão (API-D-03).
+ * - Instantes (`start_at`, `end_at`, `cancelled_at`, `overridden_at`) em
+ *   `timestamptz`: o banco guarda UTC e não depende do fuso do servidor nem
+ *   da sessão (API-D-03).
  * - Datas e horas de parede da clínica (`from_date`, `start_time`...) ficam em
  *   `date` e `time` sem fuso, lidas como texto (`YYYY-MM-DD`, `HH:MM:SS`). O
  *   domínio é quem as converte em instantes no fuso da clínica.
@@ -29,8 +30,25 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core'
+import { OVERRIDABLE_REJECTION_CODES } from '../../../application/ports/repositories'
 
 export const appointmentStatuses = ['scheduled', 'cancelled'] as const
+
+/**
+ * Os códigos que o encaixe pode ignorar como literal SQL
+ * (`ARRAY['TOO_SOON', ...]::text[]`), gerado da mesma lista que a API usa.
+ * Vai cru no SQL porque o drizzle-kit escreve o CHECK na migração e não sabe
+ * levar parâmetros para lá; a checagem do formato garante que cru não abre
+ * brecha.
+ */
+const overridableCodesArray = (() => {
+  for (const code of OVERRIDABLE_REJECTION_CODES) {
+    if (!/^[A-Z_]+$/.test(code))
+      throw new Error(`Código de encaixe inválido para o SQL: ${code}`)
+  }
+  const literals = OVERRIDABLE_REJECTION_CODES.map((code) => `'${code}'`)
+  return sql.raw(`ARRAY[${literals.join(', ')}]::text[]`)
+})()
 
 export const clinics = pgTable('clinics', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -177,6 +195,17 @@ export const appointments = pgTable(
     }),
     /** Motivo do cancelamento, obrigatório no `DELETE` (API-D-17, item 6). */
     cancellationReason: text('cancellation_reason'),
+    /**
+     * Encaixe (API-D-22): as três colunas são nulas juntas na consulta comum
+     * e preenchidas juntas no encaixe. `overridden_rules` guarda os códigos
+     * das regras ignoradas na ordem da API-D-16, e pode ser lista vazia.
+     */
+    overrideReason: text('override_reason'),
+    overriddenRules: text('overridden_rules').array(),
+    overriddenAt: timestamp('overridden_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
   },
   (table) => [
     // Para "consultas do profissional num intervalo". A exclusion constraint
@@ -194,6 +223,26 @@ export const appointments = pgTable(
     check(
       'appointments_time_order_check',
       sql`${table.startAt} < ${table.endAt}`,
+    ),
+    // O encaixe é o trio inteiro ou nada: o repositório lê `override` como
+    // `null` só quando as três colunas são nulas.
+    check(
+      'appointments_override_columns_check',
+      sql`(${table.overrideReason} IS NULL) = (${table.overriddenRules} IS NULL) AND (${table.overrideReason} IS NULL) = (${table.overriddenAt} IS NULL)`,
+    ),
+    // Só os códigos ignoráveis, e a lista vazia vale (`'{}' <@ x` é sempre
+    // verdadeiro). O `<@` dá falso para elemento NULL, então `{NULL}` cai
+    // aqui; a coluna nula dá NULL e passa, quem a cobre é o CHECK acima.
+    check(
+      'appointments_overridden_rules_check',
+      sql`${table.overriddenRules} <@ ${overridableCodesArray}`,
+    ),
+    // Mesmo tamanho que a API confere depois do `.trim()`. O `btrim` apara os
+    // brancos ASCII que o `.trim()` apara (espaço, tab, \n, \v, \f, \r);
+    // `char_length` conta caracteres, não bytes, então acento conta um.
+    check(
+      'appointments_override_reason_check',
+      sql`char_length(btrim(${table.overrideReason}, E' \\t\\n\\x0B\\f\\r')) BETWEEN 3 AND 200`,
     ),
   ],
 )

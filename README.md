@@ -12,7 +12,7 @@ Monorepo com npm workspaces: o front e o backend ficam juntos, cada um no seu ap
 
 ```
 apps/web/   front: a agenda (Next.js 16, React 19, Tailwind v4, TanStack Query). Desafio "Agenda com dropdown"
-apps/api/   backend: motor de disponibilidade de agenda (Bun, Hono, Drizzle, PostgreSQL). Desafio de backend, em construção
+apps/api/   backend: motor de disponibilidade de agenda (Bun, Hono, Drizzle, PostgreSQL). Desafio de backend completo, com encaixe e horário de verão (ver `apps/api/README.md`)
 docs/       histórias, decisões, specs de design e screenshots
 .claude/    agentes do time (PM, designer, testes, engenheiro, QA, planejador)
 ```
@@ -126,7 +126,7 @@ Itens do enunciado (`desafios/agenda-dragndrop.md`, "Agenda com drag n drop", no
 
 ## Decisões de borda
 
-Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. As decisões D-01 a D-60 foram revistas e aprovadas; as D-61 a D-67 (arrastar e soltar) aguardam aval.
+Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. Todas as decisões em vigor foram revistas e aprovadas (D-61 a D-67, do arrastar e soltar, em 2026-12-23).
 
 | #    | Decisão                                                                                             | Situação                      |
 | ---- | --------------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -190,13 +190,13 @@ Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código
 | D-58 | Cabeçalho compacto no celular: sem sobretítulo, intervalo e "Nova consulta" na mesma linha          | Aprovada                      |
 | D-59 | Seed sem consultas em domingo e feriado; dia útil com 3 ou 4 consultas                              | Aprovada                      |
 | D-60 | Remarcar otimista: o modal fecha na hora; falha e recusa voltam atrás com "Revisar"                 | Aprovada                      |
-| D-61 | Arrastar é remarcar, pelo caminho otimista da D-60; só arrasta quem tem "Remarcar" habilitado       | Pendente de aval              |
-| D-62 | Solta-se nos 7 dias da faixa da semana; origem não faz nada; sem outra semana nem visão do mês      | Pendente de aval              |
-| D-63 | Mesmo horário de parede e duração; dia inválido recusa com o motivo e "Revisar"                     | Pendente de aval              |
-| D-64 | Gesto: 5 px no mouse, segurar 400 ms no toque; Esc e outros cancelam; rolagem automática a 48 px    | Pendente de aval              |
-| D-65 | Fantasma "{hora} · {paciente}", origem com contorno tracejado, "Soltar aqui" e "Indisponível"       | Pendente de aval              |
-| D-66 | WCAG 2.5.7 pelo "Remarcar" do menu; sem arraste por teclado; foco pela D-19 sem rolar               | Pendente de aval              |
-| D-67 | Pointer Events com captura, sem biblioteca e sem a API HTML5 de drag and drop                       | Pendente de aval              |
+| D-61 | Arrastar é remarcar, pelo caminho otimista da D-60; só arrasta quem tem "Remarcar" habilitado       | Aprovada                      |
+| D-62 | Solta-se nos 7 dias da faixa da semana; origem não faz nada; sem outra semana nem visão do mês      | Aprovada                      |
+| D-63 | Mesmo horário de parede e duração; dia inválido recusa com o motivo e "Revisar"                     | Aprovada                      |
+| D-64 | Gesto: 5 px no mouse, segurar 400 ms no toque; Esc e outros cancelam; rolagem automática a 48 px    | Aprovada                      |
+| D-65 | Fantasma "{hora} · {paciente}", origem com contorno tracejado, "Soltar aqui" e "Indisponível"       | Aprovada                      |
+| D-66 | WCAG 2.5.7 pelo "Remarcar" do menu; sem arraste por teclado; foco pela D-19 sem rolar               | Aprovada                      |
+| D-67 | Pointer Events com captura, sem biblioteca e sem a API HTML5 de drag and drop                       | Aprovada                      |
 
 Decisões tomadas na implementação da fase 5, fora das D-xx:
 
@@ -417,7 +417,7 @@ PM (história e decisões) → planejador (tarefas) → designer (spec, se visua
   → testes (teste falhando) → engenheiro (teste passa) → QA (revisão da branch)
 ```
 
-Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto passam por revisão humana: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, as D-04 a D-60 foram revistas e aprovadas em 2026-12-22, e as D-61 a D-67 (arrastar e soltar) aguardam aval, como está em [`docs/decisoes.md`](docs/decisoes.md).
+Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto passam por revisão humana: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, as D-04 a D-60 foram revistas e aprovadas em 2026-12-22 e as D-61 a D-67 (arrastar e soltar) em 2026-12-23, como está em [`docs/decisoes.md`](docs/decisoes.md).
 
 ## Próximos passos
 
@@ -427,7 +427,6 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 - **Aval das decisões D-42 a D-48** (nova consulta). Em aberto: a duração fixa de 30 minutos, o horário inicial vazio (em vez do "primeiro horário livre") e o conflito conferido na tela só na nova consulta (o remarcar continua conferindo só na API).
 - **Aval das decisões D-49 a D-56** (visão do mês). Em aberto: a D-51 diverge da issue #50 (no mês só o profissional muda a contagem; status e busca ficam escondidos); e as setas param na borda da grade em vez de trocar de mês.
 - **Aval das decisões D-57 a D-59** (celular e seed, issues #59 e #60). Em aberto: a semana do calendário começa na segunda ("S T Q Q S S D", D-05), e não no domingo como no pedido; e a 320 px os dias têm uns 41 px de largura, abaixo dos 44 px da D-30.
-- **Aval das decisões D-61 a D-67** (arrastar e soltar). Em aberto: só se solta nos dias da faixa da semana, sem outra semana nem visão do mês; a linha arrastada ganhou contorno tracejado em vez de esmaecer (o esmaecido derrubava o contraste no axe, D-65 e CA-274); e a rolagem automática ganhou três detalhes da implementação (D-64, item 7).
 - **Backend real:** ver "O que ficou de fora".
 
 ## Checklist de envio
@@ -438,5 +437,4 @@ Para conferir antes de enviar:
 - [ ] Repositório público ou compartilhado com o avaliador.
 - [x] Versão publicada na Vercel, com o link no começo deste README.
 - [x] Link do protótipo no Figma Make na seção [Design](#design), aberto para qualquer pessoa com o link.
-- [x] Decisões D-01 a D-60 em `docs/decisoes.md` revistas e aprovadas.
-- [ ] Aval das decisões D-61 a D-67 (arrastar e soltar).
+- [x] Decisões em `docs/decisoes.md` revistas e aprovadas.

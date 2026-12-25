@@ -211,7 +211,7 @@ export function createOpenApiDocument() {
           operationId: 'bookAppointment',
           summary: 'Marcar consulta',
           description:
-            'Marca a consulta se o horário estiver livre e dentro das regras da clínica. Campos desconhecidos são ignorados. Corpo que não é JSON dá 400.',
+            'Marca a consulta se o horário estiver livre e dentro das regras da clínica. Com override (encaixe), marca mesmo fora da antecedência, do horizonte, dos bloqueios ou do expediente e registra as regras ignoradas; passado e horário ocupado continuam recusados. Campos desconhecidos são ignorados. Corpo que não é JSON dá 400.',
           requestBody: {
             required: true,
             content: jsonContent(

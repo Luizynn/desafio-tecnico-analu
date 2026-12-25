@@ -353,6 +353,63 @@ describe('corpos dos pedidos no documento', () => {
   })
 })
 
+describe('encaixe no documento (API-D-22)', () => {
+  const types = (schemas: Schema[]) => schemas.flatMap((s) => s.type ?? [])
+
+  it('o POST descreve override como objeto com reason obrigatório', async () => {
+    const document = await getDocument()
+
+    const body = requestSchema(document, APPOINTMENTS, 'post')
+    const override = field(document, body.schema, 'override')
+
+    expect(types(override)).toContain('object')
+    expect(requiredNames(override)).toContain('reason')
+    expect(types(field(document, override, 'reason'))).toContain('string')
+  })
+
+  it('o POST limita override.reason de 3 a 200 caracteres', async () => {
+    const document = await getDocument()
+
+    const body = requestSchema(document, APPOINTMENTS, 'post')
+    const reason = field(
+      document,
+      field(document, body.schema, 'override'),
+      'reason',
+    )
+
+    expect(reason.map((s) => s.minLength)).toContain(3)
+    expect(reason.map((s) => s.maxLength)).toContain(200)
+  })
+
+  it.each([
+    ['post', APPOINTMENTS, 201],
+    ['delete', APPOINTMENT, 200],
+  ] as const)(
+    '%s %s descreve override nulável com reason, overriddenRules e at',
+    async (method, path, status) => {
+      const document = await getDocument()
+
+      const body = jsonSchema(
+        document,
+        response(document, path, method, status),
+      )
+      const override = field(document, body, 'override')
+      const rules = field(document, override, 'overriddenRules')
+
+      expect(types(override)).toEqual(
+        expect.arrayContaining(['object', 'null']),
+      )
+      expect(requiredNames(override)).toEqual(
+        expect.arrayContaining(['reason', 'overriddenRules', 'at']),
+      )
+      expect(types(field(document, override, 'reason'))).toContain('string')
+      expect(types(field(document, override, 'at'))).toContain('string')
+      expect(types(rules)).toContain('array')
+      expect(types(items(document, rules))).toContain('string')
+    },
+  )
+})
+
 describe('respostas de sucesso no documento', () => {
   it('o GET responde 200 com os dias e os slots', async () => {
     const document = await getDocument()

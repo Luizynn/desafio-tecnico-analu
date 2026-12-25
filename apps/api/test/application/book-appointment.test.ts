@@ -104,6 +104,7 @@ describe('marcar com sucesso', () => {
         status: 'scheduled',
         cancelledAt: null,
         cancellationReason: null,
+        override: null,
       },
     })
     if (!result.ok) return
