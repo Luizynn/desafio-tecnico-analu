@@ -10,10 +10,10 @@
  *     | { ok: false, error: { code: 'TRANSITION_NOT_ALLOWED', message } }>
  *
  *   - A regra é `statusChangeRefusal` com `clock.now()`.
- *   - Grava com `appointments.updateStatus(id, { from, to })`, `from` sendo o
- *     status que a regra conferiu. Se vier `null`, lê de novo e aplica a regra
- *     ao que achou: recusa com o motivo certo ou, se ainda for permitido,
- *     tenta outra vez.
+ *   - Grava com `appointments.updateStatus(id, { from, to, start })`, `from` e
+ *     `start` sendo o status e o início que a regra conferiu (API-D-25, item
+ *     6). Se vier `null`, lê de novo e aplica a regra ao que achou: recusa com
+ *     o motivo certo ou, se ainda for permitido, tenta outra vez.
  */
 import { beforeEach, describe, expect, it } from 'bun:test'
 import { createChangeStatus } from '../../src/application/change-status'
@@ -28,7 +28,7 @@ import {
   storeAppointment,
   testRepositories,
 } from '../support/application'
-import { TIME_ZONE } from '../support/fixtures'
+import { TIME_ZONE, at } from '../support/fixtures'
 
 const BEFORE = '2027-03-02T07:00:00-03:00'
 const AFTER = '2027-03-02T10:00:00-03:00'
@@ -130,6 +130,7 @@ describe('outra mudança entre a leitura e a gravação (API-D-25, item 6)', () 
       repositories.appointments.updateStatus(stored.id, {
         from: 'scheduled',
         to: 'no_show',
+        start: stored.start,
       }),
     )
 
@@ -144,6 +145,7 @@ describe('outra mudança entre a leitura e a gravação (API-D-25, item 6)', () 
       repositories.appointments.updateStatus(stored.id, {
         from: 'scheduled',
         to: 'confirmed',
+        start: stored.start,
       }),
     )
 
@@ -151,5 +153,39 @@ describe('outra mudança entre a leitura e a gravação (API-D-25, item 6)', () 
 
     expect(result).toMatchObject({ ok: true })
     expect(await current()).toMatchObject({ status: 'completed' })
+  })
+
+  /** Outro pedido remarca a consulta das 09:00 para dois dias depois. */
+  const movedToFuture = () =>
+    repositories.appointments.reschedule(stored.id, {
+      ...at('2027-03-04', '10:00', 30),
+      fromStart: stored.start,
+    })
+
+  it.each(['completed', 'no_show'] as const)(
+    'remarcada para o futuro no meio: recusa %s e continua aguardando',
+    async (status) => {
+      const using = changedAfterReading(movedToFuture)
+
+      expect(await change(status, { now: AFTER, using })).toEqual(
+        refused('A consulta ainda não começou.'),
+      )
+      expect(await current()).toMatchObject({
+        ...at('2027-03-04', '10:00', 30),
+        status: 'scheduled',
+      })
+    },
+  )
+
+  it('remarcada para outro futuro no meio: confirmar ainda vale e é gravado', async () => {
+    const using = changedAfterReading(movedToFuture)
+
+    const result = await change('confirmed', { using })
+
+    expect(result).toMatchObject({ ok: true })
+    expect(await current()).toMatchObject({
+      ...at('2027-03-04', '10:00', 30),
+      status: 'confirmed',
+    })
   })
 })

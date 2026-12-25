@@ -74,6 +74,7 @@ const moveTo = (status: 'confirmed' | 'completed' | 'no_show') =>
   repositories.appointments.updateStatus(stored.id, {
     from: 'scheduled',
     to: status,
+    start: stored.start,
   })
 
 async function errorOf(response: Response, status: number) {

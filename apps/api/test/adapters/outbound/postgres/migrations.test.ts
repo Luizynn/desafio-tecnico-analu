@@ -38,6 +38,9 @@
  *   blocks_date_range_check  CHECK: from_date <= to_date
  *   blocks_time_pair_check   CHECK: start_time e end_time, os dois ou nenhum
  *   blocks_time_order_check  CHECK: start_time < end_time quando os dois existem (API-D-10)
+ *   appointments_status_before_cancel_check  CHECK: status_before_cancel nulo,
+ *                            ou 'scheduled', 'confirmed' ou 'no_show' e só
+ *                            com status 'cancelled' (API-D-26 e API-D-28)
  *   appointments_override_columns_check  CHECK: as três colunas do encaixe,
  *                            nulas juntas ou preenchidas juntas
  *   appointments_overridden_rules_check  CHECK: overridden_rules só tem os
@@ -414,6 +417,56 @@ describeWithDatabase('migrações do Postgres', () => {
         constraint_name: 'appointments_time_order_check',
       })
     })
+  })
+
+  describe('status de antes do cancelamento (API-D-26, API-D-28)', () => {
+    beforeEach(cleanAppointments)
+
+    const OPEN = ['scheduled', 'confirmed', 'no_show']
+
+    async function insertWithPrevious(status: string, previous: string | null) {
+      const cancelledAt = status === 'cancelled' ? '2027-03-01T12:00:00Z' : null
+      await db.sql`
+        INSERT INTO appointments
+          (id, professional_id, patient_name, start_at, end_at,
+           duration_minutes, status, cancelled_at, status_before_cancel)
+        VALUES
+          (${randomUUID()}, ${ANA}, 'Paciente Teste',
+           '2027-03-02T09:00:00-03:00', '2027-03-02T09:30:00-03:00', 30,
+           ${status}, ${cancelledAt}, ${previous})`
+    }
+
+    const refused = {
+      code: '23514',
+      constraint_name: 'appointments_status_before_cancel_check',
+    }
+
+    it.each([null, ...OPEN])(
+      'aceita cancelada com status anterior %s',
+      async (previous) => {
+        await insertWithPrevious('cancelled', previous)
+
+        expect(await countAppointments()).toBe(1)
+      },
+    )
+
+    it.each(['completed', 'cancelled', 'done', ''])(
+      'recusa cancelada com status anterior "%s"',
+      async (previous) => {
+        await expect(
+          insertWithPrevious('cancelled', previous),
+        ).rejects.toMatchObject(refused)
+      },
+    )
+
+    it.each(['scheduled', 'confirmed', 'completed', 'no_show'])(
+      'recusa status anterior numa consulta %s, que não está cancelada',
+      async (status) => {
+        await expect(
+          insertWithPrevious(status, 'scheduled'),
+        ).rejects.toMatchObject(refused)
+      },
+    )
   })
 
   describe('encaixe (API-D-22)', () => {

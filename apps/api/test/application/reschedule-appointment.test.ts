@@ -12,7 +12,9 @@
  *   Ordem: existe; status (`TRANSITION_NOT_ALLOWED` para cancelled e
  *   completed); início diferente (`SAME_START`); regras da API-D-16 como no
  *   POST, com a duração gravada e sem contar a própria consulta. Grava com
- *   `appointments.reschedule(id, { start, end })`; `null` é reler e recusar;
+ *   `appointments.reschedule(id, { start, end, fromStart })`, `fromStart`
+ *   sendo o início que as conferências leram (API-D-27, item 5); `null` é
+ *   reler e conferir de novo (recusa ou, se ainda puder, grava);
  *   `AppointmentConflictError` é `SLOT_TAKEN`.
  */
 import { beforeEach, describe, expect, it } from 'bun:test'
@@ -66,7 +68,11 @@ const cancel = (id = stored.id) =>
   })
 
 const setStatus = (to: 'confirmed' | 'completed' | 'no_show') =>
-  repositories.appointments.updateStatus(stored.id, { from: 'scheduled', to })
+  repositories.appointments.updateStatus(stored.id, {
+    from: 'scheduled',
+    to,
+    start: stored.start,
+  })
 
 const CANCELLED = refused(
   'TRANSITION_NOT_ALLOWED',
@@ -282,6 +288,31 @@ describe('mudança entre a leitura e a gravação (API-D-27)', () => {
       status: 'completed',
       start: stored.start,
     })
+  })
+
+  /** Outra remarcação, direto no repositório, da consulta lida às 09:00. */
+  const movedTo = (date: string, time: string) =>
+    repositories.appointments.reschedule(stored.id, {
+      ...at(date, time, 30),
+      fromStart: stored.start,
+    })
+
+  it('remarcada no meio para o mesmo horário: SAME_START', async () => {
+    const using = changedAfterReading(() => movedTo('2027-03-03', '10:00'))
+
+    expect<unknown>(await reschedule('2027-03-03', '10:00', { using })).toEqual(
+      SAME_START,
+    )
+    expect(await current()).toMatchObject(at('2027-03-03', '10:00', 30))
+  })
+
+  it('remarcada no meio para outro horário: confere de novo e grava', async () => {
+    const using = changedAfterReading(() => movedTo('2027-03-04', '11:00'))
+
+    const result = await reschedule('2027-03-03', '10:00', { using })
+
+    expect(result).toMatchObject({ ok: true })
+    expect(await current()).toMatchObject(at('2027-03-03', '10:00', 30))
   })
 
   it('horário ocupado no meio: SLOT_TAKEN e não muda', async () => {

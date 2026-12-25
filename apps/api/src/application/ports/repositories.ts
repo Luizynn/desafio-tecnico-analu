@@ -129,14 +129,17 @@ export interface AppointmentRepository {
    */
   updateStatus(
     id: string,
-    change: { from: AppointmentStatus; to: TargetStatus },
+    change: { from: AppointmentStatus; to: TargetStatus; start?: Date },
   ): Promise<Appointment | null>
   /**
    * Muda o horário só de consulta `scheduled`, `confirmed` ou `no_show`, que
    * volta a `scheduled` sem encaixe; senão, `null` e nada muda. Lança
    * `AppointmentConflictError` se sobrepuser outra consulta ativa (API-D-27).
    */
-  reschedule(id: string, interval: Interval): Promise<Appointment | null>
+  reschedule(
+    id: string,
+    interval: Interval & { fromStart?: Date },
+  ): Promise<Appointment | null>
   /**
    * Volta a consulta cancelada ao status anterior guardado (API-D-28); sem ele,
    * ou não estando cancelada, `null` e nada muda. Lança

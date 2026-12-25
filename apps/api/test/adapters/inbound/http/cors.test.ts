@@ -12,6 +12,9 @@
  *   - Nunca `*` nem `Access-Control-Allow-Credentials`.
  *   - `main.ts` lê `CORS_ORIGINS` (origens separadas por vírgula; sem valor ou
  *     vazia vale o padrão) e passa a lista ao `createApp`.
+ *   - `*` na lista (sozinho ou no meio) é configuração inválida: o servidor
+ *     não sobe, sai com código 1 e a mensagem cita `CORS_ORIGINS` e `*`
+ *     (API-D-30, item 2: nunca `*`).
  */
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { join } from 'node:path'
@@ -275,4 +278,34 @@ describe('CORS_ORIGINS no servidor (API-CA-63)', () => {
     expect(await allowedOrigin(url, LOOPBACK)).toBe(LOOPBACK)
     expect(await allowedOrigin(url, OUTSIDE)).toBeNull()
   }, 15_000)
+
+  it.each(['*', ' * ', `${FRONT},*`])(
+    'com "%s" não sobe: sai com código 1 e explica o motivo',
+    async (corsOrigins) => {
+      const child = Bun.spawn([process.execPath, 'src/main.ts'], {
+        cwd: join(import.meta.dir, '../../../..'),
+        env: {
+          ...process.env,
+          PORT: String(await freePort()),
+          CORS_ORIGINS: corsOrigins,
+          DATABASE_URL: 'postgres://teste:teste@127.0.0.1:1/teste',
+          API_NOW: NOW,
+        },
+        stdout: 'ignore',
+        stderr: 'pipe',
+      })
+      server = child
+
+      const exit = await Promise.race([
+        child.exited,
+        Bun.sleep(5_000).then(() => 'continuou no ar'),
+      ])
+
+      expect(exit).toBe(1)
+      const message = await new Response(child.stderr).text()
+      expect(message).toContain('CORS_ORIGINS')
+      expect(message).toContain('*')
+    },
+    15_000,
+  )
 })

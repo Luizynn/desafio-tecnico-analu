@@ -77,6 +77,7 @@ describe('remarcar com sucesso (API-CA-60)', () => {
     await repositories.appointments.updateStatus(stored.id, {
       from: 'scheduled',
       to: 'confirmed',
+      start: stored.start,
     })
 
     const response = await reschedule('2027-03-03T10:00:00-03:00')

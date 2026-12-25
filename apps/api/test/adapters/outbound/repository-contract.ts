@@ -12,8 +12,8 @@
  *     listByProfessional(professionalId, period): Promise<Appointment[]>
  *     create(NewAppointment): Promise<Appointment>
  *     cancel(id, { cancelledAt, reason }): Promise<Appointment | null>
- *     updateStatus(id, { from, to }): Promise<Appointment | null>
- *     reschedule(id, { start, end }): Promise<Appointment | null>
+ *     updateStatus(id, { from, to, start }): Promise<Appointment | null>
+ *     reschedule(id, { start, end, fromStart }): Promise<Appointment | null>
  *     undoCancellation(id): Promise<Appointment | null>
  *   ServiceRepository       findById(id): Promise<ServiceRecord | null>
  *   Repositories            { clinics, professionals, appointments, services }
@@ -99,6 +99,10 @@
  *     consulta. Se o horário foi ocupado por outra não cancelada, rejeita com
  *     AppointmentConflictError e nada muda. Nos demais casos, inclusive id não
  *     encontrado: null.
+ *   - updateStatus só muda se o status ainda é `from` e o início ainda é o
+ *     instante `start`; reschedule só muda se o início ainda é o instante
+ *     `fromStart` (API-D-25, item 6, e API-D-27, item 5). Senão, null e nada
+ *     muda.
  *   - O que entra e o que sai são cópias: alterar o objeto depois não altera o
  *     que está gravado.
  */
@@ -1033,7 +1037,8 @@ export function repositoryContract(
       to: 'confirmed' | 'completed' | 'no_show',
       from: Appointment['status'] = 'scheduled',
       id = created.id,
-    ) => repositories.appointments.updateStatus(id, { from, to })
+      start = created.start,
+    ) => repositories.appointments.updateStatus(id, { from, to, start })
 
     const stored = () => repositories.appointments.findById(created.id)
 
@@ -1052,6 +1057,32 @@ export function repositoryContract(
 
       expect(await update('no_show', 'scheduled')).toBeNull()
       expect(await stored()).toMatchObject({ status: 'confirmed' })
+    })
+
+    it.each(['confirmed', 'completed', 'no_show'] as const)(
+      'não muda para %s se o início já não é o lido',
+      async (to) => {
+        const moved = await repositories.appointments.reschedule(created.id, {
+          start: instant('10:00'),
+          end: instant('10:30'),
+          fromStart: created.start,
+        })
+
+        expect(await update(to)).toBeNull()
+        expect(await stored()).toEqual(moved!)
+      },
+    )
+
+    it('muda quando o início informado é o atual, depois de remarcada', async () => {
+      await repositories.appointments.reschedule(created.id, {
+        start: instant('10:00'),
+        end: instant('10:30'),
+        fromStart: created.start,
+      })
+
+      expect(
+        await update('confirmed', 'scheduled', created.id, instant('10:00')),
+      ).toMatchObject({ status: 'confirmed', start: instant('10:00') })
     })
 
     it('não muda uma consulta cancelada', async () => {
@@ -1139,8 +1170,11 @@ export function repositoryContract(
       end: instant(to),
     })
 
-    const reschedule = (interval = slot(), id = created.id) =>
-      repositories.appointments.reschedule(id, interval)
+    const reschedule = (
+      interval = slot(),
+      id = created.id,
+      fromStart = created.start,
+    ) => repositories.appointments.reschedule(id, { ...interval, fromStart })
 
     const stored = () => repositories.appointments.findById(created.id)
 
@@ -1148,6 +1182,7 @@ export function repositoryContract(
       repositories.appointments.updateStatus(created.id, {
         from: 'scheduled',
         to: status,
+        start: created.start,
       })
 
     it('muda o horário, apaga o encaixe e mantém o resto', async () => {
@@ -1168,6 +1203,31 @@ export function repositoryContract(
         })
       },
     )
+
+    it('não remarca se o início já não é o lido', async () => {
+      const moved = await reschedule()
+
+      expect(await reschedule(slot('11:00', '11:30'))).toBeNull()
+      expect(await stored()).toEqual(moved!)
+    })
+
+    it('não remarca de novo para o mesmo horário com o início antigo', async () => {
+      const moved = await reschedule()
+
+      expect(await reschedule()).toBeNull()
+      expect(await stored()).toEqual(moved!)
+    })
+
+    it('de duas remarcações simultâneas a partir do mesmo início, só uma vale', async () => {
+      const results = await Promise.all([
+        reschedule(slot('10:00', '10:30')),
+        reschedule(slot('11:00', '11:30')),
+      ])
+
+      const winners = results.filter((result) => result !== null)
+      expect(winners).toHaveLength(1)
+      expect(await stored()).toEqual(winners[0]!)
+    })
 
     it('não remarca uma consulta cancelada', async () => {
       await repositories.appointments.cancel(created.id, cancellation())
@@ -1261,6 +1321,7 @@ export function repositoryContract(
       repositories.appointments.updateStatus(created.id, {
         from: 'scheduled',
         to: status,
+        start: created.start,
       })
 
     it.each(['confirmed', 'no_show'] as const)(
@@ -1326,6 +1387,7 @@ export function repositoryContract(
       repositories.appointments.updateStatus(created.id, {
         from: 'scheduled',
         to: status,
+        start: created.start,
       })
 
     it.each(['scheduled', 'confirmed', 'no_show'] as const)(

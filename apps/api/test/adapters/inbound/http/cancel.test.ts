@@ -311,6 +311,7 @@ describe('cancelar com os status novos (API-CA-57, API-D-26)', () => {
     repositories.appointments.updateStatus(stored.id, {
       from: 'scheduled',
       to,
+      start: stored.start,
     })
 
   it.each(['confirmed', 'no_show'] as const)(

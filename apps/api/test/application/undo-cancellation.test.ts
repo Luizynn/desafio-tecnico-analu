@@ -59,11 +59,12 @@ async function stored(
   status: 'scheduled' | 'confirmed' | 'completed' | 'no_show' = 'scheduled',
   date = '2027-03-02',
 ) {
-  const { id } = await storeAppointment(repositories, date, '09:00')
+  const { id, start } = await storeAppointment(repositories, date, '09:00')
   if (status !== 'scheduled')
     await repositories.appointments.updateStatus(id, {
       from: 'scheduled',
       to: status,
+      start,
     })
   return (await find(id))!
 }
@@ -98,12 +99,13 @@ describe('desfazer o cancelamento (API-CA-58)', () => {
   })
 
   it('depois de desfazer, um novo cancelamento guarda o status novo', async () => {
-    const { id } = await stored('scheduled')
+    const { id, start } = await stored('scheduled')
     await cancel(id)
     await undo(id)
     await repositories.appointments.updateStatus(id, {
       from: 'scheduled',
       to: 'confirmed',
+      start,
     })
     await cancel(id)
 

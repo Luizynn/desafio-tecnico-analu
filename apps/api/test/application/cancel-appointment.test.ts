@@ -185,10 +185,15 @@ describe('cancelar', () => {
 
 describe('cancelar com os status novos (API-CA-57, API-D-26)', () => {
   async function storedWith(status: 'confirmed' | 'completed' | 'no_show') {
-    const { id } = await storeAppointment(repositories, '2027-03-02', '09:00')
+    const { id, start } = await storeAppointment(
+      repositories,
+      '2027-03-02',
+      '09:00',
+    )
     await repositories.appointments.updateStatus(id, {
       from: 'scheduled',
       to: status,
+      start,
     })
     return id
   }
