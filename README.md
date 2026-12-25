@@ -29,6 +29,8 @@ npm run dev            # front em http://localhost:3000
 npm run dev:api        # backend em http://localhost:3001 (disponibilidade, marcar e cancelar)
 ```
 
+Assim, o front usa a API fake, em memória. Para a agenda ler e gravar no backend, com Postgres, veja [Ligar o front à API](#ligar-o-front-à-api).
+
 Verificações:
 
 ```bash
@@ -102,6 +104,7 @@ Itens do enunciado (`desafios/agenda-dragndrop.md`, "Agenda com drag n drop", no
   - **Visão do mês (#50):** o controle "Semana | Mês" do cabeçalho troca a tela por um quadro do mês com quantas consultas cada dia tem (a mesma contagem da faixa); clicar num dia abre a semana com ele. A grade segue o padrão de grade do WAI-ARIA (uma parada de Tab, setas, Home, End, PageUp e PageDown) e, abaixo de 760 px, vira um calendário compacto de 7 colunas ("S T Q Q S S D") em que todo dia abre. Detalhes em [Visão do mês](#visão-do-mês) (D-49 a D-57).
   - **Ajustes do celular (#60):** o cabeçalho ficou mais baixo (sem o sobretítulo e com o intervalo ao lado de "Nova consulta", D-58), e o seed não gera mais consulta em domingo nem em feriado (D-59).
 - **Arrastar e soltar (história 06, #107 a #116):** arrastar uma consulta para outro dia da faixa da semana remarca para o mesmo horário, com mouse ou toque (segurar 400 ms), mostrando antes de soltar quais dias aceitam. Detalhes em [Arrastar e soltar](#arrastar-e-soltar) (D-61 a D-67).
+- **Front ligado à API (história 08):** com `NEXT_PUBLIC_API_URL`, a agenda lê e grava as consultas no backend de `apps/api/`, e as mudanças continuam lá depois de recarregar. Sem a variável, e na Vercel, continua a API fake. Detalhes em [Ligar o front à API](#ligar-o-front-à-api) (D-80 a D-90).
 
 ## Regras do menu
 
@@ -126,7 +129,7 @@ Itens do enunciado (`desafios/agenda-dragndrop.md`, "Agenda com drag n drop", no
 
 ## Decisões de borda
 
-Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. Todas as decisões em vigor foram revistas e aprovadas (D-61 a D-67, do arrastar e soltar, em 2026-12-23).
+Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. As decisões em vigor até a D-67 foram revistas e aprovadas (D-61 a D-67, do arrastar e soltar, em 2026-12-23). As D-68 a D-78 (grade de horários, história 07) e as D-80 a D-90 (front ligado à API, história 08) estão pendentes de aval, menos a D-89, aprovada em 2026-12-25. Não existe D-79.
 
 | #    | Decisão                                                                                             | Situação                      |
 | ---- | --------------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -197,6 +200,28 @@ Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código
 | D-65 | Fantasma "{hora} · {paciente}", origem com contorno tracejado, "Soltar aqui" e "Indisponível"       | Aprovada                      |
 | D-66 | WCAG 2.5.7 pelo "Remarcar" do menu; sem arraste por teclado; foco pela D-19 sem rolar               | Aprovada                      |
 | D-67 | Pointer Events com captura, sem biblioteca e sem a API HTML5 de drag and drop                       | Aprovada                      |
+| D-68 | Visão "Horários" com `visao=horarios` e o controle "Semana \| Horários \| Mês"                      | Pendente de aval              |
+| D-69 | Grade no desktop: 7 colunas, faixas de 30 min das 08:00 às 18:00, filtros e busca na semana         | Pendente de aval              |
+| D-70 | Bloco da consulta: topo e altura pela hora e duração exatas, duas linhas de texto e cor do status   | Pendente de aval              |
+| D-71 | Consultas sobrepostas no mesmo dia ficam lado a lado, em trilhas de mesma largura                   | Pendente de aval              |
+| D-72 | Consulta antes das 08:00 ou depois das 18:00 estica a grade da semana, com faixas listradas         | Pendente de aval              |
+| D-73 | O bloco inteiro é o botão do menu ⋯; clicar abre o menu, mover 5 px ou segurar 400 ms arrasta       | Pendente de aval              |
+| D-74 | Arrastar na grade: qualquer faixa da semana, encaixe na meia hora e a validação do remarcar         | Pendente de aval              |
+| D-75 | Arraste na grade: prévia no lugar do encaixe e faixas indisponíveis listradas desde o começo        | Pendente de aval              |
+| D-76 | Grade no celular: um dia por vez, com a faixa de dias no alto; arrastar muda só o horário           | Pendente de aval              |
+| D-77 | Almoço e expediente por profissional fora da grade; a recusa da API volta com "Revisar"             | Pendente de aval              |
+| D-78 | Grade sem `role="grid"`: uma seção por dia, blocos em lista e anúncio do total da semana            | Pendente de aval              |
+| D-80 | `NEXT_PUBLIC_API_URL` válida liga a API real; sem ela, a fake; endereço inválido mostra aviso       | Pendente de aval              |
+| D-81 | Aviso no topo no modo API, com endereço, fuso e relógio; sem região viva e fora do Tab              | Pendente de aval              |
+| D-82 | O adaptador converte status, início e profissionais; clínica fora de São Paulo é erro de carga      | Pendente de aval              |
+| D-83 | A tela fica com o relógio do navegador e a API decide com o dela; aviso acima de 5 min              | Pendente de aval              |
+| D-84 | Recusa da API volta atrás com "Revisar" no campo certo; rede, 5xx e 10 s sem resposta são falha     | Pendente de aval              |
+| D-85 | Nova consulta no modo API manda o serviço de 30 min; sem ele, recusa sem pedido                     | Pendente de aval              |
+| D-86 | Cancelar pela API manda o motivo fixo "Cancelada pela recepção na agenda."                          | Pendente de aval              |
+| D-87 | Desfazer pela rota da API; o banco confere o horário e pode recusar com "Horário já ocupado."       | Pendente de aval              |
+| D-88 | `?falhas=1` no modo API falha antes de enviar, só nas alterações, sem espera artificial             | Pendente de aval              |
+| D-89 | A Vercel continua com a fake e o backend não é publicado; os dois rodam juntos só na máquina        | Aprovada                      |
+| D-90 | Testes com `fetch` injetado; ponta a ponta só com `E2E_API_URL`; os testes atuais não mudam         | Pendente de aval              |
 
 Decisões tomadas na implementação da fase 5, fora das D-xx:
 
@@ -276,7 +301,7 @@ A URL é a fonte da verdade da tela (D-14). Parâmetros:
 | --------- | ------------------------------------------------------------------------- | ------------------------------------------- |
 | `semana`  | `YYYY-MM-DD`; qualquer dia vira a segunda dele                            | Semana de hoje em São Paulo                 |
 | `dia`     | `YYYY-MM-DD` dentro da semana                                             | Hoje, se estiver na semana; senão a segunda |
-| `prof`    | Id de profissional (`prof-1`, `prof-2`, ...)                              | Todos                                       |
+| `prof`    | Id de profissional (`prof-1`, `prof-2`, ...; no modo API, o UUID dela)    | Todos                                       |
 | `status`  | `awaiting_confirmation`, `confirmed`, `completed`, `cancelled`, `no_show` | Todos                                       |
 | `q`       | Texto da busca por paciente                                               | Vazio                                       |
 | `visao`   | `mes` mostra a visão do mês (D-49); outro valor é corrigido para a semana | Semana (nunca gravado)                      |
@@ -318,7 +343,7 @@ São as mesmas regras e mensagens do remarcar: a parte de "horário válido" vir
 
 **Depois de criar** (D-46, D-47): o modal fecha, a linha entra na lista na hora com "Salvando…" e o foco vai para o ⋯ dela (ou para "Nova consulta", se ela não aparece na lista). Os filtros e a tela não mudam sozinhos. Quando a API confirma, aparece "Consulta de {paciente} criada para {dia}, {hora}."; se a consulta não está na lista que está na tela (outro dia, outra semana ou escondida por filtro), o aviso ganha "Ver consulta", que leva até ela e limpa só os filtros que a escondem. Se a API falhar ou recusar, a linha sai, o alerta diz o nome do paciente e o botão "Revisar" reabre o modal com o que foi enviado (na recusa, com o erro da API no campo). Várias criações podem salvar ao mesmo tempo. A consulta criada segue as mesmas regras do menu ⋯ de qualquer outra.
 
-**Por que não tem backend:** a API continua fake e em memória (`lib/api.ts`), como no resto do projeto: o enunciado aceita API fake, e a consulta criada some ao recarregar a página, como qualquer outra mudança. `AgendaApi.createAppointment(input, now)` é o ponto para ligar um servidor: a tela só conhece essa interface, e o servidor precisa conferir as mesmas regras (a fake chama `validateNewAppointment` com todas as consultas) e responder a recusa com `ActionRefusedError` indicando o campo. O id vem da API (`nova-001`, `nova-002`...); enquanto ela não responde, a tela usa um id provisório só dela.
+**Backend:** por padrão, e na Vercel, a API é fake e em memória (`lib/api.ts`), como no resto do projeto: o enunciado aceita API fake, e a consulta criada some ao recarregar a página, como qualquer outra mudança. `AgendaApi.createAppointment(input, now)` é o ponto para ligar um servidor: a tela só conhece essa interface, e o servidor precisa conferir as mesmas regras (a fake chama `validateNewAppointment` com todas as consultas) e responder a recusa com `ActionRefusedError` indicando o campo. O id vem da API (`nova-001`, `nova-002`...); enquanto ela não responde, a tela usa um id provisório só dela. Com o front ligado ao backend ([Ligar o front à API](#ligar-o-front-à-api)), o adaptador HTTP implementa o mesmo método: manda o serviço de 30 minutos, o id é o UUID da API, a consulta fica no banco e a API confere também o expediente de cada profissional, a antecedência e os bloqueios (D-84, D-85).
 
 ## Visão do mês
 
@@ -356,6 +381,82 @@ Pedido no enunciado atualizado ("Agenda com drag n drop": "drag n drop se possí
 
 **Código:** a regra (quem arrasta, estado de cada dia, alvo ao soltar) é pura em `lib/drag-target.ts`, reaproveitando `validateReschedule`; a geometria (limiares, dia sob o ponteiro, rolagem automática, posição do fantasma) em `lib/drag-gesture.ts`. O gesto fica em `hooks/useAppointmentDrag.ts` e o fantasma em `components/agenda/DragGhost.tsx`. O modal e o soltar usam a mesma função de remarcar otimista no `AgendaScreen.tsx`.
 
+## Ligar o front à API
+
+Extra, pedido depois do enunciado (história 08, [`docs/historias/08-api-real.md`](docs/historias/08-api-real.md); D-80 a D-90; tarefas em [`docs/tasks/08-api-real.md`](docs/tasks/08-api-real.md)). Na máquina, a agenda pode ler e gravar as consultas no backend de `apps/api/` em vez da API fake. Sem configuração, nada muda: a API fake continua sendo o padrão.
+
+### Variáveis
+
+| Variável                | Valor                                                                                                                        | Sem ela                                                            |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `NEXT_PUBLIC_API_URL`   | Endereço da API, com `http://` ou `https://`, como `http://localhost:3001`. A barra final é ignorada.                        | API fake, como sempre. Vazia ou só com espaços, também.            |
+| `NEXT_PUBLIC_CLINIC_ID` | Id da clínica na API. A tela não confere o formato: um id errado dá 404 na API e aparece o bloco de erro de carga de sempre. | A Clínica Exemplo do seed, `11111111-1111-4111-8111-111111111111`. |
+
+- Um endereço sem protocolo ou com outro protocolo (`localhost:3001`, `ftp://exemplo.test`) mantém a API fake e mostra no topo "Endereço da API inválido (localhost:3001). A agenda usa os dados de exemplo.". Nunca cai na fake em silêncio (D-80).
+- As duas entram no código na hora do `next dev` ou do `next build`. Trocar o valor pede reiniciar o `dev` ou fazer outro build.
+- O [`apps/web/.env.example`](apps/web/.env.example) mostra as duas, comentadas. Copie para `apps/web/.env.local` para não passar a variável na linha de comando. O `.env.local` fica fora do git.
+- As variáveis são lidas num lugar só, `lib/api-config.ts`.
+
+### Rodar os dois juntos
+
+Requer Node 24, [Bun](https://bun.sh) e Docker. Todos os comandos rodam na raiz.
+
+Uma vez só, prepare o banco com o seed de demonstração, para a semana de hoje ter consultas:
+
+```bash
+npm install
+cp apps/api/.env.example apps/api/.env   # DATABASE_URL na porta 5433, PORT=3001, API_NOW comentado
+npm run db:up                            # sobe o Postgres (Docker) e espera o healthcheck
+npm run db:migrate
+npm run db:seed:demo                     # consultas fictícias na semana anterior, na atual e na seguinte
+```
+
+Terminal 1, a API em `http://localhost:3001`:
+
+```bash
+npm run dev:api
+```
+
+Terminal 2, a agenda em `http://localhost:3000`, apontando para a API:
+
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:3001 npm run dev
+```
+
+- **Sem `API_NOW`:** rode a API com o relógio real (D-83). Deixe `API_NOW` comentado no `apps/api/.env`, como vem do exemplo, e não o passe na linha de comando. A tela usa o relógio do navegador e a API decide com o dela. Com o relógio fixo, a API recusaria ações que a tela oferece.
+- **CORS:** sem `CORS_ORIGINS`, a API aceita só `http://localhost:3000`, a porta do `next dev` (API-D-30). Se abrir a agenda por outro endereço, como `http://127.0.0.1:3000`, ponha a origem em `CORS_ORIGINS` no `apps/api/.env` e reinicie a API.
+- **O seed apaga:** o `db:seed:demo` apaga todas as consultas da Dra. Ana e do Dr. Bruno, inclusive as criadas ou mudadas pela agenda, e recria as de demonstração. Elas saem em volta da data de hoje: em outro dia, rode de novo para ter a semana atual cheia.
+- **Dois profissionais:** a Clínica Exemplo da API tem só a Dra. Ana Exemplo e o Dr. Bruno Fictício, com ids UUID. Um link antigo com `prof=prof-1` volta para "Todos" (D-14, D-82).
+- **Para parar:** Ctrl+C nos dois terminais e `docker compose down`. Mais detalhes da API em [`apps/api/README.md`](apps/api/README.md#rodando-com-o-front).
+
+### O que muda na tela
+
+- **Aviso de modo (D-81):** no topo da agenda aparece "Dados da API em http://localhost:3001. As mudanças ficam salvas no banco.". Ele fica no lugar e no estilo do aviso da simulação de falhas, antes dele. Não é região viva, não tem link e não entra na ordem do Tab.
+- **Fuso (D-82):** a agenda só funciona no fuso de São Paulo. Se a clínica da API estiver em outro fuso, a carga falha com o bloco de erro de sempre, nenhuma consulta é pedida e o aviso ganha "A clínica da API está no fuso America/Manaus. A agenda só funciona no fuso de São Paulo." (com o fuso que veio).
+- **Relógio (D-83):** a tela continua com o relógio do navegador (`lib/clock.ts`) e não manda o `now` para a API. Se o relógio da API estiver a mais de 5 minutos do navegador, por exemplo com `API_NOW` ligado, o aviso ganha "O relógio da API está em sex, 26 fev, 09:00, diferente do seu. Algumas ações podem ser recusadas.". A tela nunca troca o próprio relógio pelo da API.
+- **Persistência:** confirmar, remarcar, cancelar, desfazer e criar ficam gravados no Postgres e continuam lá depois de recarregar.
+- **Cancelar (D-86):** o diálogo de cancelar não muda. A API exige um motivo, então o adaptador sempre manda o texto fixo "Cancelada pela recepção na agenda.". O banco não guarda o motivo real.
+- **Desfazer (D-87):** o "Desfazer" chama a rota de desfazer da API, que guarda o status de antes no banco. A API pode recusar com "Este cancelamento não pode mais ser desfeito." ou com "Horário já ocupado.", quando outra consulta ocupou o horário. As duas recusas aparecem sem botão. Na fake, o desfazer não confere o horário.
+- **Nova consulta (D-85):** o adaptador manda o serviço de 30 minutos da clínica, para a consulta durar 30 minutos com qualquer profissional (o Dr. Bruno tem 45 de padrão). O id é o UUID da API, e não `nova-001`. Sem serviço de 30 minutos, a criação é recusada sem pedido.
+- **`?falhas=1` (D-88):** vale também no modo API. Cerca de 1 em 5 alterações falha antes de enviar o pedido, então nada é gravado e a volta atrás mostra a verdade. As leituras nunca falham de propósito, e não há a espera de 400 ms da fake. Os dois avisos aparecem, primeiro o de modo.
+- **Recusas que levam a "Revisar" (D-84):** a tela confere antes as regras dela: horários de 08:00 às 18:00, domingo, feriado e conflito com a semana em cache. A API confere o que a tela não conhece: a Dra. Ana não atende das 12:00 às 14:00 nem no sábado, o Dr. Bruno atende de terça a sábado das 09:00 às 15:00, a antecedência mínima é de 120 minutos, o horizonte é de 90 dias e há bloqueios. Escolher um desses horários muda a tela na hora, a API recusa, a consulta volta e o alerta oferece "Revisar", com a mensagem da API no campo certo (Data, Horário, Paciente ou Profissional). Uma recusa sem campo, como "A consulta já começou.", aparece só no alerta.
+- **Falhas (D-84):** rede fora, erro 5xx, resposta que não é JSON ou fora do formato e resposta que não chega em 10 segundos contam como falha. Nas alterações, a tela faz a volta atrás de sempre. Nas leituras, mostra o bloco de erro de carga.
+
+**Código:** o adaptador é `createHttpApi` em `lib/http-api.ts`, com as conversões e a tradução de erros como funções puras e o motivo fixo como constante. A escolha da API fica em `app/agenda-route.tsx`, a configuração e os textos do aviso em `lib/api-config.ts`, o invólucro do `?falhas=1` em `lib/failure-simulation.ts` e o aviso em `components/agenda/ApiModeNotice.tsx`. A interface `AgendaApi`, a API fake e o `AgendaScreen` não mudaram. Os testes usam um `fetch` falso, sem rede e sem servidor: `__tests__/http-api-read.test.ts`, `__tests__/http-api-changes.test.ts`, `__tests__/http-api-errors.test.ts`, `__tests__/api-config.test.ts` e `__tests__/agenda-api-mode.test.tsx`, que também rodam no `npm run test:tz`.
+
+### Vercel
+
+A versão publicada continua com a API fake (D-89). O projeto da Vercel não tem `NEXT_PUBLIC_API_URL`, e o backend e o banco não são publicados. Publicar pediria hospedar a API e o Postgres. Sem login, a agenda publicada ficaria aberta para qualquer um gravar e apagar dados.
+
+### O que ficou de fora da integração
+
+- **Publicar o backend** e o banco (D-89).
+- **Teste de ponta a ponta** com front, API e banco no Playwright (R-T12, CA-421) e o **job de CI** que o rodaria (R-T13): cortados por prioridade, os primeiros da ordem de corte. A integração fica coberta pelos testes com `fetch` falso, e o backend testa as rotas dele com banco (`npm run test:api`).
+- **Disponibilidade da API nos modais**, para oferecer só os horários livres de cada profissional (D-84). Por enquanto, um horário que só a API recusa volta com "Revisar".
+- **Campo de motivo** no diálogo de cancelar (D-86).
+- **"Tentar de novo" para os profissionais:** o botão busca só as consultas. Se a carga dos profissionais falhar, o filtro fica vazio e "Nova consulta" fica desligado até recarregar (ponto em aberto das tarefas).
+- Encaixe pela tela (`override`), serviços além da Consulta de 30 minutos, escolher a duração, telefone do paciente, login, cadastro pela tela, mais de uma clínica e atualização em tempo real entre abas.
+
 ## Arquitetura
 
 Front, dentro de `apps/web/`:
@@ -374,7 +475,7 @@ __tests__/, e2e/  testes
 - **Relógio injetado:** `lib/clock.ts` é o único lugar com `new Date()` sem argumento; o resto recebe o relógio ou o `now`. A página lê o `now` ao abrir, e o menu recalcula as ações com o `now` de quando abre.
 - **Fuso:** datas mostradas, dias e semanas usam sempre `America/Sao_Paulo`, via `Intl.DateTimeFormat` nativo (`lib/clinic-time.ts`), sem biblioteca de datas. Comparações de "já passou" usam instantes absolutos, então o fuso do navegador não interfere.
 - **API fake:** a interface `AgendaApi` (`lib/api.ts`) tem `listProfessionals`, `listAppointments(semana)`, `applyAppointmentAction` (remarcar recebe `{ start }`), `undoCancellation(id, now)` e `createAppointment(input, now)`, os dois opcionais na interface (sem eles, a tela não oferece o "Desfazer" nem o botão "Nova consulta"); a fake anota o status de antes de cada cancelamento que aplica e recusa desfazer sem anotação. A implementação fake simula latência (400 ms na página), falha configurável (`failOnlyOnChanges` faz só as alterações falharem) e revalida a regra, inclusive o horário e o conflito da remarcação com `validateReschedule` (`lib/reschedule.ts`) e da nova consulta com `validateNewAppointment` (`lib/new-appointment.ts`), mesmo em semanas que a tela nunca abriu. A página usa `createDefaultApi(0)` ou `createDefaultApi(0.2)` com `?falhas=1`.
-- **Atualização otimista:** `hooks/useAppointmentAction.ts` confere a regra com o `now` do clique, grava a versão nova no cache da semana antes da resposta e, se a API falhar, devolve só aquela consulta à versão de antes. Remarcar faz o mesmo nas duas semanas, a de origem e a de destino (D-60). A nova consulta entra no cache com um id provisório e sai dele se a API falhar. Só o desfazer espera a resposta. A tela consome tudo via TanStack Query, com uma chave de cache por semana. Trocar por um backend real é implementar a mesma interface.
+- **Atualização otimista:** `hooks/useAppointmentAction.ts` confere a regra com o `now` do clique, grava a versão nova no cache da semana antes da resposta e, se a API falhar, devolve só aquela consulta à versão de antes. Remarcar faz o mesmo nas duas semanas, a de origem e a de destino (D-60). A nova consulta entra no cache com um id provisório e sai dele se a API falhar. Só o desfazer espera a resposta. A tela consome tudo via TanStack Query, com uma chave de cache por semana. O adaptador HTTP (`lib/http-api.ts`) implementa a mesma interface sobre o backend de `apps/api/`, e a página escolhe um ou outro em `app/agenda-route.tsx` (D-80, ver [Ligar o front à API](#ligar-o-front-à-api)).
 - **Dados:** só fictícios, gerados em volta de hoje (semana anterior, atual e seguinte).
 
 ## Testes
@@ -383,7 +484,7 @@ __tests__/, e2e/  testes
 - **Integração (Vitest + Testing Library):** a tela com API fake e `now` fixo (carregando, vazio, erro, filtros, URL), o menu (ARIA, teclado, foco, itens desabilitados), as ações aplicadas (lista, contagem, foco e avisos), os diálogos de cancelar e remarcar, a atualização otimista com volta atrás, a nova consulta (modal, validação, criação otimista, "Ver consulta" e "Revisar"), a visão do mês (grade, contagens, teclado, atalhos, carregando, erro numa semana e mudanças da semana refletidas no mês) e o aviso de simulação de falha. O `<dialog>` do jsdom é um stub (`__tests__/helpers/dialog-stub.ts`); a API dos testes segura cada resposta até o teste liberar ou derrubar, sem depender de relógio nem de sorte.
 - **E2E (Playwright, Chromium):** abertura da página, fluxo do menu, fluxo inteiro só com teclado (`e2e/teclado.spec.ts`), cancelar e remarcar só com teclado (foco preso no diálogo), axe sem violações sérias ou críticas (`e2e/acessibilidade.spec.ts`), simulação de falha pela URL, o layout no celular (rolagem horizontal, faixa de dias, alvos de 44 px, corte de 760 px), a visão do mês (só teclado, histórico, URL, calendário e cabeçalho compacto no celular e axe, `e2e/visao-mes.spec.ts`) e o arrastar e soltar (mouse, toque, rolagem automática e axe durante o arraste, `e2e/arrastar.spec.ts`). O relógio do navegador é fixado em `e2e/fixtures.ts` (segunda 14/12/2026, 07:00 em São Paulo) com `page.clock.install`, para o resultado não depender do dia em que o teste roda.
 
-No total são 1175 testes de unidade e integração (Vitest) e 147 testes E2E em 12 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `__tests__/new-appointment.test.ts`, `__tests__/new-appointment-api.test.ts`, `__tests__/agenda-nova-consulta.test.tsx`, `__tests__/month-view.test.ts`, `__tests__/month-url.test.ts`, `__tests__/agenda-visao-mes.test.tsx`, `e2e/extras.spec.ts`, `e2e/atalhos.spec.ts`, `e2e/nova-consulta.spec.ts`, `e2e/visao-mes.spec.ts`, e o arrastar e soltar em `__tests__/drag-target.test.ts`, `__tests__/drag-gesture.test.ts`, `__tests__/agenda-arrastar.test.tsx` e `e2e/arrastar.spec.ts` (mouse, toque e rolagem automática).
+No total são 1320 testes de unidade e integração (Vitest) e 147 testes E2E em 12 arquivos (Playwright). Os extras têm os seus em `__tests__/agenda-remarcar-nao-compareceu.test.tsx`, `__tests__/agenda-desfazer.test.tsx`, `__tests__/undo-cancellation.test.ts`, `__tests__/keyboard-shortcuts.test.ts`, `__tests__/agenda-atalhos.test.tsx`, `__tests__/new-appointment.test.ts`, `__tests__/new-appointment-api.test.ts`, `__tests__/agenda-nova-consulta.test.tsx`, `__tests__/month-view.test.ts`, `__tests__/month-url.test.ts`, `__tests__/agenda-visao-mes.test.tsx`, `e2e/extras.spec.ts`, `e2e/atalhos.spec.ts`, `e2e/nova-consulta.spec.ts`, `e2e/visao-mes.spec.ts`, e o arrastar e soltar em `__tests__/drag-target.test.ts`, `__tests__/drag-gesture.test.ts`, `__tests__/agenda-arrastar.test.tsx` e `e2e/arrastar.spec.ts` (mouse, toque e rolagem automática). O front ligado à API tem os seus em `__tests__/http-api-read.test.ts`, `__tests__/http-api-changes.test.ts`, `__tests__/http-api-errors.test.ts`, `__tests__/api-config.test.ts` e `__tests__/agenda-api-mode.test.tsx`, todos com `fetch` falso. Não há E2E com a API no ar (R-T12 cortada).
 
 ## Design
 
@@ -404,7 +505,8 @@ Todos os nomes de pacientes, profissionais e da clínica, e todos os demais dado
 
 O foco foi o que o desafio avalia: o menu, as regras e os testes. Ficaram de fora:
 
-- **Backend real:** a API é fake, em memória (`lib/api.ts`), e as mudanças (inclusive as consultas criadas) se perdem ao recarregar. O enunciado aceita API fake, e a interface `AgendaApi` deixa a troca pronta: basta implementá-la sobre um servidor com persistência, mantendo a revalidação da regra no servidor.
+- **Backend na versão publicada:** na Vercel, e sempre que `NEXT_PUBLIC_API_URL` não está definida, a API é fake, em memória (`lib/api.ts`), e as mudanças (inclusive as consultas criadas) se perdem ao recarregar. O enunciado aceita API fake. Na máquina, a agenda já pode usar o backend de `apps/api/`, com Postgres, pela mesma interface `AgendaApi` (ver [Ligar o front à API](#ligar-o-front-à-api)). O backend não é publicado (D-89).
+- **Integração com a API:** o teste de ponta a ponta com front, API e banco e o job de CI dele foram cortados por prioridade, e o que mais ficou de fora está em [O que ficou de fora da integração](#o-que-ficou-de-fora-da-integração).
 - **Login:** não há usuários nem permissões; qualquer um que abre a página age como a recepção.
 - **Cadastro de paciente:** não há cadastro nem tela para editar pacientes. Na nova consulta o nome do paciente é digitado (texto livre, sem lista nem sugestões, D-43); os demais vêm do seed.
 
@@ -417,7 +519,7 @@ PM (história e decisões) → planejador (tarefas) → designer (spec, se visua
   → testes (teste falhando) → engenheiro (teste passa) → QA (revisão da branch)
 ```
 
-Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto passam por revisão humana: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, as D-04 a D-60 foram revistas e aprovadas em 2026-12-22 e as D-61 a D-67 (arrastar e soltar) em 2026-12-23, como está em [`docs/decisoes.md`](docs/decisoes.md).
+Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto passam por revisão humana: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, as D-04 a D-60 foram revistas e aprovadas em 2026-12-22 e as D-61 a D-67 (arrastar e soltar) em 2026-12-23. As D-68 a D-78 (grade de horários) e as D-80 a D-90 (front ligado à API) estão pendentes de aval, menos a D-89, aprovada em 2026-12-25, como está em [`docs/decisoes.md`](docs/decisoes.md).
 
 ## Próximos passos
 
@@ -427,7 +529,9 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 - **Aval das decisões D-42 a D-48** (nova consulta). Em aberto: a duração fixa de 30 minutos, o horário inicial vazio (em vez do "primeiro horário livre") e o conflito conferido na tela só na nova consulta (o remarcar continua conferindo só na API).
 - **Aval das decisões D-49 a D-56** (visão do mês). Em aberto: a D-51 diverge da issue #50 (no mês só o profissional muda a contagem; status e busca ficam escondidos); e as setas param na borda da grade em vez de trocar de mês.
 - **Aval das decisões D-57 a D-59** (celular e seed, issues #59 e #60). Em aberto: a semana do calendário começa na segunda ("S T Q Q S S D", D-05), e não no domingo como no pedido; e a 320 px os dias têm uns 41 px de largura, abaixo dos 44 px da D-30.
-- **Backend real:** ver "O que ficou de fora".
+- **Aval das decisões D-68 a D-78** (grade de horários, história 07).
+- **Aval das decisões D-80 a D-88 e D-90** (front ligado à API). Em aberto: o motivo fixo do cancelamento (D-86), o "Tentar de novo" que não busca os profissionais e a disponibilidade da API nos modais (D-84).
+- **Ponta a ponta com a API no ar** (R-T12 e R-T13): teste no Playwright com Postgres, API e front, e um job de CI para ele.
 
 ## Checklist de envio
 
@@ -437,4 +541,5 @@ Para conferir antes de enviar:
 - [ ] Repositório público ou compartilhado com o avaliador.
 - [x] Versão publicada na Vercel, com o link no começo deste README.
 - [x] Link do protótipo no Figma Make na seção [Design](#design), aberto para qualquer pessoa com o link.
-- [x] Decisões em `docs/decisoes.md` revistas e aprovadas.
+- [x] Decisões D-01 a D-67 em `docs/decisoes.md` revistas e aprovadas.
+- [ ] Aval das D-68 a D-78 e D-80 a D-90 (a D-89 já está aprovada).
