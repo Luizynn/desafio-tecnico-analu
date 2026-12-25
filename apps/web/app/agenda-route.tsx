@@ -9,14 +9,26 @@
  * Renderiza só no navegador (`use(browser())`): o "agora" e a semana padrão
  * dependem do relógio de quem abre a página, então o servidor mostra o
  * fallback do Suspense e o cliente desenha a agenda, sem divergência de hidratação.
+ *
+ * A API da página é a fake ou a real, conforme `NEXT_PUBLIC_API_URL` (D-80).
+ * A tela não sabe qual está usando; só o aviso de modo, desenhado aqui antes
+ * do título, diz isso (D-81).
  */
 import { use, useEffect, useState } from 'react'
 import { browser } from 'react-dom'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { skipToken, useQuery } from '@tanstack/react-query'
 import { AgendaScreen } from '@/components/agenda/AgendaScreen'
+import { ApiModeNotice } from '@/components/agenda/ApiModeNotice'
 import { useProfessionals } from '@/hooks/useAppointments'
-import { createDefaultApi, SIMULATED_FAILURE_RATE } from '@/lib/api'
+import {
+  createDefaultApi,
+  SIMULATED_FAILURE_RATE,
+  type AgendaApi,
+} from '@/lib/api'
+import { readApiConfig } from '@/lib/api-config'
 import { systemClock } from '@/lib/clock'
+import { createHttpApi, type HttpAgendaApi } from '@/lib/http-api'
 import {
   isFailureSimulationOn,
   parseAgendaParams,
@@ -24,6 +36,9 @@ import {
   toAgendaSearch,
   type AgendaParams,
 } from '@/lib/url-state'
+
+/** Fora de `agendaQueryKeys`: a clínica não é dado da agenda que a tela invalida. */
+const CLINIC_QUERY_KEY = ['api', 'clinic'] as const
 
 export function AgendaRoute() {
   use(browser('A agenda depende do relógio e da URL do navegador.'))
@@ -38,9 +53,31 @@ export function AgendaRoute() {
   // A simulação de falha é lida quando a página carrega (D-29): a API da
   // página nasce com ela ligada ou desligada. "Desligar simulação" recarrega.
   const [simulatingFailures] = useState(() => isFailureSimulationOn(failures))
-  const [api] = useState(() =>
-    createDefaultApi(simulatingFailures ? SIMULATED_FAILURE_RATE : 0),
+  // Fake ou API real, pelas variáveis lidas ao carregar (D-80).
+  const [apiConfig] = useState(readApiConfig)
+  const [httpApi] = useState<HttpAgendaApi | null>(() =>
+    apiConfig.mode === 'http'
+      ? createHttpApi({
+          baseUrl: apiConfig.baseUrl,
+          clinicId: apiConfig.clinicId,
+          // Embrulhado: o `fetch` do navegador chamado solto, fora de
+          // `window`, dá "Illegal invocation".
+          fetch: (url, init) => fetch(url, init),
+        })
+      : null,
   )
+  const [api] = useState<AgendaApi>(
+    () =>
+      httpApi ??
+      createDefaultApi(simulatingFailures ? SIMULATED_FAILURE_RATE : 0),
+  )
+  // O fuso da clínica, para o aviso de modo (D-81, item 3). O adaptador
+  // guarda a leitura da clínica, então isto não faz pedido a mais.
+  const clinicQuery = useQuery({
+    queryKey: CLINIC_QUERY_KEY,
+    queryFn: httpApi ? () => httpApi.getClinic() : skipToken,
+    staleTime: Infinity,
+  })
 
   const professionalsQuery = useProfessionals(api)
   const rawProfessional = searchParams.get('prof')
@@ -83,13 +120,19 @@ export function AgendaRoute() {
   }
 
   return (
-    <AgendaScreen
-      api={api}
-      now={now}
-      clock={systemClock}
-      simulatingFailures={simulatingFailures}
-      params={params}
-      onParamsChange={handleParamsChange}
-    />
+    <>
+      <ApiModeNotice
+        config={apiConfig}
+        clinicTimeZone={clinicQuery.data?.timeZone ?? null}
+      />
+      <AgendaScreen
+        api={api}
+        now={now}
+        clock={systemClock}
+        simulatingFailures={simulatingFailures}
+        params={params}
+        onParamsChange={handleParamsChange}
+      />
+    </>
   )
 }
