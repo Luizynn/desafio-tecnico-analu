@@ -63,12 +63,16 @@ beforeEach(() => {
 
 function book(
   start: Date,
-  {
-    override = { reason: REASON } as { reason: string } | undefined,
-    serviceId = undefined as string | undefined,
-    clock = countingClock(),
+  options: {
+    override?: { reason: string } | undefined
+    serviceId?: string | undefined
+    clock?: ReturnType<typeof countingClock>
   } = {},
 ) {
+  // `'override' in options`: com valor padrão na desestruturação, passar
+  // `override: undefined` voltaria a mandar o encaixe.
+  const override = 'override' in options ? options.override : { reason: REASON }
+  const { serviceId, clock = countingClock() } = options
   const bookAppointment = createBookAppointment({ repositories, clock })
   return bookAppointment({
     professionalId: ANA_ID,
