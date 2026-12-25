@@ -210,7 +210,7 @@ Termos usados aqui:
 ## API-D-14. Corpo e resposta do `POST /appointments`
 
 - **Data:** 2026-12-22
-- **Situação:** Aprovada (2026-12-24). Ajuste de 2026-12-24, pendente de aval: a resposta passa a trazer `cancellationReason` (nulo até o cancelamento), para o `POST` e o `DELETE` terem o mesmo formato, como pede a API-D-17.
+- **Situação:** Aprovada (2026-12-24). Ajuste de 2026-12-24, aprovado em 2026-12-25: a resposta passa a trazer `cancellationReason` (nulo até o cancelamento), para o `POST` e o `DELETE` terem o mesmo formato, como pede a API-D-17.
 - **Decisão:**
   1. Corpo:
 

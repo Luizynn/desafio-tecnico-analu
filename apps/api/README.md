@@ -440,8 +440,3 @@ Consequências aceitas nas decisões:
 - Uma consulta marcada fora da grade pode esconder dois slots e deixar um buraco que o `GET` não oferece (API-D-07 e API-D-11).
 - A página `/docs` carrega o Swagger UI por CDN. Sem internet, ela mostra o link para `/openapi.json`, que funciona offline.
 - Rodar o seed de novo apaga todas as consultas da Dra. Ana e do Dr. Bruno, inclusive as marcadas à mão, antes de recriar as dele. Assim os exemplos deste README sempre batem e o seed nunca esbarra na constraint (ponto em aberto 1 das tarefas, aprovado).
-
-Adotados no código, mas ainda pendentes de aval (podem mudar):
-
-- O campo `cancellationReason` na resposta do `POST` e do `DELETE` (ajuste da API-D-14).
-- O 404 `NOT_FOUND` no envelope de erro para rota que não existe (ponto em aberto 4 das tarefas).
