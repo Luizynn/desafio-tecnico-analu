@@ -8,7 +8,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { expectNoHorizontalScroll } from './helpers'
+import { expectNoHorizontalScroll, selectNextOption } from './helpers'
 
 const TOUCH = 44
 const MAX_TABS = 200
@@ -72,7 +72,7 @@ test('só com teclado: do primeiro Tab até a consulta criada e confirmada', asy
   await page.keyboard.type(PATIENT)
   await page.keyboard.press('Tab')
   await expect(field(page, 'Profissional')).toBeFocused()
-  await page.keyboard.press('ArrowDown')
+  await selectNextOption(page, field(page, 'Profissional'))
   await expect(field(page, 'Profissional')).not.toHaveValue('')
 
   // A data já vem com hoje. O campo de data tem um Tab por segmento.
@@ -80,7 +80,7 @@ test('só com teclado: do primeiro Tab até a consulta criada e confirmada', asy
   await tabUntilFocused(page, time)
   // O seed pode ocupar os primeiros horários: desce até um livre.
   for (let slot = 0; slot < 20; slot += 1) {
-    await page.keyboard.press('ArrowDown')
+    await selectNextOption(page, time)
     await tabUntilFocused(page, submit(page))
     await page.keyboard.press('Enter')
     if ((await modal(page).count()) === 0) break

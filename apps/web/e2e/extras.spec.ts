@@ -14,6 +14,7 @@ import {
   openMenuWithEnabled,
   openNoShowMenuInPastWeek,
   patientOf,
+  selectNextOption,
 } from './helpers'
 
 test('só com teclado: ⋯ → Não compareceu → Tab até "Remarcar" → modal → salvar', async ({
@@ -94,7 +95,7 @@ test('só com teclado: ⋯ → Não compareceu → Tab até "Remarcar" → modal
     await page.keyboard.press('Enter')
     await expect(conflict).toBeVisible()
     await expect(time).toBeFocused()
-    await page.keyboard.press('ArrowDown')
+    await selectNextOption(page, time)
     await expect(time).toHaveValue(next)
     await expect(conflict).toHaveCount(0)
   }

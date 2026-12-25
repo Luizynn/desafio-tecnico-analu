@@ -73,11 +73,11 @@ test.describe('só com teclado (CA-178 a CA-195)', () => {
     await expect(box).toHaveValue('paula')
     await page.keyboard.press('ArrowLeft')
     await expect(range).toHaveText('14 dez – 20 dez')
-    await page.keyboard.press('Control+A')
+    await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.type('t/?')
     await expect(box).toHaveValue('t/?')
     await expect(helpDialog(page)).toHaveCount(0)
-    await page.keyboard.press('Control+A')
+    await page.keyboard.press('ControlOrMeta+A')
     await page.keyboard.press('Backspace')
 
     // "?" abre a ajuda com o foco em "Fechar"; o foco não sai do diálogo.
