@@ -8,11 +8,13 @@ import type { Database } from '../client'
 import { createAppointmentRepository } from './appointments'
 import { createClinicRepository } from './clinics'
 import { createProfessionalRepository } from './professionals'
+import { createServiceRepository } from './services'
 
 export function createPostgresRepositories(db: Database): Repositories {
   return {
     clinics: createClinicRepository(db),
     professionals: createProfessionalRepository(db),
     appointments: createAppointmentRepository(db),
+    services: createServiceRepository(db),
   }
 }

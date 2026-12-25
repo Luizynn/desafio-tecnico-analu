@@ -59,6 +59,27 @@ export const professionals = pgTable(
   (table) => [index('professionals_clinic_id_idx').on(table.clinicId)],
 )
 
+/**
+ * Serviço da clínica, com duração própria (API-D-21). Qualquer profissional
+ * da clínica atende qualquer serviço dela.
+ */
+export const services = pgTable(
+  'services',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    clinicId: uuid('clinic_id')
+      .notNull()
+      .references(() => clinics.id),
+    name: text('name').notNull(),
+    durationMinutes: integer('duration_minutes').notNull(),
+  },
+  (table) => [
+    index('services_clinic_id_idx').on(table.clinicId),
+    // Duração zero daria consulta vazia, que nunca conflita com nada.
+    check('services_duration_minutes_check', sql`${table.durationMinutes} > 0`),
+  ],
+)
+
 /** Uma linha por intervalo de trabalho: manhã e tarde são duas linhas. */
 export const workingHours = pgTable(
   'working_hours',
@@ -141,8 +162,12 @@ export const appointments = pgTable(
     endAt: timestamp('end_at', { withTimezone: true, mode: 'date' }).notNull(),
     /** Duração gravada na marcação; não muda se o profissional mudar a dele. */
     durationMinutes: integer('duration_minutes').notNull(),
-    /** Serviço opcional; ainda não há tabela de serviços, por isso sem FK. */
-    serviceId: uuid('service_id'),
+    /**
+     * Serviço opcional (API-D-21); nulo é a duração padrão do profissional.
+     * A duração e o fim ficam gravados na consulta, então mudar o serviço
+     * depois não mexe nas consultas já marcadas.
+     */
+    serviceId: uuid('service_id').references(() => services.id),
     status: text('status', { enum: appointmentStatuses })
       .notNull()
       .default('scheduled'),

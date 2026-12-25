@@ -3,6 +3,7 @@ import { AppointmentConflictError } from '../../../../application/errors'
 import type {
   Appointment,
   AppointmentRepository,
+  NewAppointment,
 } from '../../../../application/ports/repositories'
 import type { Database } from '../client'
 import { appointments } from '../schema'
@@ -28,14 +29,19 @@ const appointmentColumns = {
 /** SQLSTATE `exclusion_violation`, disparado pela `appointments_no_overlap`. */
 const EXCLUSION_VIOLATION = '23P01'
 
+/** SQLSTATE `deadlock_detected`. */
+const DEADLOCK_DETECTED = '40P01'
+
+/** Tentativas de gravar uma consulta quando o banco acusa deadlock. */
+const MAX_CREATE_ATTEMPTS = 3
+
 /**
  * O Drizzle embrulha o erro do postgres.js num `DrizzleQueryError` e põe o
  * original em `cause`; por isso o código é procurado na cadeia de causas.
  */
-function isExclusionViolation(error: unknown): boolean {
+function hasSqlState(error: unknown, sqlState: string): boolean {
   for (let current = error; current instanceof Error; current = current.cause)
-    if ((current as { code?: unknown }).code === EXCLUSION_VIOLATION)
-      return true
+    if ((current as { code?: unknown }).code === sqlState) return true
   return false
 }
 
@@ -51,6 +57,21 @@ export function createAppointmentRepository(
       .from(appointments)
       .where(eq(appointments.id, id))
     return found ?? null
+  }
+
+  async function insert(appointment: NewAppointment): Promise<Appointment> {
+    const [created] = await db
+      .insert(appointments)
+      .values({
+        professionalId: appointment.professionalId,
+        patientName: appointment.patientName,
+        startAt: appointment.start,
+        endAt: appointment.end,
+        durationMinutes: appointment.durationMinutes,
+        serviceId: appointment.serviceId,
+      })
+      .returning(appointmentColumns)
+    return created!
   }
 
   return {
@@ -79,25 +100,29 @@ export function createAppointmentRepository(
     },
 
     async create(appointment) {
-      try {
-        const [created] = await db
-          .insert(appointments)
-          .values({
-            professionalId: appointment.professionalId,
-            patientName: appointment.patientName,
-            startAt: appointment.start,
-            endAt: appointment.end,
-            durationMinutes: appointment.durationMinutes,
-            serviceId: appointment.serviceId,
-          })
-          .returning(appointmentColumns)
-        return created!
-      } catch (error) {
-        // A constraint é a garantia contra marcação dupla simultânea (API-D-04):
-        // o caso de uso traduz este erro em `SLOT_TAKEN`.
-        if (isExclusionViolation(error))
-          throw new AppointmentConflictError({ cause: error })
-        throw error
+      // Duas inserções sobrepostas ao mesmo tempo podem entrar em deadlock na
+      // exclusion constraint: cada uma já pôs a sua entrada no índice GiST e,
+      // ao procurar conflitos, acha a da outra ainda sem commit e espera por
+      // ela. O Postgres derruba uma das duas com `40P01` e desfaz a transação
+      // dela (o INSERT é uma instrução só, sem nada gravado antes). Repetir é
+      // seguro: a nova tentativa vê o vencedor já gravado e recebe `23P01`,
+      // ou grava, se o vencedor não ficou. Deadlock que se repete em todas as
+      // tentativas não é tratado como horário ocupado: o erro sobe como veio.
+      for (let attempt = 1; ; attempt++) {
+        try {
+          return await insert(appointment)
+        } catch (error) {
+          // A constraint é a garantia contra marcação dupla simultânea
+          // (API-D-04): o caso de uso traduz este erro em `SLOT_TAKEN`.
+          if (hasSqlState(error, EXCLUSION_VIOLATION))
+            throw new AppointmentConflictError({ cause: error })
+          if (
+            hasSqlState(error, DEADLOCK_DETECTED) &&
+            attempt < MAX_CREATE_ATTEMPTS
+          )
+            continue
+          throw error
+        }
       }
     },
 

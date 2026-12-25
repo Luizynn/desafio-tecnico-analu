@@ -28,6 +28,13 @@ export interface AvailabilityContext {
   professional: Professional
   appointments: readonly BookedAppointment[]
   now: Date
+  /**
+   * Duração do serviço pedido (API-D-21): o tamanho dos slots que o
+   * `listAvailability` gera. Ausente, vale a duração padrão do profissional.
+   * O `checkAvailability` não a lê: confere o intervalo que recebe, cujo fim
+   * quem chama já montou com essa duração.
+   */
+  serviceDurationMinutes?: number
 }
 
 export interface DateRange {
@@ -97,12 +104,17 @@ export function checkAvailability(
  * Um item por dia do período, mesmo sem slots. A grade só gera candidatos; o
  * que decide se cada um aparece é `checkAvailability`, a mesma do POST, para
  * todo slot listado ser aceito com o mesmo `now` (API-CA-22).
+ *
+ * Com serviço, os inícios continuam no passo do profissional e só o tamanho
+ * do slot muda (API-D-07, item 5, e API-D-21).
  */
 export function listAvailability(
   range: DateRange,
   context: AvailabilityContext,
 ): DayAvailability[] {
   const { clinic, professional } = context
+  const durationMinutes =
+    context.serviceDurationMinutes ?? professional.durationMinutes
   return Array.from(
     { length: inclusiveDayCount(range.from, range.to) },
     (_, index) => {
@@ -110,7 +122,8 @@ export function listAvailability(
       const candidates = slotGrid({
         date,
         workingHours: professional.workingHours,
-        durationMinutes: professional.durationMinutes,
+        durationMinutes,
+        stepMinutes: professional.durationMinutes,
         timeZone: clinic.timeZone,
       })
       return {

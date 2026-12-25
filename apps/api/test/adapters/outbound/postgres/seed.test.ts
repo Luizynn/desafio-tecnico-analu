@@ -20,6 +20,16 @@
  * - As duas consultas duram 30 minutos, sem serviço. A cancelada tem
  *   `cancelled_at` e um motivo fictício preenchidos (API-D-17); o instante e o
  *   texto são livres.
+ *
+ * Serviços (B5-T4, API-D-19 item 5 e API-D-21):
+ *
+ * - Três serviços da Clínica Exemplo, com ids fixos:
+ *     77777777-7777-4777-8777-000000000001  Consulta      30
+ *     77777777-7777-4777-8777-000000000002  Retorno       15
+ *     77777777-7777-4777-8777-000000000003  Procedimento  60
+ * - Sobrescritos (upsert) ao rodar de novo, como a clínica: não são apagados,
+ *   porque consultas de fora do seed podem apontar para eles.
+ * - As consultas do seed continuam sem serviço.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { createFixedClock } from '../../../../src/adapters/outbound/clock'
@@ -74,7 +84,8 @@ describeWithDatabase('seed fictício', () => {
 
   beforeEach(async () => {
     await testDb.sql`
-      TRUNCATE appointments, blocks, working_hours, professionals, clinics`
+      TRUNCATE appointments, blocks, working_hours, professionals, clinics
+      CASCADE`
   })
 
   const seed = () => seedDatabase(connection.db)
@@ -275,6 +286,76 @@ describeWithDatabase('seed fictício', () => {
       await seed()
 
       expect(await snapshot()).toEqual(first)
+    })
+  })
+
+  describe('serviços', () => {
+    const service = (n: number, name: string, minutes: number) => ({
+      id: `77777777-7777-4777-8777-00000000000${n}`,
+      clinic_id: CLINIC_ID,
+      name,
+      duration_minutes: minutes,
+    })
+    const SERVICES = [
+      service(1, 'Consulta', 30),
+      service(2, 'Retorno', 15),
+      service(3, 'Procedimento', 60),
+    ]
+
+    const serviceRows = async () => [
+      ...(await testDb.sql`
+        SELECT id, clinic_id, name, duration_minutes
+        FROM services ORDER BY id`),
+    ]
+
+    it('grava Consulta, Retorno e Procedimento com ids fixos, sem repetir', async () => {
+      await seedTwice()
+
+      expect(await serviceRows()).toEqual(SERVICES)
+    })
+
+    it('devolve ao original um serviço alterado, sem apagar a consulta de outra clínica ou o serviço dela', async () => {
+      await seed()
+      const { sql } = testDb
+      await sql`
+        INSERT INTO clinics
+          (id, name, time_zone, min_notice_minutes, horizon_days)
+        VALUES (${OTHER_CLINIC_ID}, 'Outra Clínica Teste', 'America/Manaus', 0, 30)`
+      await sql`
+        INSERT INTO services (id, clinic_id, name, duration_minutes)
+        VALUES (${OTHER_PROFESSIONAL_ID}, ${OTHER_CLINIC_ID}, 'Serviço Teste', 20)`
+      await sql`
+        UPDATE services SET duration_minutes = 5 WHERE clinic_id = ${CLINIC_ID}`
+
+      await seed()
+
+      expect(await serviceRows()).toEqual([
+        ...SERVICES,
+        {
+          id: OTHER_PROFESSIONAL_ID,
+          clinic_id: OTHER_CLINIC_ID,
+          name: 'Serviço Teste',
+          duration_minutes: 20,
+        },
+      ])
+    })
+
+    it('oferece 14 horários de Procedimento para a Ana em 02/03', async () => {
+      await seed()
+      const getAvailability = createGetAvailability({
+        repositories: createPostgresRepositories(connection.db),
+        clock: createFixedClock(new Date(DEMO_NOW)),
+      })
+
+      const result = await getAvailability({
+        professionalId: ANA_ID,
+        from: '2027-03-02',
+        to: '2027-03-02',
+        serviceId: SERVICES[2]!.id,
+      })
+
+      if (!result.ok) throw new Error(`Falhou: ${result.error.code}`)
+      expect(slotTimes(result.days[0]!)).toHaveLength(14)
     })
   })
 

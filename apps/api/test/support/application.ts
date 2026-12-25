@@ -10,7 +10,19 @@ import type {
 import type { DayAvailability } from '../../src/domain/availability'
 import { toWallClock } from '../../src/domain/clinic-time'
 import type { Block } from '../../src/domain/entities'
-import { NOW, TIME_ZONE, ana, at, bruno, testClinic } from './fixtures'
+import {
+  CONSULTA,
+  NOW,
+  OTHER_CLINIC_SERVICE,
+  PROCEDIMENTO,
+  RETORNO,
+  TIME_ZONE,
+  ana,
+  at,
+  bruno,
+  otherClinic,
+  testClinic,
+} from './fixtures'
 
 export const ANA_ID = ana().id
 export const BRUNO_ID = bruno().id
@@ -19,11 +31,12 @@ export const UNKNOWN_ID = '99999999-9999-4999-8999-999999999999'
 export function testRepositories(...anaBlocks: Block[]): Repositories {
   const clinic = testClinic()
   return createMemoryRepositories({
-    clinics: [clinic],
+    clinics: [clinic, otherClinic()],
     professionals: [
       { ...ana(...anaBlocks), clinicId: clinic.id },
       { ...bruno(), clinicId: clinic.id },
     ],
+    services: [CONSULTA, RETORNO, PROCEDIMENTO, OTHER_CLINIC_SERVICE],
   })
 }
 

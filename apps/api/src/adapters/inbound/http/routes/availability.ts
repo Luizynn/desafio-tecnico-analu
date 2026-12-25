@@ -9,28 +9,10 @@ import {
   formatInstant,
   toWallClock,
   weekdayOf,
-  type LocalDate,
-  type Weekday,
 } from '../../../../domain/clinic-time'
 import { errorResponse, validationErrorResponse } from '../errors'
+import type { AvailabilityResponse } from '../responses'
 import { availabilityQuerySchema, professionalParamsSchema } from '../schemas'
-
-export interface SlotResponse {
-  /** 'HH:MM' do relógio de parede da clínica, para exibir. */
-  time: string
-  /** ISO 8601 com o offset da clínica naquele instante, nunca 'Z'. */
-  start: string
-  end: string
-}
-
-export interface AvailabilityResponse {
-  professionalId: string
-  timeZone: string
-  durationMinutes: number
-  from: LocalDate
-  to: LocalDate
-  days: { date: LocalDate; weekday: Weekday; slots: SlotResponse[] }[]
-}
 
 /** Formato da API-D-13. O domínio devolve instantes; o texto sai daqui. */
 function formatDays(

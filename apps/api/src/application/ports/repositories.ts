@@ -3,11 +3,16 @@
  * topo de test/adapters/outbound/repository-contract.ts.
  */
 import type { BookedAppointment } from '../../domain/availability'
-import type { Clinic, Professional } from '../../domain/entities'
+import type { Clinic, Professional, Service } from '../../domain/entities'
 import type { Interval } from '../../domain/interval'
 
 /** O profissional do domínio e a clínica a que ele pertence. */
 export interface ProfessionalRecord extends Professional {
+  clinicId: string
+}
+
+/** O serviço do domínio e a clínica a que ele pertence. */
+export interface ServiceRecord extends Service {
   clinicId: string
 }
 
@@ -39,6 +44,10 @@ export interface ProfessionalRepository {
   findById(id: string): Promise<ProfessionalRecord | null>
 }
 
+export interface ServiceRepository {
+  findById(id: string): Promise<ServiceRecord | null>
+}
+
 export interface AppointmentRepository {
   findById(id: string): Promise<Appointment | null>
   listByProfessional(
@@ -54,4 +63,5 @@ export interface Repositories {
   clinics: ClinicRepository
   professionals: ProfessionalRepository
   appointments: AppointmentRepository
+  services: ServiceRepository
 }

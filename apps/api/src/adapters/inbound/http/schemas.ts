@@ -2,20 +2,45 @@
  * Schemas Zod da entrada HTTP (API-D-02, API-D-12). Validam forma e formato;
  * a regra do período fica em `validatePeriod`, a mesma função pura que o caso
  * de uso usa, para as duas camadas nunca discordarem.
+ *
+ * São também a fonte do documento OpenAPI (API-D-23, `openapi.ts`). O `.meta`
+ * só acrescenta a descrição que vai para o documento; não muda a validação.
  */
 import { z } from 'zod'
-import { validatePeriod } from '../../../application/get-availability'
+import {
+  MAX_PERIOD_DAYS,
+  validatePeriod,
+} from '../../../application/get-availability'
 
-const requiredDate = (field: 'from' | 'to') =>
-  z.string({ error: `Informe ${field} no formato AAAA-MM-DD.` })
+const requiredDate = (field: 'from' | 'to', description: string) =>
+  z.string({ error: `Informe ${field} no formato AAAA-MM-DD.` }).meta({
+    description: `${description} Data real AAAA-MM-DD do calendário da clínica, inclusiva. O período vai de 1 a ${MAX_PERIOD_DAYS} dias, contando from e to.`,
+    examples: ['2027-03-02'],
+  })
+
+/**
+ * `serviceId` opcional (API-D-21). Qualquer texto serve, como nos outros ids:
+ * mal formado ou vazio vira 404 `SERVICE_NOT_FOUND` pelo caso de uso, nunca
+ * 400 (API-D-15, item 3).
+ */
+const optionalServiceId = z
+  .string({ error: 'serviceId precisa ser texto.' })
+  .meta({
+    description:
+      'Serviço opcional; a duração dele substitui a do profissional. Inexistente dá 404 SERVICE_NOT_FOUND.',
+  })
 
 /**
  * Query do `GET /professionals/:id/availability`. Parâmetros desconhecidos são
- * ignorados (`serviceId` entra no bônus, API-D-21). O refinamento só roda com
- * `from` e `to` presentes; cada problema do período sai no campo certo.
+ * ignorados. O refinamento só roda com `from` e `to` presentes; cada problema
+ * do período sai no campo certo.
  */
 export const availabilityQuerySchema = z
-  .object({ from: requiredDate('from'), to: requiredDate('to') })
+  .object({
+    from: requiredDate('from', 'Primeiro dia do período.'),
+    to: requiredDate('to', 'Último dia do período.'),
+    serviceId: optionalServiceId.optional(),
+  })
   .superRefine(({ from, to }, context) => {
     const period = validatePeriod(from, to)
     if (period.ok) return
@@ -31,7 +56,12 @@ export const availabilityQuerySchema = z
  * Qualquer texto serve de id: um id mal formado é tratado como inexistente e
  * vira 404 pelo repositório, nunca 400 (API-D-15, item 3).
  */
-export const professionalParamsSchema = z.object({ id: z.string() })
+export const professionalParamsSchema = z.object({
+  id: z.string().meta({
+    description:
+      'Id do profissional. Inexistente dá 404 PROFESSIONAL_NOT_FOUND.',
+  }),
+})
 
 /**
  * Segundos e fração do texto, já validado como ISO 8601, todos zero. Confere o
@@ -57,15 +87,27 @@ const appointmentStart = z.iso
     error: 'start precisa ter segundos e milissegundos zerados.',
   })
   .transform((value) => new Date(value))
+  .meta({
+    description:
+      'Início da consulta em ISO 8601 com offset ou Z, segundos e milissegundos zerados, como 2027-03-02T09:00:00-03:00.',
+  })
 
 /** Texto aparado nas pontas, com o tamanho conferido depois de aparar. */
-const trimmedText = (field: string, min: number, max: number) => {
+const trimmedText = (
+  field: string,
+  min: number,
+  max: number,
+  description: string,
+) => {
   const length = `${field} precisa ter de ${min} a ${max} caracteres, sem contar os espaços das pontas.`
   return z
     .string({ error: `Informe ${field}.` })
     .trim()
     .min(min, { error: length })
     .max(max, { error: length })
+    .meta({
+      description: `${description} De ${min} a ${max} caracteres, contados depois de aparar os espaços das pontas.`,
+    })
 }
 
 /** Corpo que não é objeto (`null`, lista, texto) sai sem campo (API-D-15). */
@@ -73,23 +115,38 @@ const BODY_NOT_OBJECT = 'O corpo precisa ser um objeto JSON.'
 
 /**
  * Corpo do `POST /appointments` (API-D-14). Campos desconhecidos são
- * ignorados; `serviceId` e `override` entram nas fases B5 e B6. Um
- * `professionalId` mal formado passa e vira 404 pelo repositório.
+ * ignorados; `override` entra na fase B6. Um `professionalId` mal formado
+ * passa e vira 404 pelo repositório. `serviceId` ausente ou `null` é "sem
+ * serviço" e sai como `undefined`, o que o caso de uso espera.
  */
 export const bookAppointmentBodySchema = z.object(
   {
-    professionalId: z.string({ error: 'Informe professionalId.' }),
+    professionalId: z.string({ error: 'Informe professionalId.' }).meta({
+      description:
+        'Id do profissional. Inexistente dá 404 PROFESSIONAL_NOT_FOUND.',
+    }),
     start: appointmentStart,
-    patientName: trimmedText('patientName', 1, 120),
+    patientName: trimmedText('patientName', 1, 120, 'Nome do paciente.'),
+    serviceId: optionalServiceId
+      .nullish()
+      .transform((value) => value ?? undefined)
+      .meta({
+        description:
+          'Serviço opcional; ausente ou null é sem serviço. A duração dele substitui a do profissional. Inexistente dá 404 SERVICE_NOT_FOUND.',
+      }),
   },
   { error: BODY_NOT_OBJECT },
 )
 
 /** Corpo do `DELETE /appointments/:id` (API-D-17, item 6). */
 export const cancelAppointmentBodySchema = z.object(
-  { reason: trimmedText('reason', 3, 200) },
+  { reason: trimmedText('reason', 3, 200, 'Motivo do cancelamento.') },
   { error: BODY_NOT_OBJECT },
 )
 
 /** Como no profissional, id mal formado é consulta inexistente: 404. */
-export const appointmentParamsSchema = z.object({ id: z.string() })
+export const appointmentParamsSchema = z.object({
+  id: z.string().meta({
+    description: 'Id da consulta. Inexistente dá 404 APPOINTMENT_NOT_FOUND.',
+  }),
+})

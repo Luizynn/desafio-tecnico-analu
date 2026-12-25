@@ -73,6 +73,42 @@ export function bruno(): Professional {
   }
 }
 
+/** Serviços da API-CA-45, todos da clínica de teste. */
+export const CONSULTA = {
+  id: 'aaaaaaaa-0000-4000-8000-000000000011',
+  clinicId: 'aaaaaaaa-0000-4000-8000-000000000001',
+  name: 'Consulta',
+  durationMinutes: 30,
+}
+export const RETORNO = {
+  id: 'aaaaaaaa-0000-4000-8000-000000000012',
+  clinicId: 'aaaaaaaa-0000-4000-8000-000000000001',
+  name: 'Retorno',
+  durationMinutes: 15,
+}
+export const PROCEDIMENTO = {
+  id: 'aaaaaaaa-0000-4000-8000-000000000013',
+  clinicId: 'aaaaaaaa-0000-4000-8000-000000000001',
+  name: 'Procedimento',
+  durationMinutes: 60,
+}
+
+/** Outra clínica e um serviço dela, que aqui conta como inexistente. */
+export function otherClinic(): Clinic {
+  return {
+    ...testClinic(),
+    id: 'cccccccc-0000-4000-8000-000000000001',
+    name: 'Outra clínica de teste',
+    blocks: [],
+  }
+}
+export const OTHER_CLINIC_SERVICE = {
+  id: 'cccccccc-0000-4000-8000-000000000011',
+  clinicId: 'cccccccc-0000-4000-8000-000000000001',
+  name: 'Serviço de outra clínica',
+  durationMinutes: 20,
+}
+
 /** Consulta de `minutes` minutos no relógio de São Paulo (-03:00). */
 export function at(date: string, time: string, minutes: number): Interval {
   const start = new Date(`${date}T${time}:00-03:00`)

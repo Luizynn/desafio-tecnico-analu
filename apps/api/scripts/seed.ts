@@ -19,7 +19,7 @@ const client = createScriptClient(url)
 try {
   await seedDatabase(drizzle(client, { schema }))
   console.log(
-    `Seed aplicado em ${withoutPassword(url)}: Clínica Exemplo, Dra. Ana Exemplo e Dr. Bruno Fictício.`,
+    `Seed aplicado em ${withoutPassword(url)}: Clínica Exemplo, Dra. Ana Exemplo, Dr. Bruno Fictício e os serviços Consulta, Retorno e Procedimento.`,
   )
   console.log(
     'Aviso: todas as consultas da Dra. Ana e do Dr. Bruno foram apagadas e recriadas; ficaram só as duas do seed.',
