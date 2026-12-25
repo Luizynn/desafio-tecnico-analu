@@ -6,6 +6,7 @@
  * fica para trás.
  */
 import { z } from 'zod'
+import { OVERRIDABLE_REJECTION_CODES } from '../../../application/ports/repositories'
 
 /** ISO 8601 com o offset da clínica naquele instante, nunca `Z`. */
 const clinicInstant = (description: string) =>
@@ -68,6 +69,22 @@ export const availabilityResponseSchema = z
 
 export type AvailabilityResponse = z.infer<typeof availabilityResponseSchema>
 
+/** O registro do encaixe (API-D-22, item 4). */
+const overrideResponseSchema = z
+  .object({
+    reason: z.string().meta({ description: 'Motivo informado no encaixe.' }),
+    overriddenRules: z.array(z.enum(OVERRIDABLE_REJECTION_CODES)).meta({
+      description:
+        'Regras que teriam recusado o pedido, na ordem dos motivos de recusa; vazia se nenhuma falhou.',
+      examples: [['OUTSIDE_WORKING_HOURS']],
+    }),
+    at: clinicInstant('Quando o encaixe foi feito.'),
+  })
+  .nullable()
+  .meta({
+    description: 'Encaixe (API-D-22); null na consulta marcada sem encaixe.',
+  })
+
 /** A consulta, no mesmo formato no `POST` e no `DELETE` (API-D-14, item 5). */
 export const appointmentResponseSchema = z
   .object({
@@ -92,9 +109,7 @@ export const appointmentResponseSchema = z
     cancellationReason: z.string().nullable().meta({
       description: 'Motivo do cancelamento; null se não foi cancelada.',
     }),
-    override: z.null().meta({
-      description: 'Encaixe (API-D-22): sempre null até a fase B6.',
-    }),
+    override: overrideResponseSchema,
   })
   .meta({ description: 'Consulta marcada ou cancelada.' })
 

@@ -114,10 +114,27 @@ const trimmedText = (
 const BODY_NOT_OBJECT = 'O corpo precisa ser um objeto JSON.'
 
 /**
+ * Encaixe do `POST` (API-D-22, item 1). Só o motivo vem do cliente: as regras
+ * ignoradas e o instante são do servidor, e campos a mais aqui dentro são
+ * ignorados como no resto do corpo.
+ */
+const overrideBody = z.object(
+  {
+    reason: trimmedText(
+      'override.reason',
+      3,
+      200,
+      'Por que a consulta é marcada fora das regras.',
+    ),
+  },
+  { error: 'override precisa ser um objeto com reason.' },
+)
+
+/**
  * Corpo do `POST /appointments` (API-D-14). Campos desconhecidos são
- * ignorados; `override` entra na fase B6. Um `professionalId` mal formado
- * passa e vira 404 pelo repositório. `serviceId` ausente ou `null` é "sem
- * serviço" e sai como `undefined`, o que o caso de uso espera.
+ * ignorados. Um `professionalId` mal formado passa e vira 404 pelo
+ * repositório. `serviceId` e `override` ausentes ou `null` são "sem serviço"
+ * e "sem encaixe" e saem como `undefined`, o que o caso de uso espera.
  */
 export const bookAppointmentBodySchema = z.object(
   {
@@ -133,6 +150,13 @@ export const bookAppointmentBodySchema = z.object(
       .meta({
         description:
           'Serviço opcional; ausente ou null é sem serviço. A duração dele substitui a do profissional. Inexistente dá 404 SERVICE_NOT_FOUND.',
+      }),
+    override: overrideBody
+      .nullish()
+      .transform((value) => value ?? undefined)
+      .meta({
+        description:
+          'Encaixe opcional (API-D-22); ausente ou null é marcação comum. Com ele, a consulta é marcada mesmo fora da antecedência, do horizonte, dos bloqueios ou do expediente, e a resposta registra as regras ignoradas. Nunca no passado nem em horário ocupado.',
       }),
   },
   { error: BODY_NOT_OBJECT },

@@ -17,11 +17,38 @@ export interface ServiceRecord extends Service {
   clinicId: string
 }
 
-/** Regras que o encaixe pode ignorar (API-D-22). */
+/**
+ * Regras que o encaixe pode ignorar (API-D-22). Passado e horário ocupado
+ * nunca: são os únicos motivos que o encaixe continua a respeitar.
+ */
 export type OverridableRejectionCode = Exclude<
   RejectionCode,
   'IN_THE_PAST' | 'SLOT_TAKEN'
 >
+
+// `Record` sobre os códigos: um código novo que o encaixe possa ignorar não
+// compila enquanto não entrar aqui. A ordem é a da API-D-16.
+const OVERRIDABLE: Record<OverridableRejectionCode, true> = {
+  TOO_SOON: true,
+  BEYOND_HORIZON: true,
+  CLINIC_BLOCKED: true,
+  PROFESSIONAL_BLOCKED: true,
+  OUTSIDE_WORKING_HOURS: true,
+}
+
+/**
+ * Os mesmos códigos em tempo de execução: o que `overriddenRules` pode conter
+ * no banco e na resposta HTTP.
+ */
+export const OVERRIDABLE_REJECTION_CODES = Object.keys(
+  OVERRIDABLE,
+) as readonly OverridableRejectionCode[]
+
+export function isOverridableRejectionCode(
+  code: string,
+): code is OverridableRejectionCode {
+  return Object.hasOwn(OVERRIDABLE, code)
+}
 
 /** O registro do encaixe (API-D-22). Sem login, não guarda quem fez. */
 export interface AppointmentOverride {

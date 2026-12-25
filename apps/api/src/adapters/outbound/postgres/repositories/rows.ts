@@ -2,6 +2,10 @@
  * Tradução entre o formato do banco e o do domínio. Fica num lugar só para os
  * repositórios lerem ids, horas, dias da semana e bloqueios do mesmo jeito.
  */
+import {
+  isOverridableRejectionCode,
+  type OverridableRejectionCode,
+} from '../../../../application/ports/repositories'
 import type { Weekday } from '../../../../domain/clinic-time'
 import type { Block } from '../../../../domain/entities'
 import type { blocks } from '../schema'
@@ -61,4 +65,16 @@ export function blockFromRow(row: typeof blocks.$inferSelect): Block {
     block.end = wallTimeFromDatabase(row.endTime)
   }
   return block
+}
+
+/**
+ * Código de `overridden_rules` para o domínio. A coluna é `text[]` livre: um
+ * código que o encaixe não pode ignorar é dado inválido e não passa calado.
+ */
+export function overriddenRuleFromDatabase(
+  code: string,
+): OverridableRejectionCode {
+  if (!isOverridableRejectionCode(code))
+    throw new Error(`Regra de encaixe desconhecida no banco: ${code}`)
+  return code
 }

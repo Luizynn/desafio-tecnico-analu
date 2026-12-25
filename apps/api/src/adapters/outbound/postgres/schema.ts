@@ -8,8 +8,9 @@
  * `migrations/0001_appointments_no_overlap.sql`.
  *
  * Convenções:
- * - Instantes (`start_at`, `end_at`, `cancelled_at`) em `timestamptz`: o banco
- *   guarda UTC e não depende do fuso do servidor nem da sessão (API-D-03).
+ * - Instantes (`start_at`, `end_at`, `cancelled_at`, `overridden_at`) em
+ *   `timestamptz`: o banco guarda UTC e não depende do fuso do servidor nem
+ *   da sessão (API-D-03).
  * - Datas e horas de parede da clínica (`from_date`, `start_time`...) ficam em
  *   `date` e `time` sem fuso, lidas como texto (`YYYY-MM-DD`, `HH:MM:SS`). O
  *   domínio é quem as converte em instantes no fuso da clínica.
@@ -177,6 +178,17 @@ export const appointments = pgTable(
     }),
     /** Motivo do cancelamento, obrigatório no `DELETE` (API-D-17, item 6). */
     cancellationReason: text('cancellation_reason'),
+    /**
+     * Encaixe (API-D-22): as três colunas são nulas juntas na consulta comum
+     * e preenchidas juntas no encaixe. `overridden_rules` guarda os códigos
+     * das regras ignoradas na ordem da API-D-16, e pode ser lista vazia.
+     */
+    overrideReason: text('override_reason'),
+    overriddenRules: text('overridden_rules').array(),
+    overriddenAt: timestamp('overridden_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
   },
   (table) => [
     // Para "consultas do profissional num intervalo". A exclusion constraint
@@ -194,6 +206,12 @@ export const appointments = pgTable(
     check(
       'appointments_time_order_check',
       sql`${table.startAt} < ${table.endAt}`,
+    ),
+    // O encaixe é o trio inteiro ou nada: o repositório lê `override` como
+    // `null` só quando as três colunas são nulas.
+    check(
+      'appointments_override_columns_check',
+      sql`(${table.overrideReason} IS NULL) = (${table.overriddenRules} IS NULL) AND (${table.overrideReason} IS NULL) = (${table.overriddenAt} IS NULL)`,
     ),
   ],
 )

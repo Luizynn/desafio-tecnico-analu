@@ -38,7 +38,11 @@ function formatAppointment(
       ? formatInstant(appointment.cancelledAt, timeZone)
       : null,
     cancellationReason: appointment.cancellationReason,
-    override: null,
+    override: appointment.override && {
+      reason: appointment.override.reason,
+      overriddenRules: [...appointment.override.overriddenRules],
+      at: formatInstant(appointment.override.at, timeZone),
+    },
   }
 }
 
