@@ -381,4 +381,66 @@ describeWithDatabase('dois pedidos simultâneos com Postgres', () => {
       TIMEOUT_MS,
     )
   })
+
+  describe('desfazer ao mesmo tempo que uma marcação (API-CA-59)', () => {
+    async function cancelledAt0900(app: App) {
+      await clearDay()
+      const start = new Date(`${DATE}T09:00:00-03:00`)
+      const { appointments } = postgresRepositories()[0]!
+      const { id } = await appointments.create({
+        professionalId: SEED_ANA_ID,
+        patientName: 'Lia Teste',
+        start,
+        end: new Date(start.getTime() + 30 * 60_000),
+        durationMinutes: 30,
+        serviceId: null,
+        override: null,
+      })
+      const response = await app.request(`/appointments/${id}`, {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ reason: 'Paciente pediu para desmarcar' }),
+      })
+      expect(response.status).toBe(200)
+      return id
+    }
+
+    async function undo(app: App, id: string) {
+      const response = await app.request(
+        `/appointments/${id}/undo-cancellation`,
+        { method: 'POST' },
+      )
+      const body = (await response.json()) as {
+        error?: { code: string; message: string }
+      }
+      return { status: response.status, error: body.error ?? null }
+    }
+
+    it(
+      `sempre um vencedor e um SLOT_TAKEN, ${REPETITIONS} vezes`,
+      async () => {
+        for (let repetition = 0; repetition < REPETITIONS; repetition++) {
+          const [a, b] = postgresRepositories().map(appFor)
+          const id = await cancelledAt0900(a!)
+
+          const [undone, booked] = await Promise.all([
+            undo(a!, id),
+            book(b!, '09:00', 'Rui Alves'),
+          ])
+
+          const taken = {
+            status: 409,
+            error: { code: 'SLOT_TAKEN', message: 'Horário já ocupado.' },
+          }
+          if (undone.status === 200) expect(booked).toEqual(taken)
+          else {
+            expect(undone).toEqual(taken)
+            expect(booked).toEqual({ status: 201, error: null })
+          }
+          expect(await activeAppointments()).toBe(1)
+        }
+      },
+      TIMEOUT_MS,
+    )
+  })
 })

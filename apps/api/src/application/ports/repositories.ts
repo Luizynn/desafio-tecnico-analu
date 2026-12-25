@@ -137,6 +137,12 @@ export interface AppointmentRepository {
    * `AppointmentConflictError` se sobrepuser outra consulta ativa (API-D-27).
    */
   reschedule(id: string, interval: Interval): Promise<Appointment | null>
+  /**
+   * Volta a consulta cancelada ao status anterior guardado (API-D-28); sem ele,
+   * ou não estando cancelada, `null` e nada muda. Lança
+   * `AppointmentConflictError` se o horário foi ocupado.
+   */
+  undoCancellation(id: string): Promise<Appointment | null>
 }
 
 export interface Repositories {

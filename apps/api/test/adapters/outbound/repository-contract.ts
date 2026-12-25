@@ -14,6 +14,7 @@
  *     cancel(id, { cancelledAt, reason }): Promise<Appointment | null>
  *     updateStatus(id, { from, to }): Promise<Appointment | null>
  *     reschedule(id, { start, end }): Promise<Appointment | null>
+ *     undoCancellation(id): Promise<Appointment | null>
  *   ServiceRepository       findById(id): Promise<ServiceRecord | null>
  *   Repositories            { clinics, professionals, appointments, services }
  *   ServiceRecord           { id, clinicId, name, durationMinutes }
@@ -92,6 +93,12 @@
  *     consulta. Se já estava cancelada ou é 'completed', devolve-a sem mudar
  *     nada. Id não encontrado: null. O status anterior é guardado, mas não
  *     faz parte de Appointment.
+ *   - undoCancellation (I5-T1, API-D-28) só muda consulta 'cancelled' com o
+ *     status anterior guardado: volta a ele, limpa cancelledAt,
+ *     cancellationReason e o status guardado, não mexe no resto e devolve a
+ *     consulta. Se o horário foi ocupado por outra não cancelada, rejeita com
+ *     AppointmentConflictError e nada muda. Nos demais casos, inclusive id não
+ *     encontrado: null.
  *   - O que entra e o que sai são cópias: alterar o objeto depois não altera o
  *     que está gravado.
  */
@@ -1288,6 +1295,168 @@ export function repositoryContract(
       expect(await repositories.appointments.findById(created.id)).toEqual(
         expected,
       )
+    })
+  })
+
+  describe('desfazer o cancelamento (API-CA-58 e 59, API-D-28)', () => {
+    let created: Appointment
+
+    beforeEach(async () => {
+      created = await repositories.appointments.create(
+        newAppointment('09:00', '09:30', {
+          serviceId: null,
+          override: {
+            reason: 'Paciente com dor',
+            overriddenRules: ['OUTSIDE_WORKING_HOURS'],
+            at: new Date('2027-03-01T10:00:00.000Z'),
+          },
+        }),
+      )
+    })
+
+    const cancel = () =>
+      repositories.appointments.cancel(created.id, cancellation())
+
+    const undo = (id = created.id) =>
+      repositories.appointments.undoCancellation(id)
+
+    const stored = () => repositories.appointments.findById(created.id)
+
+    const moveTo = (status: 'confirmed' | 'completed' | 'no_show') =>
+      repositories.appointments.updateStatus(created.id, {
+        from: 'scheduled',
+        to: status,
+      })
+
+    it.each(['scheduled', 'confirmed', 'no_show'] as const)(
+      'volta a consulta %s ao que era antes de cancelar',
+      async (status) => {
+        if (status !== 'scheduled') await moveTo(status)
+        await cancel()
+        const expected = { ...created, status }
+
+        expect(await undo()).toEqual(expected)
+        expect(await stored()).toEqual(expected)
+      },
+    )
+
+    it('volta a ocupar o horário', async () => {
+      await cancel()
+      await undo()
+
+      await expect(
+        repositories.appointments.create(newAppointment()),
+      ).rejects.toBeInstanceOf(AppointmentConflictError)
+    })
+
+    it('o segundo cancelamento não troca o status guardado', async () => {
+      await moveTo('confirmed')
+      await cancel()
+      await cancel()
+
+      expect(await undo()).toMatchObject({ status: 'confirmed' })
+    })
+
+    it('depois de desfazer, um novo cancelamento guarda o status novo', async () => {
+      await cancel()
+      await undo()
+      await moveTo('confirmed')
+      await cancel()
+
+      expect(await undo()).toMatchObject({ status: 'confirmed' })
+    })
+
+    it('devolve null na segunda vez, sem mudar nada', async () => {
+      await cancel()
+      await undo()
+
+      expect(await undo()).toBeNull()
+      expect(await stored()).toEqual(created)
+    })
+
+    it.each(['scheduled', 'confirmed', 'completed', 'no_show'] as const)(
+      'devolve null para uma consulta %s, que não está cancelada',
+      async (status) => {
+        if (status !== 'scheduled') await moveTo(status)
+        const before = await stored()
+
+        expect(await undo()).toBeNull()
+        expect(await stored()).toEqual(before)
+      },
+    )
+
+    it('com o horário ocupado, rejeita e guarda o status para depois', async () => {
+      await moveTo('confirmed')
+      await cancel()
+      const cancelled = await stored()
+      const other = await repositories.appointments.create(
+        newAppointment('09:15', '09:45'),
+      )
+
+      await expect(undo()).rejects.toBeInstanceOf(AppointmentConflictError)
+      expect(await stored()).toEqual(cancelled)
+
+      await repositories.appointments.cancel(other.id, cancellation())
+      expect(await undo()).toMatchObject({ status: 'confirmed' })
+    })
+
+    it('aceita quando a outra só encosta', async () => {
+      await cancel()
+      await repositories.appointments.create(newAppointment('09:30', '10:00'))
+
+      expect(await undo()).toMatchObject({ status: 'scheduled' })
+    })
+
+    it('de dois pedidos simultâneos, só um desfaz', async () => {
+      await cancel()
+
+      const results = await Promise.all([undo(), undo()])
+
+      expect(results.filter((result) => result !== null)).toHaveLength(1)
+      expect(await stored()).toEqual(created)
+    })
+
+    it('contra uma marcação no mesmo horário, só uma fica ativa', async () => {
+      await cancel()
+
+      const results = await Promise.allSettled([
+        undo(),
+        repositories.appointments.create(newAppointment()),
+      ])
+
+      // Uma vence; a outra perde por horário ocupado, não por outro erro.
+      const lost = results.filter((result) => result.status === 'rejected')
+      expect(lost).toHaveLength(1)
+      expect(lost[0]!.reason).toBeInstanceOf(AppointmentConflictError)
+      const [undone] = results
+      if (undone.status === 'fulfilled') expect(undone.value).not.toBeNull()
+      const active = (
+        await repositories.appointments.listByProfessional(ANA, wholeDay())
+      ).filter(({ status }) => status !== 'cancelled')
+      expect(active).toHaveLength(1)
+    })
+
+    it('devolve null para uma consulta que não existe', async () => {
+      expect(await undo(UNKNOWN)).toBeNull()
+    })
+
+    it.each(MALFORMED_IDS)(
+      'devolve null e não muda quando o id é %s',
+      async (_case, malform) => {
+        await cancel()
+        const before = await stored()
+
+        expect(await undo(malform(created.id))).toBeNull()
+        expect(await stored()).toEqual(before)
+      },
+    )
+
+    it('alterar a consulta devolvida não altera a gravada', async () => {
+      await cancel()
+      const restored = await undo()
+      restored!.start.setTime(0)
+
+      expect(await stored()).toMatchObject({ start: instant('09:00') })
     })
   })
 }

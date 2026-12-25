@@ -176,6 +176,109 @@ describeWithDatabase('repositórios Postgres', () => {
     )
   })
 
+  describe('desfazer o cancelamento no banco (API-D-28)', () => {
+    const data = () => ({
+      professionalId: ANA,
+      patientName: 'Paciente Teste',
+      start: new Date('2027-03-02T09:00:00-03:00'),
+      end: new Date('2027-03-02T09:30:00-03:00'),
+      durationMinutes: 30,
+      serviceId: null,
+      override: null,
+    })
+
+    const cancellation = {
+      cancelledAt: new Date('2027-03-01T12:00:00Z'),
+      reason: 'Paciente pediu para desmarcar',
+    }
+
+    async function cancelled() {
+      await reset(contractSeed())
+      const { appointments } = createPostgresRepositories(connection.db)
+      const { id } = await appointments.create(data())
+      await appointments.cancel(id, cancellation)
+      return { appointments, id }
+    }
+
+    it('devolve null para uma cancelada sem status anterior guardado', async () => {
+      const { appointments, id } = await cancelled()
+      await testDb.sql`
+        UPDATE appointments SET status_before_cancel = NULL WHERE id = ${id}`
+
+      expect(await appointments.undoCancellation(id)).toBeNull()
+      expect((await appointments.findById(id))?.status).toBe('cancelled')
+    })
+
+    it('limpa o status anterior guardado', async () => {
+      const { appointments, id } = await cancelled()
+
+      await appointments.undoCancellation(id)
+
+      const [row] = await testDb.sql`
+        SELECT status_before_cancel FROM appointments WHERE id = ${id}`
+      expect(row?.status_before_cancel).toBeNull()
+    })
+
+    /**
+     * Faz os `failures` primeiros `UPDATE` falharem com `40P01`. A sequência
+     * não volta atrás com o rollback, então conta as tentativas.
+     */
+    async function withDeadlocks(
+      failures: number,
+      body: (attempts: () => Promise<number>) => Promise<void>,
+    ) {
+      await testDb.sql.unsafe(`
+        CREATE SEQUENCE deadlock_attempts;
+        CREATE FUNCTION fake_deadlock() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF nextval('deadlock_attempts') <= ${failures} THEN
+            RAISE EXCEPTION 'deadlock de teste' USING ERRCODE = '40P01';
+          END IF;
+          RETURN NEW;
+        END $$;
+        CREATE TRIGGER fake_deadlock BEFORE UPDATE ON appointments
+          FOR EACH ROW EXECUTE FUNCTION fake_deadlock();`)
+      try {
+        await body(async () => {
+          const [row] = await testDb.sql`
+            SELECT last_value::int AS total FROM deadlock_attempts`
+          return row!.total as number
+        })
+      } finally {
+        await testDb.sql.unsafe(`
+          DROP TRIGGER fake_deadlock ON appointments;
+          DROP FUNCTION fake_deadlock();
+          DROP SEQUENCE deadlock_attempts;`)
+      }
+    }
+
+    it('repete depois de um deadlock e desfaz na terceira tentativa', async () => {
+      const { appointments, id } = await cancelled()
+
+      await withDeadlocks(2, async (attempts) => {
+        expect(await appointments.undoCancellation(id)).toMatchObject({
+          status: 'scheduled',
+        })
+        expect(await attempts()).toBe(3)
+      })
+    })
+
+    it('deixa o erro subir se o deadlock persiste nas três tentativas', async () => {
+      const { appointments, id } = await cancelled()
+
+      await withDeadlocks(100, async (attempts) => {
+        const error = await appointments.undoCancellation(id).then(
+          () => null,
+          (thrown: unknown) => thrown,
+        )
+
+        expect(error).toBeInstanceOf(Error)
+        expect(error).not.toBeInstanceOf(AppointmentConflictError)
+        expect(await attempts()).toBe(3)
+      })
+    })
+  })
+
   describe('colunas do encaixe (API-D-22)', () => {
     const data = () => ({
       professionalId: ANA,

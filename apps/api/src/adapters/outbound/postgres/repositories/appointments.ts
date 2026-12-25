@@ -240,6 +240,10 @@ export function createAppointmentRepository(
       return moved ? appointmentFromRow(moved) : null
     },
 
+    async undoCancellation() {
+      throw new Error('Não implementado (I5-T2).')
+    },
+
     async cancel(rawId, cancellation) {
       const id = parseUuid(rawId)
       if (!id) return null

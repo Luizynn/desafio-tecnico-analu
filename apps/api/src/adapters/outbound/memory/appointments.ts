@@ -141,6 +141,10 @@ export function createMemoryAppointments({
       return structuredClone(moved)
     },
 
+    async undoCancellation() {
+      throw new Error('Não implementado (I5-T2).')
+    },
+
     async cancel(id, cancellation: Cancellation) {
       const stored = find(id)
       if (!stored) return null
