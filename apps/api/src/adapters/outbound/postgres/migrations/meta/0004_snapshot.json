@@ -1,5 +1,5 @@
 {
-  "id": "b856590d-8db0-4be3-877d-3ffc60876ff5",
+  "id": "67565b72-4c78-4d58-b57e-78e33060091e",
   "prevId": "87324563-bff1-40dd-95ce-160794c05776",
   "version": "7",
   "dialect": "postgresql",
@@ -147,6 +147,14 @@
         "appointments_override_columns_check": {
           "name": "appointments_override_columns_check",
           "value": "(\"appointments\".\"override_reason\" IS NULL) = (\"appointments\".\"overridden_rules\" IS NULL) AND (\"appointments\".\"override_reason\" IS NULL) = (\"appointments\".\"overridden_at\" IS NULL)"
+        },
+        "appointments_overridden_rules_check": {
+          "name": "appointments_overridden_rules_check",
+          "value": "\"appointments\".\"overridden_rules\" <@ ARRAY['TOO_SOON', 'BEYOND_HORIZON', 'CLINIC_BLOCKED', 'PROFESSIONAL_BLOCKED', 'OUTSIDE_WORKING_HOURS']::text[]"
+        },
+        "appointments_override_reason_check": {
+          "name": "appointments_override_reason_check",
+          "value": "char_length(btrim(\"appointments\".\"override_reason\", E' \\t\\n\\x0B\\f\\r')) BETWEEN 3 AND 200"
         }
       },
       "isRLSEnabled": false
