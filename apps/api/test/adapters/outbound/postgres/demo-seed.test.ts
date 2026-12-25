@@ -317,6 +317,17 @@ describeWithDatabase('seed de demonstração no Postgres (API-CA-64)', () => {
     expect(rows.filter((row) => row.status_before_cancel !== null)).toEqual([])
   })
 
+  it('não grava consulta de demonstração em feriado nacional', async () => {
+    await seedDemoDatabase(connection.db, {
+      now: new Date('2026-12-21T10:00:00-03:00'),
+    })
+
+    const rows = await demoRows()
+
+    expect(rows.length).toBeGreaterThan(0)
+    expect(onHolidays(rows.map(asAppointment))).toEqual([])
+  })
+
   it('duas rodadas dão exatamente as mesmas linhas', async () => {
     await demo()
     const first = await table('appointments')
@@ -352,6 +363,80 @@ describeWithDatabase('seed de demonstração no Postgres (API-CA-64)', () => {
       PAULA_ID,
       MARCOS_ID,
     ])
+  })
+})
+
+/**
+ * Feriados nacionais, como em `apps/web/lib/holidays.ts` (D-59): os de data
+ * fixa e a Sexta-feira Santa. Carnaval e Corpus Christi não entram.
+ */
+const HOLIDAYS = new Set(
+  [
+    ['2026', '04-03'],
+    ['2027', '03-26'],
+    ['2028', '04-14'],
+  ].flatMap(([year, goodFriday]) =>
+    [
+      '01-01',
+      goodFriday!,
+      '04-21',
+      '05-01',
+      '09-07',
+      '10-12',
+      '11-02',
+      '11-15',
+      '11-20',
+      '12-25',
+    ].map((day) => `${year}-${day}`),
+  ),
+)
+
+const onHolidays = (appointments: DemoAppointment[]) =>
+  appointments
+    .map((appointment) => wall(appointment.start).date)
+    .filter((date) => HOLIDAYS.has(date))
+
+describe('demonstração sem consulta em feriado nacional (D-59)', () => {
+  const generate = (now: string, seed = SEED) =>
+    generateDemoAppointments({ now: new Date(now), seed })
+
+  it('em dezembro de 2026, nada no Natal nem em 1º de janeiro', () => {
+    // Semanas de 14/12/2026 a 03/01/2027.
+    const appointments = generate('2026-12-21T10:00:00-03:00')
+
+    expect(onHolidays(appointments)).toEqual([])
+    // As vésperas continuam com consultas.
+    const dates = new Set(appointments.map((a) => wall(a.start).date))
+    expect(dates.has('2026-12-24')).toBe(true)
+    expect(dates.has('2026-12-31')).toBe(true)
+  })
+
+  it('nenhum feriado de 2026 a 2028, com a Sexta-feira Santa', () => {
+    const found: string[] = []
+    // De três em três semanas, as janelas cobrem os três anos sem buraco.
+    for (
+      let time = Date.parse('2026-01-12T12:00:00-03:00');
+      time <= Date.parse('2028-12-18T12:00:00-03:00');
+      time += 21 * 24 * 60 * 60 * 1000
+    )
+      found.push(...onHolidays(generate(new Date(time).toISOString())))
+
+    expect(found).toEqual([])
+  })
+
+  it('ponto facultativo (Corpus Christi) continua com consultas', () => {
+    const dates = generate('2026-06-01T10:00:00-03:00').map(
+      (a) => wall(a.start).date,
+    )
+
+    expect(dates).toContain('2026-06-04')
+  })
+
+  it('com feriado na semana, os status e o resto da agenda continuam coerentes', () => {
+    const now = '2026-12-25T14:00:00-03:00'
+
+    expectCoherentAgenda(generate(now), new Date(now))
+    expect(onHolidays(generate(now))).toEqual([])
   })
 })
 

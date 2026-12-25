@@ -14,9 +14,11 @@ import { createHttpApi, type HttpAgendaApi } from '@/lib/http-api'
 import {
   apiError,
   apiRoutes,
+  appointmentBody,
   BASE_URL,
   BRUNO_ID,
   CLINIC_ID,
+  clinicBody,
   createFakeFetch,
   hang,
   json,
@@ -292,5 +294,83 @@ describe('10 segundos sem resposta (CA-418)', () => {
       await waitTenSeconds(() => api.listAppointments('2027-03-01')),
       LOAD_ERROR_MESSAGE,
     )
+  })
+})
+
+describe('falhas nas leituras (CA-418)', () => {
+  const bad: [string, Handler][] = [
+    ['rede fora', offline],
+    ['corpo que não é JSON', html(200)],
+    ['corpo fora do formato', () => json({ ok: true })],
+  ]
+
+  it.each(bad)('clínica: %s é erro de carga', async (_case, response) => {
+    const { api } = setup(hang, response)
+
+    await expectFailure(api.listProfessionals(), LOAD_ERROR_MESSAGE)
+  })
+
+  it.each(bad)('semana: %s é erro de carga', async (_case, response) => {
+    const reads = readRoutes()
+    const { api, server } = setup(hang, (request) =>
+      request.url.includes('/appointments')
+        ? response(request)
+        : reads(request),
+    )
+
+    await expectFailure(api.listAppointments('2027-03-01'), LOAD_ERROR_MESSAGE)
+    expect(server.requests.at(-1)?.url).toContain('?from=2027-03-01')
+  })
+})
+
+describe('ids vão codificados na URL', () => {
+  const ODD_ID = 'a/b?c d#e'
+  const ENCODED = 'a%2Fb%3Fc%20d%23e'
+
+  it.each<[string, (api: HttpAgendaApi) => Promise<unknown>, string]>([
+    [
+      'confirmar',
+      (api) => api.applyAppointmentAction(ODD_ID, 'confirm', NOW),
+      '/status',
+    ],
+    [
+      'cancelar',
+      (api) => api.applyAppointmentAction(ODD_ID, 'cancel', NOW),
+      '',
+    ],
+    [
+      'remarcar',
+      (api) =>
+        api.applyAppointmentAction(ODD_ID, 'reschedule', NOW, {
+          start: new Date('2027-03-02T10:00:00-03:00'),
+        }),
+      '/reschedule',
+    ],
+    [
+      'desfazer',
+      (api) => api.undoCancellation!(ODD_ID, NOW),
+      '/undo-cancellation',
+    ],
+  ])('id da consulta ao %s', async (_name, run, suffix) => {
+    const { api, server } = setup(() => json(appointmentBody()))
+
+    await run(api)
+
+    expect(sentChanges(server).map(({ url }) => url)).toEqual([
+      `${BASE_URL}/appointments/${ENCODED}${suffix}`,
+    ])
+  })
+
+  it('id da clínica nas leituras', async () => {
+    const server = createFakeFetch(() => json(clinicBody()))
+    const api = createHttpApi({
+      baseUrl: BASE_URL,
+      clinicId: ODD_ID,
+      fetch: server.fetch,
+    })
+
+    await api.getClinic()
+
+    expect(server.urls()).toEqual([`${BASE_URL}/clinics/${ENCODED}`])
   })
 })

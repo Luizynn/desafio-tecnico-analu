@@ -7,7 +7,7 @@
  * tempo), antes de qualquer consulta; uma leitura que falhou não fica
  * guardada.
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ActionRefusedError, LOAD_ERROR_MESSAGE } from '@/lib/api'
 import { createHttpApi } from '@/lib/http-api'
 import {
@@ -158,6 +158,47 @@ describe('status e consultas que o front não entende (CA-406, CA-407)', () => {
     )
 
     expect(await api.listAppointments('2027-03-01')).toStrictEqual([PAULA])
+  })
+})
+
+describe('start precisa dizer o fuso: ISO 8601 com Z ou offset (D-82)', () => {
+  const read = (start: string) =>
+    setup(
+      readRoutes({
+        appointments: [
+          appointmentBody({ id: 'outra', start }),
+          appointmentBody(),
+        ],
+      }),
+    ).api.listAppointments('2027-03-01')
+
+  describe.each(['America/Sao_Paulo', 'Asia/Tokyo'])('TZ=%s', (timeZone) => {
+    beforeEach(() => {
+      vi.stubEnv('TZ', timeZone)
+    })
+
+    it.each([
+      '2027-03-01T09:00:00',
+      '2027-03-01T09:00',
+      '2027-03-01T09:00:00.000',
+      '2027-03-01',
+      'March 1, 2027 09:00:00',
+    ])('%s fica de fora e as outras voltam', async (start) => {
+      expect(await read(start)).toStrictEqual([PAULA])
+    })
+
+    it.each([
+      '2027-03-01T12:00:00Z',
+      '2027-03-01T12:00:00.000Z',
+      '2027-03-01T09:00:00-03:00',
+      '2027-03-01T12:00:00+00:00',
+      '2027-03-01T21:00:00+09:00',
+    ])('%s é aceito como o mesmo instante', async (start) => {
+      expect(await read(start)).toStrictEqual([
+        { ...PAULA, id: 'outra' },
+        PAULA,
+      ])
+    })
   })
 })
 

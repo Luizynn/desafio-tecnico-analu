@@ -517,10 +517,21 @@ describe('cancelar e desfazer pela tela (CA-411, CA-412)', () => {
   ])(
     'desfazer recusado com %s: alerta sem botão e a consulta continua Cancelada',
     async (code, message) => {
-      const { user } = await openWithPaula(
-        cancelThen(() => apiError(409, code, message)),
-        { status: 'confirmed' },
-      )
+      // O banco guarda o cancelamento: a semana relida o mostra.
+      const rows = [appointmentBody({ status: 'confirmed' }), marcosBody()]
+      const user = userEvent.setup()
+      openAgenda({
+        url: BASE_URL,
+        handler: apiRoutes(
+          ({ method }) => {
+            if (method !== 'DELETE') return apiError(409, code, message)
+            rows[0] = appointmentBody({ status: 'cancelled' })
+            return cancelled()
+          },
+          readRoutes({ appointments: rows }),
+        ),
+      })
+      await screen.findByText(PAULA)
       await cancelPaula(user)
 
       await user.click(await undoButton())
