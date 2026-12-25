@@ -1,7 +1,7 @@
 # Tarefas da história 07. Grade de horários na semana
 
 - História: [`docs/historias/07-grade-de-horarios.md`](../historias/07-grade-de-horarios.md) (CA-300 a CA-344)
-- Decisões: D-68 a D-78 em [`docs/decisoes.md`](../decisoes.md), **pendentes de aval**. O plano segue as recomendações delas
+- Decisões: D-68 a D-78 em [`docs/decisoes.md`](../decisoes.md), aprovadas em 2026-12-25. O plano segue as recomendações delas
 - Branch: `feat/extras-grade-e-api`
 - Caminhos relativos a `apps/web/`, exceto `docs/` e `README.md`, que ficam na raiz
 

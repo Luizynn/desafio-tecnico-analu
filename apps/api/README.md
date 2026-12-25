@@ -8,7 +8,7 @@ A história 02 do backend prepara a API para a agenda do front: cinco status de 
 
 Documentos de apoio:
 
-- [Decisões do backend](../../docs/backend/decisoes.md) (API-D-01 a API-D-32). Este README cita as decisões pelo número e não repete o conteúdo delas. As API-D-24 a API-D-32, da história 02, estão pendentes de aval.
+- [Decisões do backend](../../docs/backend/decisoes.md) (API-D-01 a API-D-32). Este README cita as decisões pelo número e não repete o conteúdo delas. As API-D-24 a API-D-32, da história 02, foram aprovadas em 2026-12-25.
 - [História 01 do backend](../../docs/backend/historias/01-motor-de-disponibilidade.md), com os critérios de aceite (API-CA-01 a API-CA-51).
 - [Tarefas da história 01](../../docs/backend/tasks/01-motor-de-disponibilidade.md), por fase, com os pontos em aberto.
 - [História 02 do backend](../../docs/backend/historias/02-integracao-com-o-front.md), a integração com o front (API-CA-52 a API-CA-65), e as [tarefas dela](../../docs/backend/tasks/02-integracao-com-o-front.md).

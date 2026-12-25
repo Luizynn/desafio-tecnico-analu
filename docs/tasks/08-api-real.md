@@ -1,7 +1,7 @@
 # Tarefas da história 08. Ligar o front à API real
 
 - História: [`docs/historias/08-api-real.md`](../historias/08-api-real.md) (CA-401 a CA-425)
-- Decisões: D-80 a D-90 em [`docs/decisoes.md`](../decisoes.md), **pendentes de aval**
+- Decisões: D-80 a D-90 em [`docs/decisoes.md`](../decisoes.md), aprovadas em 2026-12-25
 - Depende de: [`docs/backend/tasks/02-integracao-com-o-front.md`](../backend/tasks/02-integracao-com-o-front.md)
 - Já decidido pela coordenação: o backend não é publicado (a Vercel fica com a fake), o cancelamento usa um motivo fixo e os modais não usam a disponibilidade da API.
 - Branch: `feat/extras-grade-e-api`

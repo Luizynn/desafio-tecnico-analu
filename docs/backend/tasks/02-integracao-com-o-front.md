@@ -1,7 +1,7 @@
 # Tarefas da história 02 do backend. Integração com o front da agenda
 
 - História: `docs/backend/historias/02-integracao-com-o-front.md` (API-CA-52 a API-CA-65)
-- Decisões: API-D-24 a API-D-32 em `docs/backend/decisoes.md`, **pendentes de aval**. O plano segue o que está escrito nelas.
+- Decisões: API-D-24 a API-D-32 em `docs/backend/decisoes.md`, aprovadas em 2026-12-25. O plano segue o que está escrito nelas.
 - Já decidido pela coordenação: o backend não é publicado, o cancelamento usa um motivo fixo e os modais do front não consultam a disponibilidade.
 - Branch: `feat/extras-grade-e-api`
 - Os caminhos sem prefixo são relativos a `apps/api/`. Os que começam com `.github/`, `docs/` ou `package.json` da raiz são da raiz.

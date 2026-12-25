@@ -3,7 +3,7 @@
 - **Data:** 2026-12-25
 - **Origem:** issue #118, pedida pela dona do projeto como extra. Leva o "drag n drop, se possível com um calendário" do enunciado (`desafios/agenda-dragndrop.md`) até o horário: na história 06 a consulta muda de dia e mantém a hora; aqui ela muda de dia e de hora num gesto só.
 - **Prioridade:** extra, depois de tudo o que já está entregue (histórias 01 a 06). Não pode quebrar nenhum critério delas. O menu ⋯ continua sendo o centro do desafio: a grade usa o mesmo menu, as mesmas regras e o mesmo caminho de remarcar. Se algo desta história atrasar ou mexer no menu da lista, sai de escopo.
-- **Decisões usadas:** D-01, D-02, D-04, D-05, D-07, D-08, D-11 a D-16, D-19, D-21, D-23 a D-27, D-30, D-37, D-38, D-40, D-41, D-47, D-49, D-53, D-56, D-57, D-60 a D-67, e as novas **D-68 a D-78 (pendentes de aval)**.
+- **Decisões usadas:** D-01, D-02, D-04, D-05, D-07, D-08, D-11 a D-16, D-19, D-21, D-23 a D-27, D-30, D-37, D-38, D-40, D-41, D-47, D-49, D-53, D-56, D-57, D-60 a D-67, e as novas **D-68 a D-78 (aprovadas em 2026-12-25)**.
 - **Spec visual:** a escrever pelo designer em `docs/design/` (nome do arquivo a cargo dele), a partir das D-69, D-70, D-72, D-75 e D-76, só com tokens que já existem.
 
 ## História
@@ -432,7 +432,7 @@ E com `TZ=UTC` e `TZ=Asia/Tokyo` os resultados são os mesmos.
 
 ## Pendências
 
-- As decisões **D-68 a D-78 estão pendentes de aval** (2026-12-25). Dependem delas: CA-300 a CA-304 (D-68); CA-305 a CA-307 e CA-314 a CA-316 (D-69); CA-308 a CA-310 (D-70); CA-311 e CA-312 (D-71); CA-313 (D-72); CA-317 a CA-321 (D-73); CA-322 a CA-332 e CA-335 (D-74); CA-333 e CA-334 (D-75); CA-336 a CA-338 (D-76); CA-342 (D-77); CA-339 a CA-341 (D-78); CA-344 (D-68, D-70 a D-72, D-74, D-75).
+- As decisões **D-68 a D-78 foram aprovadas** (2026-12-25). Dependem delas: CA-300 a CA-304 (D-68); CA-305 a CA-307 e CA-314 a CA-316 (D-69); CA-308 a CA-310 (D-70); CA-311 e CA-312 (D-71); CA-313 (D-72); CA-317 a CA-321 (D-73); CA-322 a CA-332 e CA-335 (D-74); CA-333 e CA-334 (D-75); CA-336 a CA-338 (D-76); CA-342 (D-77); CA-339 a CA-341 (D-78); CA-344 (D-68, D-70 a D-72, D-74, D-75).
 - D-69, item 6: na grade do desktop a busca vale para a semana inteira, e não só para o dia selecionado (D-16). Precisa de aval explícito.
 - D-73 muda a D-64, item 1, só na grade: o bloco inteiro abre o menu e também arrasta. Na lista da visão da semana nada muda.
 - D-77 deixa almoço e expediente por profissional para a história que liga o front ao backend. Até lá, soltar num horário em que o profissional não atende só é recusado pela API, com volta atrás.

@@ -3,7 +3,7 @@
 - **Data:** 2026-12-25
 - **Origem:** pedido da dona do projeto: "ligar o front ao backend". O lado do front está na história 08 (`docs/historias/08-api-real.md`).
 - **Prioridade:** vem antes da história 08 do front, que depende dela. Dentro desta história, a ordem é: leituras e CORS (o front já mostra a agenda), status e transições, remarcar, cancelar com os status novos, desfazer, seed de demonstração e, por último, OpenAPI e README. Nada aqui pode quebrar um critério da história 01 (API-CA-01 a API-CA-51).
-- **Decisões usadas:** API-D-01 a API-D-23, e as novas API-D-24 a API-D-32 em `docs/backend/decisoes.md` (**pendentes de aval**). Do front, a tabela de ações da D-07, a D-02 (remarcar volta para Aguardando), a D-03, a D-06 e a D-35 (desfazer).
+- **Decisões usadas:** API-D-01 a API-D-23, e as novas API-D-24 a API-D-32 em `docs/backend/decisoes.md` (aprovadas em 2026-12-25). Do front, a tabela de ações da D-07, a D-02 (remarcar volta para Aguardando), a D-03, a D-06 e a D-35 (desfazer).
 
 ## História
 
@@ -195,6 +195,6 @@ E o repositório em memória e o Postgres passam a mesma suíte de contrato nos 
 
 ## Pendências
 
-- As decisões **API-D-24 a API-D-32 estão pendentes de aval**. Dependem delas: API-CA-52 (API-D-24); API-CA-55 e API-CA-56 (API-D-25); API-CA-57 (API-D-26); API-CA-60 a API-CA-62 (API-D-27); API-CA-58 e API-CA-59 (API-D-28); API-CA-53 e API-CA-54 (API-D-29); API-CA-63 (API-D-30); API-CA-64 (API-D-31); API-CA-65 (API-D-32).
+- As decisões **API-D-24 a API-D-32 foram aprovadas em 2026-12-25**. Dependem delas: API-CA-52 (API-D-24); API-CA-55 e API-CA-56 (API-D-25); API-CA-57 (API-D-26); API-CA-60 a API-CA-62 (API-D-27); API-CA-58 e API-CA-59 (API-D-28); API-CA-53 e API-CA-54 (API-D-29); API-CA-63 (API-D-30); API-CA-64 (API-D-31); API-CA-65 (API-D-32).
 - O desfazer é a última rota de status na ordem desta história. Se ele for cortado, o front não oferece o "Desfazer" no modo API (o método é opcional na `AgendaApi`), e o resto funciona.
 - O seed de demonstração (API-D-31) não muda o seed fixo nem a API-CA-41. Se a dona preferir não ter um segundo seed, a agenda integrada abre vazia na semana de hoje e só mostra dados em março de 2027.

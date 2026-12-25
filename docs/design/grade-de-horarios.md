@@ -1,7 +1,7 @@
 # Grade de horários na semana
 
 - **Tarefa:** G-T1 (história 07, issue #118).
-- **Base:** D-68 a D-76 e D-78 (pendentes de aval), D-30 (celular), D-77 (almoço e expediente ficam fora).
+- **Base:** D-68 a D-76 e D-78 (aprovadas em 2026-12-25), D-30 (celular), D-77 (almoço e expediente ficam fora).
 - **Referências:** `agenda.md` (card, vazio, erro), `arrastar.md` (cursor, origem, seleção), `visao-do-mes.md` (controle segmentado, contagem estreita), `menu-acoes.md` (menu, que não muda).
 - **Código:** `ViewSwitch.tsx`, `ScheduleGrid.tsx` e `ScheduleBlock.tsx` (novos), `AgendaScreen.tsx`, `app/globals.css`.
 - **Tokens:** só os que já existem. Uma utilidade nova em `globals.css` (`bg-unavailable`), feita com token existente.

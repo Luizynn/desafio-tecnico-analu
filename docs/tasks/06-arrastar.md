@@ -1,7 +1,7 @@
 # Tarefas da história 06. Arrastar e soltar
 
 - História: [`docs/historias/06-arrastar.md`](../historias/06-arrastar.md) (CA-261 a CA-281)
-- Decisões: D-61 a D-67 em [`docs/decisoes.md`](../decisoes.md), **pendentes de aval**
+- Decisões: D-61 a D-67 em [`docs/decisoes.md`](../decisoes.md), aprovadas em 2026-12-23
 - Branch: `feat/arrastar`
 - Caminhos relativos a `apps/web/`, exceto `docs/` e `README.md`, que ficam na raiz
 
@@ -72,5 +72,5 @@ A história entra depois das 01 a 05 e não pode quebrar nenhum critério delas.
 
 ## Pontos para aval
 
-- D-61 a D-67 estão pendentes de aval e devem ser confirmadas antes de A-T5.
+- D-61 a D-67 foram aprovadas em 2026-12-23.
 - O CA-264 e a definição de "Arrasto X para Y" falam em "mais de 5 px"; a D-64 diz "5 px ou mais". O plano segue a D-64.

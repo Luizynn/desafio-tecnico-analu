@@ -4,7 +4,7 @@
 - **Origem:** pedido da dona do projeto: "ligar o front ao backend". O front (`apps/web`) usa hoje a API fake em memória de `lib/api.ts`. O backend (`apps/api`) é o motor de disponibilidade, com Postgres.
 - **Prioridade:** extra, depois de tudo o que já está entregue (histórias 01 a 06). A API fake continua sendo o padrão e a versão publicada na Vercel não muda. Se algo desta história mexer no menu ⋯ ou quebrar um critério anterior, sai de escopo.
 - **Depende de:** a história 02 do backend (`docs/backend/historias/02-integracao-com-o-front.md`). Sem ela, o backend não tem como listar a semana, mudar status, remarcar nem desfazer.
-- **Decisões usadas:** D-01, D-02, D-07, D-08, D-11, D-14, D-22, D-23 a D-29, D-34, D-35, D-42 a D-47, D-54, D-60, e as novas D-80 a D-90 (**pendentes de aval**). No backend, API-D-14 a API-D-17, API-D-19, API-D-20 e as novas API-D-24 a API-D-32 (**pendentes de aval**).
+- **Decisões usadas:** D-01, D-02, D-07, D-08, D-11, D-14, D-22, D-23 a D-29, D-34, D-35, D-42 a D-47, D-54, D-60, e as novas D-80 a D-90 (aprovadas em 2026-12-25). No backend, API-D-14 a API-D-17, API-D-19, API-D-20 e as novas API-D-24 a API-D-32 (**pendentes de aval**).
 - **Numeração:** os critérios vão do CA-401 ao CA-425. A história 07, escrita em paralelo, usa a faixa a partir do CA-300, e o intervalo até o CA-400 fica livre para ela.
 
 ## História
@@ -267,7 +267,7 @@ Então tudo passa, e nenhum teste das histórias 01 a 06 mudou de valor esperado
 
 ## Pendências
 
-- As decisões **D-80 a D-90 estão pendentes de aval**. Dependem delas: CA-401 a CA-404 (D-80); CA-402 e CA-408 (D-81); CA-405 a CA-409, CA-410 e CA-413 (D-82); CA-410 e CA-419 (D-83); CA-416 a CA-418 (D-84); CA-414 e CA-415 (D-85); CA-411 (D-86); CA-412 (D-87); CA-420 (D-88); CA-422 e CA-423 (D-89); CA-421 e CA-425 (D-90).
+- As decisões **D-80 a D-90 foram aprovadas em 2026-12-25**. Dependem delas: CA-401 a CA-404 (D-80); CA-402 e CA-408 (D-81); CA-405 a CA-409, CA-410 e CA-413 (D-82); CA-410 e CA-419 (D-83); CA-416 a CA-418 (D-84); CA-414 e CA-415 (D-85); CA-411 (D-86); CA-412 (D-87); CA-420 (D-88); CA-422 e CA-423 (D-89); CA-421 e CA-425 (D-90).
 - Esta história só pode ser entregue depois da história 02 do backend. A parte de leitura (CA-401 a CA-409) pode começar com o fetch falso antes do backend ficar pronto.
 - Motivo do cancelamento (D-86): o texto fixo atende a regra do backend, mas não registra o motivo de verdade. A alternativa é um campo no diálogo da D-22, que muda os CA-117 a CA-121. Precisa de aval.
 - Publicar o backend (D-89): fora desta história. Se a dona quiser a versão publicada falando com a API, é outra história, com hospedagem, banco e proteção contra escrita aberta.

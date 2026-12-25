@@ -130,7 +130,7 @@ Itens do enunciado (`desafios/agenda-dragndrop.md`, "Agenda com drag n drop", no
 
 ## Decisões de borda
 
-Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. As decisões em vigor até a D-67 foram revistas e aprovadas (D-61 a D-67, do arrastar e soltar, em 2026-12-23). As D-68 a D-78 (grade de horários, história 07) e as D-80 a D-90 (front ligado à API, história 08) estão pendentes de aval, menos a D-89, aprovada em 2026-12-25. Não existe D-79.
+Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código e testes. Todas as decisões em vigor foram revistas e aprovadas: as D-61 a D-67, do arrastar e soltar, em 2026-12-23, e as D-68 a D-78 (grade de horários, história 07) e D-80 a D-90 (front ligado à API, história 08) em 2026-12-25. Não existe D-79.
 
 | #    | Decisão                                                                                             | Situação                      |
 | ---- | --------------------------------------------------------------------------------------------------- | ----------------------------- |
@@ -201,28 +201,28 @@ Todas em [`docs/decisoes.md`](docs/decisoes.md), com motivo e impacto em código
 | D-65 | Fantasma "{hora} · {paciente}", origem com contorno tracejado, "Soltar aqui" e "Indisponível"       | Aprovada                      |
 | D-66 | WCAG 2.5.7 pelo "Remarcar" do menu; sem arraste por teclado; foco pela D-19 sem rolar               | Aprovada                      |
 | D-67 | Pointer Events com captura, sem biblioteca e sem a API HTML5 de drag and drop                       | Aprovada                      |
-| D-68 | Visão "Horários" com `visao=horarios` e o controle "Semana \| Horários \| Mês"                      | Pendente de aval              |
-| D-69 | Grade no desktop: 7 colunas, faixas de 30 min das 08:00 às 18:00, filtros e busca na semana         | Pendente de aval              |
-| D-70 | Bloco da consulta: topo e altura pela hora e duração exatas, duas linhas de texto e cor do status   | Pendente de aval              |
-| D-71 | Consultas sobrepostas no mesmo dia ficam lado a lado, em trilhas de mesma largura                   | Pendente de aval              |
-| D-72 | Consulta antes das 08:00 ou depois das 18:00 estica a grade da semana, com faixas listradas         | Pendente de aval              |
-| D-73 | O bloco inteiro é o botão do menu ⋯; clicar abre o menu, mover 5 px ou segurar 400 ms arrasta       | Pendente de aval              |
-| D-74 | Arrastar na grade: qualquer faixa da semana, encaixe na meia hora e a validação do remarcar         | Pendente de aval              |
-| D-75 | Arraste na grade: prévia no lugar do encaixe e faixas indisponíveis listradas desde o começo        | Pendente de aval              |
-| D-76 | Grade no celular: um dia por vez, com a faixa de dias no alto; arrastar muda só o horário           | Pendente de aval              |
-| D-77 | Almoço e expediente por profissional fora da grade; a recusa da API volta com "Revisar"             | Pendente de aval              |
-| D-78 | Grade sem `role="grid"`: uma seção por dia, blocos em lista e anúncio do total da semana            | Pendente de aval              |
-| D-80 | `NEXT_PUBLIC_API_URL` válida liga a API real; sem ela, a fake; endereço inválido mostra aviso       | Pendente de aval              |
-| D-81 | Aviso no topo no modo API, com endereço, fuso e relógio; sem região viva e fora do Tab              | Pendente de aval              |
-| D-82 | O adaptador converte status, início e profissionais; clínica fora de São Paulo é erro de carga      | Pendente de aval              |
-| D-83 | A tela fica com o relógio do navegador e a API decide com o dela; aviso acima de 5 min              | Pendente de aval              |
-| D-84 | Recusa da API volta atrás com "Revisar" no campo certo; rede, 5xx e 10 s sem resposta são falha     | Pendente de aval              |
-| D-85 | Nova consulta no modo API manda o serviço de 30 min; sem ele, recusa sem pedido                     | Pendente de aval              |
-| D-86 | Cancelar pela API manda o motivo fixo "Cancelada pela recepção na agenda."                          | Pendente de aval              |
-| D-87 | Desfazer pela rota da API; o banco confere o horário e pode recusar com "Horário já ocupado."       | Pendente de aval              |
-| D-88 | `?falhas=1` no modo API falha antes de enviar, só nas alterações, sem espera artificial             | Pendente de aval              |
+| D-68 | Visão "Horários" com `visao=horarios` e o controle "Semana \| Horários \| Mês"                      | Aprovada                      |
+| D-69 | Grade no desktop: 7 colunas, faixas de 30 min das 08:00 às 18:00, filtros e busca na semana         | Aprovada                      |
+| D-70 | Bloco da consulta: topo e altura pela hora e duração exatas, duas linhas de texto e cor do status   | Aprovada                      |
+| D-71 | Consultas sobrepostas no mesmo dia ficam lado a lado, em trilhas de mesma largura                   | Aprovada                      |
+| D-72 | Consulta antes das 08:00 ou depois das 18:00 estica a grade da semana, com faixas listradas         | Aprovada                      |
+| D-73 | O bloco inteiro é o botão do menu ⋯; clicar abre o menu, mover 5 px ou segurar 400 ms arrasta       | Aprovada                      |
+| D-74 | Arrastar na grade: qualquer faixa da semana, encaixe na meia hora e a validação do remarcar         | Aprovada                      |
+| D-75 | Arraste na grade: prévia no lugar do encaixe e faixas indisponíveis listradas desde o começo        | Aprovada                      |
+| D-76 | Grade no celular: um dia por vez, com a faixa de dias no alto; arrastar muda só o horário           | Aprovada                      |
+| D-77 | Almoço e expediente por profissional fora da grade; a recusa da API volta com "Revisar"             | Aprovada                      |
+| D-78 | Grade sem `role="grid"`: uma seção por dia, blocos em lista e anúncio do total da semana            | Aprovada                      |
+| D-80 | `NEXT_PUBLIC_API_URL` válida liga a API real; sem ela, a fake; endereço inválido mostra aviso       | Aprovada                      |
+| D-81 | Aviso no topo no modo API, com endereço, fuso e relógio; sem região viva e fora do Tab              | Aprovada                      |
+| D-82 | O adaptador converte status, início e profissionais; clínica fora de São Paulo é erro de carga      | Aprovada                      |
+| D-83 | A tela fica com o relógio do navegador e a API decide com o dela; aviso acima de 5 min              | Aprovada                      |
+| D-84 | Recusa da API volta atrás com "Revisar" no campo certo; rede, 5xx e 10 s sem resposta são falha     | Aprovada                      |
+| D-85 | Nova consulta no modo API manda o serviço de 30 min; sem ele, recusa sem pedido                     | Aprovada                      |
+| D-86 | Cancelar pela API manda o motivo fixo "Cancelada pela recepção na agenda."                          | Aprovada                      |
+| D-87 | Desfazer pela rota da API; o banco confere o horário e pode recusar com "Horário já ocupado."       | Aprovada                      |
+| D-88 | `?falhas=1` no modo API falha antes de enviar, só nas alterações, sem espera artificial             | Aprovada                      |
 | D-89 | A Vercel continua com a fake e o backend não é publicado; os dois rodam juntos só na máquina        | Aprovada                      |
-| D-90 | Testes com `fetch` injetado; ponta a ponta só com `E2E_API_URL`; os testes atuais não mudam         | Pendente de aval              |
+| D-90 | Testes com `fetch` injetado; ponta a ponta só com `E2E_API_URL`; os testes atuais não mudam         | Aprovada                      |
 
 Decisões tomadas na implementação da fase 5, fora das D-xx:
 
@@ -543,18 +543,11 @@ PM (história e decisões) → planejador (tarefas) → designer (spec, se visua
   → testes (teste falhando) → engenheiro (teste passa) → QA (revisão da branch)
 ```
 
-Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto passam por revisão humana: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, as D-04 a D-60 foram revistas e aprovadas em 2026-12-22 e as D-61 a D-67 (arrastar e soltar) em 2026-12-23. As D-68 a D-78 (grade de horários) e as D-80 a D-90 (front ligado à API) estão pendentes de aval, menos a D-89, aprovada em 2026-12-25, como está em [`docs/decisoes.md`](docs/decisoes.md).
+Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `docs/decisoes.md`. Nenhum agente faz push; a decisão final é humana. As decisões de produto passam por revisão humana: D-01 a D-03 e D-12 estão aprovadas, a D-07 sai direto da regra do enunciado, as D-04 a D-60 foram revistas e aprovadas em 2026-12-22 as D-61 a D-67 (arrastar e soltar) em 2026-12-23 e as D-68 a D-78 e D-80 a D-90 (grade de horários e front ligado à API) em 2026-12-25, como está em [`docs/decisoes.md`](docs/decisoes.md).
 
 ## Próximos passos
 
 - **Faixa de dias entre 760 e 1000 px:** decidir se vale mudar o CA-150 para manter a faixa rolável nessa largura.
-- **Aval das decisões D-31 a D-36** (atalho de remarcar e "Desfazer" no aviso). A D-34 contraria o "por alguns segundos" da issue #38: o "Desfazer" não tem prazo e some com qualquer troca de tela.
-- **Aval das decisões D-37 a D-41** (atalhos de teclado). Em aberto: a caixa de desligar também desliga ← e →, que a WCAG 2.1.4 não exige; e o botão "?" aparece também no celular.
-- **Aval das decisões D-42 a D-48** (nova consulta). Em aberto: a duração fixa de 30 minutos, o horário inicial vazio (em vez do "primeiro horário livre") e o conflito conferido na tela só na nova consulta (o remarcar continua conferindo só na API).
-- **Aval das decisões D-49 a D-56** (visão do mês). Em aberto: a D-51 diverge da issue #50 (no mês só o profissional muda a contagem; status e busca ficam escondidos); e as setas param na borda da grade em vez de trocar de mês.
-- **Aval das decisões D-57 a D-59** (celular e seed, issues #59 e #60). Em aberto: a semana do calendário começa na segunda ("S T Q Q S S D", D-05), e não no domingo como no pedido; e a 320 px os dias têm uns 41 px de largura, abaixo dos 44 px da D-30.
-- **Aval das decisões D-68 a D-78** (grade de horários, história 07). Em aberto: no desktop a busca vale para a semana inteira, e não só para o dia (D-69, item 6, pede aval explícito); na grade o bloco inteiro abre o menu e também arrasta, o que muda a D-64, item 1, só nela (D-73); e almoço e expediente ficam para depois da integração (D-77).
-- **Aval das decisões D-80 a D-88 e D-90** (front ligado à API). Em aberto: o motivo fixo do cancelamento (D-86), o "Tentar de novo" que não busca os profissionais e a disponibilidade da API nos modais (D-84).
 - **Ponta a ponta com a API no ar** (R-T12 e R-T13): teste no Playwright com Postgres, API e front, e um job de CI para ele.
 
 ## Checklist de envio
@@ -565,5 +558,4 @@ Para conferir antes de enviar:
 - [ ] Repositório público ou compartilhado com o avaliador.
 - [x] Versão publicada na Vercel, com o link no começo deste README.
 - [x] Link do protótipo no Figma Make na seção [Design](#design), aberto para qualquer pessoa com o link.
-- [x] Decisões D-01 a D-67 em `docs/decisoes.md` revistas e aprovadas.
-- [ ] Aval das D-68 a D-78 e D-80 a D-90 (a D-89 já está aprovada).
+- [x] Decisões D-01 a D-90 em `docs/decisoes.md` revistas e aprovadas (não existe D-79).

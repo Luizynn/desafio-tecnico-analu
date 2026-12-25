@@ -6,8 +6,8 @@ Cada decisão tem data, situação, o que foi decidido, o motivo e o que muda no
 
 Situação de cada decisão:
 
-- **Aprovada**: decidida pela dona do projeto. As API-D-01 a API-D-05 (arquitetura) foram aprovadas em 2026-12-22 e as API-D-06 a API-D-23 em 2026-12-24, com dois ajustes: a API-D-11 explica que uma consulta fora da grade ocupa o tempo inteiro dela, e a API-D-17 passa a exigir o motivo do cancelamento.
-- **Pendente de aval**: proposta da PM. Vale como referência para o planejamento, mas pode mudar até ser aprovada.
+- **Aprovada**: decidida pela dona do projeto. As API-D-01 a API-D-05 (arquitetura) foram aprovadas em 2026-12-22 e as API-D-06 a API-D-23 em 2026-12-24, com dois ajustes: a API-D-11 explica que uma consulta fora da grade ocupa o tempo inteiro dela, e a API-D-17 passa a exigir o motivo do cancelamento. As API-D-24 a API-D-32 (integração com o front) foram aprovadas em 2026-12-25.
+- **Pendente de aval**: proposta da PM. Vale como referência para o planejamento, mas pode mudar até ser aprovada. Nenhuma está assim hoje.
 - **Substituída**: deixou de valer porque uma decisão mais nova tomou o lugar dela.
 
 Termos usados aqui:
@@ -398,7 +398,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
 ## API-D-24. Os cinco status da agenda
 
 - **Data:** 2026-12-25
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada em 2026-12-25.
 - **Decisão:**
   1. A consulta passa a ter cinco status: `scheduled` (Aguardando confirmação), `confirmed` (Confirmada), `completed` (Realizada), `no_show` (Não compareceu) e `cancelled` (Cancelada).
   2. `scheduled` continua com esse nome e continua sendo o status de toda consulta nova. Ele passa a querer dizer "Aguardando confirmação". O front traduz `scheduled` para `awaiting_confirmation` no adaptador (D-82).
@@ -412,7 +412,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
 ## API-D-25. Confirmar, Realizada e Não compareceu: a tabela da D-07 no backend
 
 - **Data:** 2026-12-25
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada em 2026-12-25.
 - **Decisão:**
   1. Rota nova `POST /appointments/:id/status` com o corpo `{ "status": "confirmed" | "completed" | "no_show" }`. Outro valor, inclusive `scheduled` e `cancelled`, dá 400 `VALIDATION_ERROR` com `field` = `status`. Cancelar continua no `DELETE`.
   2. A regra é a tabela da D-07 do front, como função pura no domínio, com o `now` do relógio da API (nunca o do front):
@@ -430,7 +430,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
 ## API-D-26. Cancelar com os status novos
 
 - **Data:** 2026-12-25
-- **Situação:** Pendente de aval. Ajusta a API-D-17.
+- **Situação:** Aprovada em 2026-12-25. Ajusta a API-D-17.
 - **Decisão:**
   1. O `DELETE` cancela consultas `scheduled`, `confirmed` e `no_show`, no passado e no futuro (D-03 do front, API-D-17, item 5).
   2. Consulta `completed` é recusada com 409 `TRANSITION_NOT_ALLOWED` e "Consultas realizadas não podem ser alteradas.".
@@ -444,7 +444,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
 ## API-D-27. Remarcar
 
 - **Data:** 2026-12-25
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada em 2026-12-25.
 - **Decisão:**
   1. Rota nova `POST /appointments/:id/reschedule` com o corpo `{ "start": "..." }`, no mesmo formato do `start` do `POST` (API-D-14, item 2).
   2. Ordem das conferências:
@@ -462,7 +462,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
 ## API-D-28. Desfazer um cancelamento
 
 - **Data:** 2026-12-25
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada em 2026-12-25.
 - **Decisão:**
   1. Rota nova `POST /appointments/:id/undo-cancellation`, sem corpo.
   2. Só desfaz uma consulta `cancelled` com `status_before_cancel` preenchido (API-D-26, item 4). O CHECK `appointments_status_before_cancel_check` garante que esse valor é sempre um status aberto, então o desfazer nunca devolve uma consulta como Realizada ou Cancelada. Fora disso, 409 `UNDO_NOT_ALLOWED` com "Este cancelamento não pode mais ser desfeito." (texto da D-35 do front). Id inexistente dá 404 `APPOINTMENT_NOT_FOUND`.
@@ -477,7 +477,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
 ## API-D-29. Leituras para a agenda: clínica e consultas de um período
 
 - **Data:** 2026-12-25
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada em 2026-12-25.
 - **Decisão:**
   1. `GET /clinics/:clinicId` devolve 200 com `id`, `name`, `timeZone`, `now` (o instante do relógio da API, com o offset da clínica), `minNoticeMinutes`, `horizonDays`, `professionals` (`id`, `name`, `specialty`, `durationMinutes`, por nome) e `services` (`id`, `name`, `durationMinutes`, por nome). Clínica que não existe, ou id mal formado: 404 `CLINIC_NOT_FOUND` com "Clínica não encontrada.".
   2. `GET /clinics/:clinicId/appointments?from=YYYY-MM-DD&to=YYYY-MM-DD` devolve 200 com `{ "appointments": [...] }`: as consultas dos profissionais da clínica cujo início, no calendário da clínica, cai entre `from` e `to`, inclusive. Entram todos os status, também as canceladas. Ordem por início e, no empate, por id. Cada consulta no formato da API-D-14.
@@ -490,7 +490,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
 ## API-D-30. CORS com lista de origens
 
 - **Data:** 2026-12-25
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada em 2026-12-25.
 - **Decisão:**
   1. A variável nova `CORS_ORIGINS` tem as origens permitidas, separadas por vírgula. Sem valor, vale `http://localhost:3000`, a porta do `next dev`.
   2. Só essas origens recebem `Access-Control-Allow-Origin` (o valor exato, nunca `*`). Um `*` em `CORS_ORIGINS`, sozinho, com espaços, no meio da lista ou dentro de uma origem, é configuração inválida: o servidor não sobe, explica o motivo citando `CORS_ORIGINS` e sai com código 1. Métodos `GET`, `POST`, `DELETE` e `OPTIONS`. Cabeçalho permitido `Content-Type`. Sem credenciais.
@@ -502,7 +502,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
 ## API-D-31. Seed de demonstração em volta de hoje
 
 - **Data:** 2026-12-25
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada em 2026-12-25.
 - **Decisão:**
   1. Script novo `npm run db:seed:demo`. Ele roda o seed fixo (API-D-19) e depois cria consultas fictícias da Ana e do Bruno na semana anterior, na atual e na seguinte à data de hoje do relógio da API (com `API_NOW`, a data dele).
   2. As consultas respeitam o expediente, os bloqueios e a duração de cada profissional, nunca se sobrepõem e não colidem com as do seed fixo.
@@ -519,7 +519,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
 ## API-D-32. Documentação e escopo da integração
 
 - **Data:** 2026-12-25
-- **Situação:** Pendente de aval
+- **Situação:** Aprovada em 2026-12-25.
 - **Decisão:**
   1. O OpenAPI (API-D-23) ganha as cinco rotas novas e os códigos `CLINIC_NOT_FOUND` (404), `TRANSITION_NOT_ALLOWED` (409), `UNDO_NOT_ALLOWED` (409) e `SAME_START` (422), gerados dos schemas Zod.
   2. O README da API ganha a seção das rotas novas com exemplos de curl, a variável `CORS_ORIGINS` e o `db:seed:demo`, e tira "Ligar o front a esta API" de "O que ficou de fora". O deploy da API continua fora.
