@@ -535,9 +535,9 @@ No total são 1660 testes de unidade e integração (Vitest) e 194 testes E2E em
 
 ## Design
 
-O protótipo foi feito no Figma Make e serviu de referência para a tela, o menu, os diálogos e o celular.
+O protótipo foi feito no Figma e serviu de referência para a tela, o menu, os diálogos e o celular.
 
-Protótipo no Figma Make: [Analu · Agenda com dropdown](https://www.figma.com/make/hNctbujaYZG6prNgVtYLQ6/Analu-%C2%B7-Agenda-com-dropdown--Desafio-T%C3%A9cnico-)
+Protótipo no Figma: [Analu · Agenda com dropdown](https://www.figma.com/make/hNctbujaYZG6prNgVtYLQ6/Analu-%C2%B7-Agenda-com-dropdown--Desafio-T%C3%A9cnico-)
 
 ![Protótipo de desktop: barra lateral à esquerda, título "Agenda da semana" com os botões de semana anterior, Hoje e próxima, faixa de 7 dias com a quantidade de consultas, filtros de profissional, status e busca, e a lista de consultas do dia com pílula de status e botão ⋯ em cada linha.](docs/design/prototipo/preview-desktop.png)
 
@@ -578,8 +578,8 @@ Histórias em `docs/historias/`, specs visuais em `docs/design/`, decisões em `
 
 Para conferir antes de enviar:
 
-- [ ] CI verde na `main` (lint, formatação, tipos, testes em 3 fusos, build e E2E).
-- [ ] Repositório público ou compartilhado com o avaliador.
+- [x] CI verde na `main` (lint, formatação, tipos, testes em 3 fusos, build e E2E).
+- [x] Repositório público ou compartilhado com o avaliador.
 - [x] Versão publicada na Vercel, com o link no começo deste README.
 - [x] Link do protótipo no Figma Make na seção [Design](#design), aberto para qualquer pessoa com o link.
 - [x] Decisões D-01 a D-90 em `docs/decisoes.md` revistas e aprovadas (não existe D-79).
