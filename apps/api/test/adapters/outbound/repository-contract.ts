@@ -87,9 +87,11 @@
  *   - create sobre consulta 'scheduled' do mesmo profissional, com intervalos
  *     [start, end) sobrepostos, rejeita com AppointmentConflictError e não
  *     grava nada. Cancelada não conta; encostar não conflita.
- *   - cancel muda 'scheduled' para 'cancelled', grava cancelledAt e
- *     cancellationReason = reason e devolve a consulta. Se já estava
- *     cancelada, devolve-a sem mudar nada. Id não encontrado: null.
+ *   - cancel muda 'scheduled', 'confirmed' ou 'no_show' para 'cancelled'
+ *     (API-D-26), grava cancelledAt e cancellationReason = reason e devolve a
+ *     consulta. Se já estava cancelada ou é 'completed', devolve-a sem mudar
+ *     nada. Id não encontrado: null. O status anterior é guardado, mas não
+ *     faz parte de Appointment.
  *   - O que entra e o que sai são cópias: alterar o objeto depois não altera o
  *     que está gravado.
  */
@@ -1238,6 +1240,54 @@ export function repositoryContract(
       interval.start.setTime(0)
 
       expect(await stored()).toMatchObject({ start: instant('10:00') })
+    })
+  })
+
+  describe('cancelar com os status novos (API-CA-57, API-D-26)', () => {
+    let created: Appointment
+
+    beforeEach(async () => {
+      created = await repositories.appointments.create(newAppointment())
+    })
+
+    const moveTo = (status: 'confirmed' | 'completed' | 'no_show') =>
+      repositories.appointments.updateStatus(created.id, {
+        from: 'scheduled',
+        to: status,
+      })
+
+    it.each(['confirmed', 'no_show'] as const)(
+      'cancela a consulta %s e libera o horário',
+      async (status) => {
+        await moveTo(status)
+
+        const cancelled = await repositories.appointments.cancel(
+          created.id,
+          cancellation(),
+        )
+
+        expect(cancelled).toEqual({
+          ...created,
+          status: 'cancelled',
+          cancelledAt: cancellation().cancelledAt,
+          cancellationReason: cancellation().reason,
+        })
+        await expect(
+          repositories.appointments.create(newAppointment()),
+        ).resolves.toMatchObject({ status: 'scheduled' })
+      },
+    )
+
+    it('devolve a consulta realizada sem mudar nada', async () => {
+      await moveTo('completed')
+      const expected = { ...created, status: 'completed' as const }
+
+      expect(
+        await repositories.appointments.cancel(created.id, cancellation()),
+      ).toEqual(expected)
+      expect(await repositories.appointments.findById(created.id)).toEqual(
+        expected,
+      )
     })
   })
 }

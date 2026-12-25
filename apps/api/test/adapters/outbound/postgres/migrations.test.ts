@@ -27,6 +27,7 @@
  *   service_id uuid NULL, status ('scheduled' | 'confirmed' | 'completed' |
  *   'no_show' | 'cancelled') (API-D-24; CHECK appointments_status_check),
  *   cancelled_at timestamptz NULL, cancellation_reason text NULL (API-D-17),
+ *   status_before_cancel text NULL (API-D-26),
  *   override_reason text NULL, overridden_rules text[] NULL,
  *   overridden_at timestamptz NULL (API-D-22)
  *
@@ -221,6 +222,15 @@ describeWithDatabase('migrações do Postgres', () => {
       },
       { column_name: 'override_reason', udt_name: 'text', is_nullable: 'YES' },
     ])
+  })
+
+  it('cria a coluna status_before_cancel, que aceita nulo (API-D-26)', async () => {
+    const rows = await db.sql`
+      SELECT data_type, is_nullable FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'appointments'
+        AND column_name = 'status_before_cancel'`
+
+    expect([...rows]).toEqual([{ data_type: 'text', is_nullable: 'YES' }])
   })
 
   it('aceita consulta sem serviço e sem data de cancelamento', async () => {

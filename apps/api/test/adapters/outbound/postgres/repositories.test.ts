@@ -140,6 +140,42 @@ describeWithDatabase('repositórios Postgres', () => {
     )
   })
 
+  describe('status anterior ao cancelamento (API-CA-57, API-D-26)', () => {
+    it.each(['scheduled', 'confirmed', 'no_show'])(
+      'guarda %s e não troca no segundo cancelamento',
+      async (status) => {
+        await reset(contractSeed())
+        const { appointments } = createPostgresRepositories(connection.db)
+        const { id } = await appointments.create({
+          professionalId: ANA,
+          patientName: 'Paciente Teste',
+          start: new Date('2027-03-02T09:00:00-03:00'),
+          end: new Date('2027-03-02T09:30:00-03:00'),
+          durationMinutes: 30,
+          serviceId: null,
+          override: null,
+        })
+        await testDb.sql`
+          UPDATE appointments SET status = ${status} WHERE id = ${id}`
+        const cancellation = {
+          cancelledAt: new Date('2027-03-01T12:00:00Z'),
+          reason: 'Paciente pediu para desmarcar',
+        }
+        const previous = async () => {
+          const [row] = await testDb.sql`
+            SELECT status_before_cancel FROM appointments WHERE id = ${id}`
+          return row?.status_before_cancel as string | null
+        }
+
+        await appointments.cancel(id, cancellation)
+        expect(await previous()).toBe(status)
+
+        await appointments.cancel(id, cancellation)
+        expect(await previous()).toBe(status)
+      },
+    )
+  })
+
   describe('colunas do encaixe (API-D-22)', () => {
     const data = () => ({
       professionalId: ANA,

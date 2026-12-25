@@ -9,6 +9,8 @@
  *
  *   { ok: true, appointment: Appointment, timeZone }
  *   { ok: false, error: { code: 'APPOINTMENT_NOT_FOUND' } }
+ *   { ok: false, error: { code: 'TRANSITION_NOT_ALLOWED', message } } para
+ *     consulta 'completed', que não muda (API-D-26)
  *
  *   - reason chega já aparado e com 3 a 200 caracteres (a B4 valida). O caso de
  *     uso grava como recebeu, em cancellationReason.
@@ -179,4 +181,54 @@ describe('cancelar', () => {
 
     expect(clock.reads).toBe(1)
   })
+})
+
+describe('cancelar com os status novos (API-CA-57, API-D-26)', () => {
+  async function storedWith(status: 'confirmed' | 'completed' | 'no_show') {
+    const { id } = await storeAppointment(repositories, '2027-03-02', '09:00')
+    await repositories.appointments.updateStatus(id, {
+      from: 'scheduled',
+      to: status,
+    })
+    return id
+  }
+
+  const MOMENTS = [
+    ['no futuro', NOW],
+    ['no passado', '2027-03-03T09:00:00-03:00'],
+  ]
+
+  it.each(
+    (['confirmed', 'no_show'] as const).flatMap((status) =>
+      MOMENTS.map(([when, now]) => [status, when!, now!] as const),
+    ),
+  )('cancela uma consulta %s %s', async (status, _when, now) => {
+    const id = await storedWith(status)
+
+    const result = await cancel(id, { now })
+
+    expect(result).toMatchObject({
+      ok: true,
+      appointment: { status: 'cancelled' },
+    })
+  })
+
+  it.each(MOMENTS)(
+    'recusa uma consulta realizada %s e não muda nada',
+    async (_when, now) => {
+      const id = await storedWith('completed')
+      const before = await repositories.appointments.findById(id)
+
+      const result = await cancel(id, { now })
+
+      expect<unknown>(result).toEqual({
+        ok: false,
+        error: {
+          code: 'TRANSITION_NOT_ALLOWED',
+          message: 'Consultas realizadas não podem ser alteradas.',
+        },
+      })
+      expect(await repositories.appointments.findById(id)).toEqual(before)
+    },
+  )
 })
