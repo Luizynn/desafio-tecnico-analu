@@ -142,6 +142,17 @@ export interface AgendaScreenProps {
   readonly params: AgendaParams
   /** `?falhas=1`: mostra o aviso de simulação de falha no topo (D-29). */
   readonly simulatingFailures?: boolean
+  /**
+   * A API pode ter gravado uma alteração cuja resposta falhou (modo API).
+   * Com `true`, a tela relê as semanas envolvidas depois da volta atrás
+   * (D-84, complemento). Padrão `false` (API fake).
+   */
+  readonly failureMayHaveSaved?: boolean
+  /**
+   * Chamado em todo "Tentar de novo" de carga, depois de a tela pedir de novo
+   * o que falhou: a rota relê o que só ela usa (a clínica do aviso de modo).
+   */
+  readonly onRetryLoad?: () => void
   readonly onParamsChange: (
     next: AgendaParams,
     options: { replace: boolean },
@@ -325,6 +336,8 @@ export function AgendaScreen({
   clock,
   params,
   simulatingFailures = false,
+  failureMayHaveSaved = false,
+  onRetryLoad,
   onParamsChange,
 }: AgendaScreenProps) {
   const getNow: Clock = clock ?? (() => now)
@@ -419,7 +432,7 @@ export function AgendaScreen({
     canCreateAppointment,
     pendingIds,
     isPending,
-  } = useAppointmentAction(api)
+  } = useAppointmentAction(api, { failureMayHaveSaved })
 
   // --- Visão do mês (D-49 a D-56) -------------------------------------------
   const view = viewOf(params)
@@ -485,6 +498,21 @@ export function AgendaScreen({
   const retryButton = useRef<HTMLElement | null>(null)
   function watchRetryButton(button: HTMLElement) {
     retryButton.current = document.activeElement === button ? button : null
+  }
+  /**
+   * O que todo "Tentar de novo" relê além das consultas: os profissionais, se
+   * falharam (sem eles, o filtro e os nomes ficam vazios), e o que a rota
+   * pedir (`onRetryLoad`). O estado vem do cache na hora do clique: a tela não
+   * desenha de novo só porque os profissionais falharam.
+   */
+  function retryOtherLoads() {
+    const professionalsState = queryClient.getQueryState(
+      agendaQueryKeys.professionals(),
+    )
+    if (professionalsState?.status === 'error') {
+      void professionalsQuery.refetch()
+    }
+    onRetryLoad?.()
   }
   useEffect(() => {
     const button = retryButton.current
@@ -1590,6 +1618,7 @@ export function AgendaScreen({
                 void query.refetch()
               }
             }
+            retryOtherLoads()
           }}
         />
       ) : isScheduleView ? (
@@ -1617,6 +1646,7 @@ export function AgendaScreen({
           onRetry={(button) => {
             watchRetryButton(button)
             void appointmentsQuery.refetch()
+            retryOtherLoads()
           }}
         />
       ) : (
@@ -1630,6 +1660,7 @@ export function AgendaScreen({
           onRetry={(button) => {
             watchRetryButton(button)
             void appointmentsQuery.refetch()
+            retryOtherLoads()
           }}
           titleRef={titleRef}
           getNow={getNow}

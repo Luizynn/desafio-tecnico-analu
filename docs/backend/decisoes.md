@@ -510,10 +510,11 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
   4. Para o mesmo instante do relógio, o resultado é sempre o mesmo (gerador com semente fixa, como o `generateSeed` do front). Os nomes são fictícios, no estilo dos dois seeds.
   5. Rodar de novo apaga e recria, porque o seed fixo já apaga todas as consultas da Ana e do Bruno (aprovado na história 01).
   6. O `db:seed` fixo não muda.
+  7. **Complemento (revisão da história 08, 2026-12-25):** nenhuma consulta de demonstração cai num feriado nacional da lista do front (`apps/web/lib/holidays.ts`, D-12 e D-59 do front): os de data fixa e a Sexta-feira Santa, calculada pela Páscoa. Carnaval e Corpus Christi são ponto facultativo e continuam com expediente. O backend não importa do front: a lista fica espelhada em `src/adapters/outbound/postgres/national-holidays.ts`, com um comentário apontando a origem, e as duas mudam juntas. O sorteio de cada horário continua acontecendo no feriado, e só a consulta fica de fora, para os outros dias saírem iguais. O motor de disponibilidade não passa a conhecer feriados (D-84, item 3, do front): a lista só vale para o seed.
 - **Motivo:** o front abre na semana de hoje. Com só o seed fixo, a agenda integrada abriria vazia, e o menu ⋯ não teria nenhum caso para mostrar, porque o seed fixo tem só uma marcada e uma cancelada em março de 2027. Gerar em volta do relógio da API mantém os dois lados de acordo sobre o que é passado e futuro. Manter o seed fixo intacto preserva a API-CA-41 e os exemplos do README.
-- **Consequência que aceitamos:** o seed de demonstração depende da data em que roda. Rodar de novo em outro dia gera outras consultas.
-- **Impacto no código:** função de geração pura (data e semente por parâmetro) e um script em `scripts/`.
-- **Impacto nos testes:** API-CA-64.
+- **Consequência que aceitamos:** o seed de demonstração depende da data em que roda. Rodar de novo em outro dia gera outras consultas. A lista de feriados existe em dois lugares (item 7): mudar a do front sem mudar a do backend faria a demonstração ter consulta num dia que o front mostra fechado.
+- **Impacto no código:** função de geração pura (data e semente por parâmetro) e um script em `scripts/`. A lista de feriados espelhada (item 7).
+- **Impacto nos testes:** API-CA-64. O item 7 tem os testes de feriado em `test/adapters/outbound/postgres/demo-seed.test.ts`.
 
 ## API-D-32. Documentação e escopo da integração
 

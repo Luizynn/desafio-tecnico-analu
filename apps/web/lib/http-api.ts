@@ -24,9 +24,10 @@
  * `IN_THE_PAST` e para a conferência da nova consulta antes de enviar.
  *
  * Recusas e falhas (D-84): 409 e 422 viram `ActionRefusedError` com a
- * mensagem da API e o campo do modal (`translateChangeError`); rede fora,
- * tempo esgotado, 5xx, corpo que não é JSON ou fora do formato e os outros
- * 4xx viram um `Error` comum com os textos de `lib/api.ts`.
+ * mensagem da API, o campo do modal e o código da API
+ * (`translateChangeError`); rede fora, tempo esgotado, 5xx, corpo que não é
+ * JSON ou fora do formato e os outros 4xx viram um `Error` comum com os textos
+ * de `lib/api.ts`.
  *
  * Só o `fetch` recebido é usado (D-90). Os pedidos levam só `Accept` e, quando
  * há corpo, `Content-Type: application/json`: são os cabeçalhos que o CORS do
@@ -37,6 +38,7 @@ import {
   LOAD_ERROR_MESSAGE,
   NOT_FOUND_MESSAGE,
   SAVE_ERROR_MESSAGE,
+  SLOT_TAKEN_CODE,
   UNDO_REFUSED_MESSAGE,
   type AgendaApi,
   type RefusedField,
@@ -201,9 +203,17 @@ export function toProfessionals(clinic: ClinicInfo): Professional[] {
 }
 
 /**
+ * Instante em ISO 8601 com data, hora e fuso: `Z` ou `±HH:MM` (D-82, item 2).
+ * Segundos e frações são opcionais. Ex.: `2027-03-01T09:00:00-03:00`.
+ */
+const ISO_INSTANT_WITH_ZONE =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/
+
+/**
  * Uma consulta da API no modelo do front (D-82, itens 1 a 5), ou `null` se o
- * front não a entende (status fora dos cinco, `start` que não é data ou campo
- * faltando): ela fica de fora da lista (item 8, D-11).
+ * front não a entende (status fora dos cinco, `start` sem fuso ou que não é
+ * data, ou campo faltando): ela fica de fora da lista (item 8, D-11). Vale
+ * para a semana e para a resposta das alterações.
  */
 export function toAppointment(body: unknown): Appointment | null {
   if (!isRecord(body)) return null
@@ -222,8 +232,10 @@ export function toAppointment(body: unknown): Appointment | null {
     return null
   }
   // O `start` vem com o offset da clínica; o front guarda o instante em ISO
-  // UTC (D-01). `Date.parse` não depende do fuso do processo para um texto
-  // com offset, então o resultado é o mesmo com qualquer `TZ`.
+  // UTC (D-01). Só um texto que diz o fuso é aceito: sem `Z` ou offset, o
+  // `Date.parse` leria a hora no fuso do processo, e o instante mudaria com
+  // o `TZ` de quem abre a página.
+  if (!ISO_INSTANT_WITH_ZONE.test(start)) return null
   const startMs = Date.parse(start)
   if (Number.isNaN(startMs)) return null
   return {
@@ -289,7 +301,7 @@ const FIELD_BY_CODE: ReadonlyMap<string, RefusedField> = new Map([
   ['TOO_SOON', 'time'],
   ['OUTSIDE_WORKING_HOURS', 'time'],
   ['SAME_START', 'time'],
-  ['SLOT_TAKEN', 'time'],
+  [SLOT_TAKEN_CODE, 'time'],
   ['BEYOND_HORIZON', 'date'],
   ['CLINIC_BLOCKED', 'date'],
   ['PROFESSIONAL_BLOCKED', 'date'],
@@ -343,17 +355,21 @@ export function translateChangeError(
 ): Error {
   const envelope = parseApiError(body)
   if (!envelope) return new Error(SAVE_ERROR_MESSAGE)
+  // O código vai junto: a tela relê a semana de destino num `SLOT_TAKEN`.
   const refuse = () =>
     new ActionRefusedError(
       envelope.message,
       refusalField(envelope, context.slot),
+      { code: envelope.code },
     )
 
   if (status === 409 || status === 422) return refuse()
   if (status === 404) {
     if (envelope.code === 'APPOINTMENT_NOT_FOUND') {
       return context.undo
-        ? new ActionRefusedError(UNDO_REFUSED_MESSAGE)
+        ? new ActionRefusedError(UNDO_REFUSED_MESSAGE, undefined, {
+            code: envelope.code,
+          })
         : new Error(NOT_FOUND_MESSAGE)
     }
     if (envelope.code === 'PROFESSIONAL_NOT_FOUND' && context.slot) {

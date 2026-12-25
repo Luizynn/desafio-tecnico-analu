@@ -81,19 +81,31 @@ export interface ApplyActionOptions {
 /** Campo de um modal em que a recusa aparece: remarcar (D-23) ou nova consulta (D-45). */
 export type RefusedField = NewAppointmentField
 
+/** Código da recusa da API real quando outra consulta ocupa o horário (D-84). */
+export const SLOT_TAKEN_CODE = 'SLOT_TAKEN'
+
 /**
  * A regra recusou a ação (por exemplo, o horário chegou com o menu aberto).
  * `message` é o `reason` da regra, pronto para a tela. Na remarcação e na
  * nova consulta, `field` diz em qual campo do modal a mensagem aparece (D-23,
  * D-45, item 6).
+ *
+ * `code` é o código da recusa quando quem recusou foi a API real (por
+ * exemplo, `SLOT_TAKEN`, D-84). A fake e as regras da tela não mandam código.
  */
 export class ActionRefusedError extends Error {
   readonly field?: RefusedField
+  readonly code?: string
 
-  constructor(reason: string, field?: RefusedField) {
+  constructor(
+    reason: string,
+    field?: RefusedField,
+    options: { readonly code?: string } = {},
+  ) {
     super(reason)
     this.name = 'ActionRefusedError'
     this.field = field
+    this.code = options.code
   }
 }
 

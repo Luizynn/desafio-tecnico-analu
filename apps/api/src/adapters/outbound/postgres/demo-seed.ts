@@ -5,7 +5,8 @@
 // seguinte à data de `now` no fuso da clínica, de segunda a domingo como no
 // front. A geração é pura: `now` e a semente chegam por parâmetro, e as regras
 // da agenda (expediente, duração, bloqueios) são as do domínio aplicadas aos
-// dados do seed fixo. Todos os nomes são inventados.
+// dados do seed fixo. Feriados nacionais ficam sem consulta, como no mock do
+// front (API-D-31, item 7). Todos os nomes são inventados.
 
 import { createHash } from 'node:crypto'
 import type { AppointmentStatus } from '../../../domain/availability'
@@ -28,6 +29,7 @@ import { slotGrid } from '../../../domain/slot-grid'
 import { wallBoundaryInstant } from '../../../domain/working-hours'
 import type { Database } from './client'
 import { weekdayFromNumber } from './repositories/rows'
+import { isNationalHoliday } from './national-holidays'
 import { appointments } from './schema'
 import {
   seedAppointments,
@@ -259,7 +261,8 @@ interface Placement {
 /**
  * Sorteia os horários. Os candidatos são a grade do profissional (que já cabe
  * no expediente e tem a duração dele, sem sobreposição entre si), menos os
- * bloqueios e o horário das consultas do seed fixo, inclusive a cancelada.
+ * feriados nacionais, os bloqueios e o horário das consultas do seed fixo,
+ * inclusive a cancelada.
  * Não depende de `now`, só dos dias: no mesmo dia, a mesma agenda.
  */
 function placeAppointments(
@@ -278,10 +281,12 @@ function placeAppointments(
         timeZone: clinic.timeZone,
       })) {
         // Um sorteio por candidato, mesmo nos que ficam de fora, para um
-        // bloqueio novo não embaralhar a agenda dos outros dias.
+        // bloqueio ou um feriado não embaralhar a agenda dos outros dias.
         const occupied = random.next() < OCCUPANCY
         const patientName = random.pick(PATIENT_NAMES)
         if (!occupied) continue
+        // O front fecha nos feriados (D-12): a consulta não apareceria lá.
+        if (isNationalHoliday(date)) continue
         const blocks = findBlocks(slot, clinic, professional)
         if (blocks.clinic || blocks.professional) continue
         if (

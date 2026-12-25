@@ -18,11 +18,19 @@
  *
  * Mexer no cache (e não numa cópia) faz a lista, os filtros e a contagem da
  * faixa mudarem juntos, sem buscar a semana de novo.
+ *
+ * Depois de uma alteração que não deu certo, algumas semanas são relidas
+ * (D-84, complemento; a regra está em `weeksToRereadAfterError`): no modo
+ * API, uma falha pode ter sido gravada do outro lado, e um `SLOT_TAKEN` diz
+ * que outra consulta ocupou o horário. A releitura espera não haver nenhuma
+ * alteração salvando: a semana relida traria por cima a versão de antes de
+ * uma consulta que ainda salva (D-27).
  */
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ActionRefusedError, type AgendaApi } from '@/lib/api'
 import { applyAction } from '@/lib/appointment-rules'
+import { weeksToRereadAfterError } from '@/lib/reread-after-error'
 import {
   buildNewAppointment,
   type NewAppointmentInput,
@@ -101,7 +109,19 @@ export function replaceInWeek(
   return staysInWeek ? [...others, updated] : others
 }
 
-export function useAppointmentAction(api: AgendaApi) {
+export interface AppointmentActionOptions {
+  /**
+   * A API pode ter gravado uma alteração cuja resposta falhou (modo API: a
+   * resposta se perde depois de o banco salvar). Com `true`, depois da volta
+   * atrás as semanas envolvidas são relidas. Padrão `false` (API fake).
+   */
+  readonly failureMayHaveSaved?: boolean
+}
+
+export function useAppointmentAction(
+  api: AgendaApi,
+  { failureMayHaveSaved = false }: AppointmentActionOptions = {},
+) {
   const queryClient = useQueryClient()
   // Consultas com ação salvando. O estado desenha "Salvando…" e o ⋯
   // desabilitado; a ref responde na hora, mesmo antes de renderizar de novo
@@ -111,11 +131,67 @@ export function useAppointmentAction(api: AgendaApi) {
   )
   const pendingRef = useRef(new Set<string>())
   const provisionalCount = useRef(0)
+  // Semanas a reler quando nenhuma alteração estiver salvando.
+  const weeksToReread = useRef(new Set<DayKey>())
 
   function setPending(id: string, pending: boolean) {
     if (pending) pendingRef.current.add(id)
     else pendingRef.current.delete(id)
     setPendingIds(new Set(pendingRef.current))
+    if (!pending) flushRereads()
+  }
+
+  /**
+   * Anota as semanas a reler depois de uma alteração que não deu certo. Quem
+   * chama ainda está pendente: a releitura sai no `setPending(id, false)`.
+   */
+  function scheduleReread(
+    error: unknown,
+    originStart: string,
+    destinationStart: string,
+  ) {
+    const weeks = weeksToRereadAfterError(error, {
+      originWeek: weekOf(originStart),
+      destinationWeek: weekOf(destinationStart),
+      failureMayHaveSaved,
+    })
+    for (const weekStart of weeks) weeksToReread.current.add(weekStart)
+  }
+
+  /**
+   * Invalida as semanas anotadas, se nenhuma alteração estiver salvando (D-27).
+   * A semana na tela é buscada na hora; uma já vista, fora da tela, quando
+   * voltar a aparecer, mesmo dentro do `staleTime`. Se a busca falhar, o
+   * TanStack Query mantém os dados de antes, e a tela continua com eles.
+   */
+  function flushRereads() {
+    if (pendingRef.current.size > 0 || weeksToReread.current.size === 0) return
+    const weeks = [...weeksToReread.current]
+    weeksToReread.current.clear()
+    for (const weekStart of weeks) {
+      void queryClient.invalidateQueries({
+        queryKey: agendaQueryKeys.week(weekStart),
+      })
+    }
+  }
+
+  /**
+   * Cancela a busca da semana em andamento, que traria a versão antiga por
+   * cima da otimista. Se ela era uma releitura pedida (a semana continua
+   * invalidada depois do cancelamento), a semana volta para a fila.
+   *
+   * Devolve `null` sem busca em andamento, para quem chama só esperar quando
+   * precisa: sem `await`, a versão otimista entra no cache no mesmo instante
+   * do clique.
+   */
+  function cancelWeekFetch(weekStart: DayKey): Promise<void> | null {
+    const queryKey = agendaQueryKeys.week(weekStart)
+    if (!queryClient.isFetching({ queryKey })) return null
+    return queryClient.cancelQueries({ queryKey }).then(() => {
+      if (queryClient.getQueryState(queryKey)?.isInvalidated) {
+        weeksToReread.current.add(weekStart)
+      }
+    })
   }
 
   /**
@@ -170,6 +246,9 @@ export function useAppointmentAction(api: AgendaApi) {
       const updated = await request()
       writeToCache(appointment, updated)
       return updated
+    } catch (error) {
+      scheduleReread(error, appointment.start, appointment.start)
+      throw error
     } finally {
       setPending(appointment.id, false)
     }
@@ -203,11 +282,8 @@ export function useAppointmentAction(api: AgendaApi) {
       weekOf(result.appointment.start),
     ])
     for (const weekStart of weeks) {
-      if (weekStart === null) continue
-      const queryKey = agendaQueryKeys.week(weekStart)
-      if (queryClient.isFetching({ queryKey })) {
-        await queryClient.cancelQueries({ queryKey })
-      }
+      const cancelling = weekStart === null ? null : cancelWeekFetch(weekStart)
+      if (cancelling) await cancelling
     }
 
     writeToCache(previous, result.appointment)
@@ -220,6 +296,7 @@ export function useAppointmentAction(api: AgendaApi) {
       // D-27, item 5, e D-60, item 4: só esta consulta volta; as outras
       // linhas ficam como estão.
       writeToCache(result.appointment, previous)
+      scheduleReread(error, previous.start, result.appointment.start)
       throw error
     } finally {
       setPending(previous.id, false)
@@ -300,10 +377,8 @@ export function useAppointmentAction(api: AgendaApi) {
       setPending(provisional.id, true)
       try {
         // Como na D-27: uma busca em andamento traria a semana sem a linha nova.
-        const weekKey = agendaQueryKeys.week(weekStart)
-        if (queryClient.isFetching({ queryKey: weekKey })) {
-          await queryClient.cancelQueries({ queryKey: weekKey })
-        }
+        const cancelling = cancelWeekFetch(weekStart)
+        if (cancelling) await cancelling
         updateWeek(weekStart, (list) => [...list, provisional])
         try {
           const created = await create.call(api, input, now)
@@ -318,6 +393,7 @@ export function useAppointmentAction(api: AgendaApi) {
           return created
         } catch (error) {
           updateWeek(weekStart, withoutProvisional)
+          scheduleReread(error, provisional.start, provisional.start)
           throw error
         }
       } finally {

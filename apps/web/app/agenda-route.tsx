@@ -17,7 +17,7 @@
 import { use, useEffect, useState } from 'react'
 import { browser } from 'react-dom'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { skipToken, useQuery } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AgendaScreen } from '@/components/agenda/AgendaScreen'
 import { ApiModeNotice } from '@/components/agenda/ApiModeNotice'
 import { useProfessionals } from '@/hooks/useAppointments'
@@ -80,11 +80,29 @@ export function AgendaRoute() {
   // O fuso e o relógio da clínica, para o aviso de modo (D-81, itens 3 e 4).
   // O adaptador guarda a leitura da clínica, então isto não faz pedido a mais.
   // Lida direto do adaptador: o invólucro de `?falhas=1` só mexe nas alterações.
+  // Junto vai o relógio da tela na hora em que a clínica chegou: o aviso de
+  // relógio compara os dois nesse instante, e não no da abertura (D-83, item 4),
+  // que fica para trás quando a clínica só chega depois de "Tentar de novo".
   const clinicQuery = useQuery({
     queryKey: CLINIC_QUERY_KEY,
-    queryFn: httpApi ? () => httpApi.getClinic() : skipToken,
+    queryFn: httpApi
+      ? async () => ({
+          clinic: await httpApi.getClinic(),
+          receivedAt: systemClock(),
+        })
+      : skipToken,
     staleTime: Infinity,
   })
+  // "Tentar de novo" relê a clínica se ela falhou: sem isso, o aviso de modo
+  // nunca ganharia as frases de fuso e de relógio (D-81, itens 3 e 4). O
+  // estado vem do cache, e não de `clinicQuery.isError`: a rota só desenha de
+  // novo quando `data` muda, e o `isError` lido no clique estaria velho.
+  const queryClient = useQueryClient()
+  function retryClinic() {
+    if (queryClient.getQueryState(CLINIC_QUERY_KEY)?.status === 'error') {
+      void clinicQuery.refetch()
+    }
+  }
 
   const professionalsQuery = useProfessionals(api)
   const rawProfessional = searchParams.get('prof')
@@ -130,14 +148,18 @@ export function AgendaRoute() {
     <>
       <ApiModeNotice
         config={apiConfig}
-        clinic={clinicQuery.data ?? null}
-        browserNow={now}
+        clinic={clinicQuery.data?.clinic ?? null}
+        browserNow={clinicQuery.data?.receivedAt ?? now}
       />
       <AgendaScreen
         api={api}
         now={now}
         clock={systemClock}
         simulatingFailures={simulatingFailures}
+        // No modo API, a resposta de uma alteração pode se perder depois de o
+        // banco gravar: a tela relê as semanas envolvidas (D-84, complemento).
+        failureMayHaveSaved={httpApi !== null}
+        onRetryLoad={retryClinic}
         params={params}
         onParamsChange={handleParamsChange}
       />
