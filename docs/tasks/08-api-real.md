@@ -30,11 +30,11 @@ A história entra depois das 01 a 06. Sem `NEXT_PUBLIC_API_URL`, tudo fica como 
       Arquivos: lib/http-api.ts (novo)
       Pronto quando: os testes de R-T1 passam; a função recebe URL base, id da clínica e `fetch`; as conversões são funções puras; os dados da clínica ficam disponíveis para a rota por um método próprio do adaptador; a interface `AgendaApi` não muda
 
-- [ ] R-T3 · designer · docs: especificar o aviso de modo API (obrigatório)
+- [x] R-T3 · designer · docs: especificar o aviso de modo API (obrigatório)
       CA: 402, 403, 408, 419 · D: 81, 29
       Arquivos: docs/design/aviso-de-modo.md (novo)
       Pronto quando: definidos, só com tokens existentes, o lugar no topo, os quatro textos e como se combinam, a ordem antes do aviso de falhas, a quebra de um endereço longo a 320 px sem rolagem horizontal, sem região viva, sem link e sem parada de Tab
-      Situação: em aberto. `docs/design/aviso-de-modo.md` não existe. O aviso foi feito pela D-81, item 1: mesmo lugar e mesmo estilo do aviso da simulação de falhas, com `wrap-anywhere` para o endereço longo.
+      Situação: feito. `docs/design/aviso-de-modo.md` descreve o aviso implementado.
 
 - [x] R-T4 · testes · test: escolha entre a API fake e a API real (obrigatório)
       CA: 401 a 404, 408, 409 · D: 80, 81
