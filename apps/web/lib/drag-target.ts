@@ -10,11 +10,13 @@
 import { getAvailableActions } from './appointment-rules'
 import { availableStartTimes } from './clinic-hours'
 import type { Instant } from './clinic-time'
+import type { DayRect, Point } from './drag-gesture'
 import {
   rescheduleStart,
   validateReschedule,
   type RescheduleError,
 } from './reschedule'
+import type { HourRange } from './schedule-layout'
 import type { Appointment } from './types'
 import { formatClinicTime, toDayKey, type DayKey } from './week'
 
@@ -66,7 +68,11 @@ export function canDrag(
 export function dropTarget({
   day,
   ...input
-}: DragInput & { day: DayKey }): DropTarget {
+}: DragInput & {
+  day: DayKey
+  /** Horário da faixa da grade (D-74); sem ele, o horário atual. */
+  time?: string
+}): DropTarget {
   const { appointment, professionalName, now, others } = input
   // O horário de parede de São Paulo, igual em qualquer fuso do navegador.
   const time = formatClinicTime(Date.parse(appointment.start))
@@ -109,4 +115,32 @@ export function dragDayStates({
     states[day] = error ? { kind: 'invalid', error } : { kind: 'valid' }
   }
   return states
+}
+
+// --- Grade de horários (história 07; D-74, D-75) ----------------------------
+// Só as assinaturas, para os testes de G-T9. O corpo é da G-T10.
+
+export type DragSlotState = DragDayState
+
+/** A faixa de 30 minutos onde o topo do bloco vai cair, ou `null`. */
+export function slotAtPoint(input: {
+  readonly point: Point
+  /** Retângulo do corpo de cada coluna. */
+  readonly columns: readonly DayRect[]
+  /** Do topo do bloco até o ponto onde foi pego, em px. */
+  readonly grabOffsetY: number
+  readonly range: HourRange
+  readonly slotHeight: number
+}): { readonly day: DayKey; readonly time: string } | null {
+  throw new Error(`slotAtPoint não implementada (${input.columns.length})`)
+}
+
+/** O estado de cada faixa ("HH:mm") de cada dia durante o arraste. */
+export function dragSlotStates(
+  input: DragInput & {
+    readonly days: readonly DayKey[]
+    readonly range: HourRange
+  },
+): Readonly<Record<DayKey, Readonly<Record<string, DragSlotState>>>> {
+  throw new Error(`dragSlotStates não implementada (${input.days.length})`)
 }
