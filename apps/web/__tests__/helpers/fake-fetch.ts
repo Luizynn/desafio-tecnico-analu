@@ -18,9 +18,13 @@ export interface SentRequest {
   readonly url: string
   readonly headers: Headers
   readonly body: string | null
+  /** Sinal de cancelamento do pedido, para quem simula resposta que não chega. */
+  readonly signal: AbortSignal | null
 }
 
-export type Handler = (request: SentRequest) => Response | undefined
+export type Handler = (
+  request: SentRequest,
+) => Response | Promise<Response> | undefined
 
 export function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -37,6 +41,7 @@ export function createFakeFetch(handler: Handler) {
       url: String(url),
       headers: new Headers(init?.headers),
       body: typeof init?.body === 'string' ? init.body : null,
+      signal: init?.signal ?? null,
     }
     requests.push(sent)
     const response = handler(sent)
@@ -156,4 +161,37 @@ export function readRoutes({
       }),
     })
   }
+}
+
+/** Recusa ou erro no envelope do backend (API-D-15). */
+export function apiError(
+  status: number,
+  code: string,
+  message: string,
+  details?: readonly { field: string; message: string }[],
+): Response {
+  return json({ error: { code, message, details } }, status)
+}
+
+/** Os GET vão para as leituras; o resto (as alterações), para `changes`. */
+export function apiRoutes(
+  changes: Handler,
+  reads: Handler = readRoutes(),
+): Handler {
+  return (request) =>
+    request.method === 'GET' ? reads(request) : changes(request)
+}
+
+/** Só os pedidos de alteração que chegaram ao servidor. */
+export function sentChanges(server: { readonly requests: SentRequest[] }) {
+  return server.requests.filter((request) => request.method !== 'GET')
+}
+
+/** Resposta que nunca chega; rejeita se o pedido for abortado, como o `fetch`. */
+export function hang({ signal }: SentRequest): Promise<Response> {
+  return new Promise((_resolve, reject) => {
+    signal?.addEventListener('abort', () =>
+      reject(new DOMException('Pedido abortado', 'AbortError')),
+    )
+  })
 }

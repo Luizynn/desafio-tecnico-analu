@@ -95,3 +95,16 @@ export function invalidApiUrlNotice(value: string): string {
 export function clinicTimeZoneNotice(timeZone: string): string {
   return `A clínica da API está no fuso ${timeZone}. A agenda só funciona no fuso de São Paulo.`
 }
+
+/**
+ * Frase da D-83, item 4, quando o relógio da API e o do navegador diferem em
+ * mais de 5 minutos, ou `null`. Assinatura para R-T11.
+ */
+export function clockDriftNotice(
+  apiNow: string,
+  browserNow: Date,
+): string | null {
+  throw new Error(
+    `R-T11: não implementado (${apiNow}, ${browserNow.getTime()})`,
+  )
+}
