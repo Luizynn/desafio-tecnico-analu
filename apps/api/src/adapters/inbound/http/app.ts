@@ -59,6 +59,16 @@ export function createApp({
     }),
   )
 
+  // Toda resposta JSON declara UTF-8. Sem o charset, o navegador que abre a
+  // API direto pode mostrar os acentos errados ("nÃ£o"). Vale também para o
+  // 404 e o 500, que passam por aqui depois do `notFound` e do `onError`.
+  app.use(async (c, next) => {
+    await next()
+    if (c.res.headers.get('content-type') === 'application/json') {
+      c.res.headers.set('content-type', 'application/json; charset=utf-8')
+    }
+  })
+
   // Vale também para as rotas montadas com `app.route`, que não têm `onError`
   // próprio.
   app.onError(unexpectedErrorResponse)
