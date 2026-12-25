@@ -61,17 +61,25 @@ export function describeWithDatabase(name: string, body: () => void): void {
  * Usa um cliente só para migrar: o `drizzle()` troca os conversores de data do
  * cliente postgres.js, e o `sql` entregue aos testes precisa continuar cru.
  */
-async function applyMigrations(url: string): Promise<void> {
+export async function applyMigrations(
+  url: string,
+  migrationsFolder = MIGRATIONS_FOLDER,
+): Promise<void> {
   const client = postgres(url, { max: 1, onnotice: () => {} })
   try {
-    await migrate(drizzle(client), { migrationsFolder: MIGRATIONS_FOLDER })
+    await migrate(drizzle(client), { migrationsFolder })
   } finally {
     await client.end()
   }
 }
 
-/** Cria um banco vazio e aplica nele as migrações do projeto. */
-export async function createTestDatabase(): Promise<TestDatabase> {
+/**
+ * Cria um banco vazio e aplica nele as migrações do projeto. Com outra pasta,
+ * aplica só as dela (para testar a subida de um banco que já tem dados).
+ */
+export async function createTestDatabase(
+  migrationsFolder = MIGRATIONS_FOLDER,
+): Promise<TestDatabase> {
   if (!databaseUrl) throw new Error('DATABASE_URL não está definida.')
 
   // O nome é gerado aqui (só letras, números e `_`), por isso vai sem escape.
@@ -91,7 +99,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
   }
 
   try {
-    await applyMigrations(url)
+    await applyMigrations(url, migrationsFolder)
   } catch (error) {
     await drop()
     throw error

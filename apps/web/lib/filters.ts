@@ -44,10 +44,23 @@ function matchesProfessional(
   )
 }
 
+/** Profissional, status e busca (`query` já normalizada), sem o dia. */
+function matchesFilters(
+  appointment: Appointment,
+  filters: Omit<AppointmentFilters, 'day'>,
+  query: string,
+): boolean {
+  return (
+    matchesProfessional(appointment, filters.professionalId) &&
+    (filters.status === 'all' || appointment.status === filters.status) &&
+    (query === '' || normalizeText(appointment.patientName).includes(query))
+  )
+}
+
 const patientNameCollator = new Intl.Collator('pt-BR', { sensitivity: 'base' })
 
 /** Ordem da lista (D-15): início, depois nome do paciente, depois id. */
-function compareAppointments(a: Appointment, b: Appointment): number {
+export function compareAppointments(a: Appointment, b: Appointment): number {
   return (
     Date.parse(a.start) - Date.parse(b.start) ||
     patientNameCollator.compare(a.patientName, b.patientName) ||
@@ -69,10 +82,7 @@ export function filterAppointments(
     .filter(
       (appointment) =>
         appointmentDay(appointment) === filters.day &&
-        matchesProfessional(appointment, filters.professionalId) &&
-        (filters.status === 'all' || appointment.status === filters.status) &&
-        (query === '' ||
-          normalizeText(appointment.patientName).includes(query)),
+        matchesFilters(appointment, filters, query),
     )
     .sort(compareAppointments)
 }
@@ -103,4 +113,28 @@ export function countByDayForStrip(
     }
   }
   return counts
+}
+
+/**
+ * Consultas da semana que passam pelo profissional, pelo status e pela busca,
+ * na ordem da D-15: o filtro da lista sem o dia, para a grade de horários do
+ * desktop, em que a busca vale para os 7 dias (D-69, item 6). Consultas com
+ * `start` inválido nunca aparecem (D-11).
+ */
+export function filterWeekAppointments(
+  appointments: readonly Appointment[],
+  filters: Omit<AppointmentFilters, 'day'> & { readonly weekStart: DayKey },
+): Appointment[] {
+  const days = new Set(weekDays(filters.weekStart))
+  const query = normalizeText(filters.query)
+  return appointments
+    .filter((appointment) => {
+      const day = appointmentDay(appointment)
+      return (
+        day !== null &&
+        days.has(day) &&
+        matchesFilters(appointment, filters, query)
+      )
+    })
+    .sort(compareAppointments)
 }

@@ -2,10 +2,14 @@
  * Portas de persistência (API-D-02). O comportamento de cada método está no
  * topo de test/adapters/outbound/repository-contract.ts.
  */
-import type { BookedAppointment } from '../../domain/availability'
+import type {
+  AppointmentStatus,
+  BookedAppointment,
+} from '../../domain/availability'
 import type { Clinic, Professional, Service } from '../../domain/entities'
 import type { Interval } from '../../domain/interval'
 import type { RejectionCode } from '../../domain/rejection'
+import type { TargetStatus } from '../../domain/transitions'
 
 /** O profissional do domínio e a clínica a que ele pertence. */
 export interface ProfessionalRecord extends Professional {
@@ -15,6 +19,15 @@ export interface ProfessionalRecord extends Professional {
 /** O serviço do domínio e a clínica a que ele pertence. */
 export interface ServiceRecord extends Service {
   clinicId: string
+}
+
+/** O profissional como aparece na leitura da clínica (API-D-29). */
+export interface ProfessionalProfile {
+  id: string
+  clinicId: string
+  name: string
+  specialty: string
+  durationMinutes: number
 }
 
 /**
@@ -86,10 +99,14 @@ export interface ClinicRepository {
 
 export interface ProfessionalRepository {
   findById(id: string): Promise<ProfessionalRecord | null>
+  /** Os profissionais da clínica, por nome. */
+  listByClinic(clinicId: string): Promise<ProfessionalProfile[]>
 }
 
 export interface ServiceRepository {
   findById(id: string): Promise<ServiceRecord | null>
+  /** Os serviços da clínica, por nome. */
+  listByClinic(clinicId: string): Promise<ServiceRecord[]>
 }
 
 export interface AppointmentRepository {
@@ -98,9 +115,39 @@ export interface AppointmentRepository {
     professionalId: string,
     period: Interval,
   ): Promise<Appointment[]>
+  /**
+   * As consultas dos profissionais da clínica com início em
+   * [period.start, period.end), por início e id.
+   */
+  listByClinic(clinicId: string, period: Interval): Promise<Appointment[]>
   /** Lança `AppointmentConflictError` se sobrepuser uma consulta ativa. */
   create(appointment: NewAppointment): Promise<Appointment>
   cancel(id: string, cancellation: Cancellation): Promise<Appointment | null>
+  /**
+   * Muda o status só se ele ainda for `from` e o início ainda for o instante
+   * `start`, os dois que a regra conferiu; senão, `null` e nada muda
+   * (API-D-25, item 6).
+   */
+  updateStatus(
+    id: string,
+    change: { from: AppointmentStatus; to: TargetStatus; start: Date },
+  ): Promise<Appointment | null>
+  /**
+   * Muda o horário só de consulta `scheduled`, `confirmed` ou `no_show` cujo
+   * início ainda é o instante `fromStart`, o que as conferências leram. A
+   * consulta volta a `scheduled` sem encaixe; senão, `null` e nada muda. Lança
+   * `AppointmentConflictError` se sobrepuser outra consulta ativa (API-D-27).
+   */
+  reschedule(
+    id: string,
+    change: Interval & { fromStart: Date },
+  ): Promise<Appointment | null>
+  /**
+   * Volta a consulta cancelada ao status anterior guardado (API-D-28); sem ele,
+   * ou não estando cancelada, `null` e nada muda. Lança
+   * `AppointmentConflictError` se o horário foi ocupado.
+   */
+  undoCancellation(id: string): Promise<Appointment | null>
 }
 
 export interface Repositories {

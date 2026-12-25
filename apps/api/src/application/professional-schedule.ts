@@ -30,3 +30,23 @@ export async function findProfessionalSchedule(
 
   return { professional, clinic }
 }
+
+/**
+ * A agenda do profissional de uma consulta já gravada. A chave estrangeira
+ * garante o profissional de toda consulta, então a falta dele é dado
+ * corrompido e lança.
+ */
+export async function requireAppointmentSchedule(
+  repositories: Repositories,
+  appointment: { id: string; professionalId: string },
+): Promise<ProfessionalSchedule> {
+  const schedule = await findProfessionalSchedule(
+    repositories,
+    appointment.professionalId,
+  )
+  if (!schedule)
+    throw new Error(
+      `Profissional "${appointment.professionalId}" da consulta "${appointment.id}" não encontrado.`,
+    )
+  return schedule
+}

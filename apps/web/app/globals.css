@@ -107,6 +107,17 @@
   --color-foreground: var(--color-ink);
 }
 
+/* Listra de "aqui não dá" da grade de horários (docs/design/grade-de-horarios.md,
+   "Faixas fora do atendimento e indisponíveis"): soma a listra ao fundo que
+   já existe (`card` ou `line-2`), então a faixa continua com a cor do dia. */
+@utility bg-unavailable {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-line-strong) 0 1px,
+    transparent 1px 8px
+  );
+}
+
 @layer base {
   html,
   body {

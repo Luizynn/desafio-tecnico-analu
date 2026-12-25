@@ -36,6 +36,20 @@
       "when": 1798166464601,
       "tag": "0004_appointment_override",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798170361855,
+      "tag": "0005_appointment_statuses",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798173165201,
+      "tag": "0006_status_before_cancel_check",
+      "breakpoints": true
     }
   ]
 }

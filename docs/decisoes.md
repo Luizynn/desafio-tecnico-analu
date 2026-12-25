@@ -5,8 +5,9 @@ Cada decisão tem data, o que foi decidido, o motivo e o que muda no código e n
 
 Situação de cada decisão:
 
-- **Aprovada**: revista e aprovada. As D-01 a D-03 e a D-12 já estavam no plano de entrega; as D-04 a D-60 foram aprovadas em 2026-12-22 e as D-61 a D-67 (arrastar e soltar, história 06) em 2026-12-23.
+- **Aprovada**: revista e aprovada. As D-01 a D-03 e a D-12 já estavam no plano de entrega; as D-04 a D-60 foram aprovadas em 2026-12-22 as D-61 a D-67 (arrastar e soltar, história 06) em 2026-12-23 e as D-68 a D-90 (grade de horários e front ligado à API, histórias 07 e 08) em 2026-12-25.
 - **Substituída**: deixou de valer porque uma decisão mais nova tomou o lugar dela (indicada na própria decisão). O texto fica para histórico.
+- **Pendente de aval**: escrita, mas ainda sem a aprovação da dona do projeto. Nenhuma está assim hoje.
 
 Termos usados aqui:
 
@@ -1037,3 +1038,336 @@ Termos usados aqui:
 - **Consequência que aceitamos:** detalhes de toque que uma biblioteca já resolve (bloquear a rolagem, menu de contexto, segundo dedo) ficam por nossa conta e precisam do E2E com toque (CA-279, CA-280).
 - **Impacto no código:** nenhuma dependência nova em `package.json`. Um hook de arraste em `apps/web/hooks/` ou em `components/agenda/` (a cargo do planejamento).
 - **Impacto nos testes:** CA-278 e CA-279 (história 06). O E2E de toque usa um contexto com `hasTouch` e eventos de toque do Chromium.
+
+## D-68. Visão "Horários": `visao=horarios` e o controle "Semana | Horários | Mês"
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25. Amplia a D-14, a D-49 e a D-53 sem mudar o que elas dizem para as visões da semana e do mês.
+- **Decisão:**
+  1. **Parâmetro:** `visao=horarios` liga a grade de horários. `visao=mes` continua sendo o mês, e sem o parâmetro a tela continua na visão da semana (padrão, nunca gravado). Qualquer outro valor (`Horarios`, `horários`, `abc`, vazio) vale como semana e a URL é corrigida sem `visao`, substituindo a entrada atual (D-49, item 1). `semana` e `dia` são lidos, validados e gravados como na D-14. Exemplo: `semana=2026-12-14&dia=2026-12-18&visao=horarios`. A ordem dos parâmetros é a da D-49, item 2.
+  2. **Controle:** o grupo "Visão da agenda" da D-53 passa a ter três botões, nesta ordem: "Semana", "Horários", "Mês" (a ordem da issue #118). O padrão é o mesmo: botões com `aria-pressed`, sem rádio, sem abas e sem atalho de teclado. No celular, os três dividem a largura toda em partes iguais, com 44 px de altura (D-30). A ordem do Tab ganha uma parada entre "Semana" e "Mês".
+  3. **Trocar de visão** só põe, troca ou tira `visao`. Semana, dia, profissional, status, busca e `falhas` não mudam, então ir e voltar entre as três visões leva sempre ao mesmo lugar. Escolher a visão que já está na tela não faz nada. Cada troca cria uma entrada no histórico (D-14, item 6) e tira o aviso (D-51, item 5).
+  4. **Navegação na visão Horários:** é a da visão da semana. ‹, "Hoje" e › (nomes "Semana anterior", "Hoje" e "Próxima semana") e os atalhos ←, → e T trocam de semana com `changeWeek` (D-14, item 3; D-37). / leva à busca. A ajuda (D-41) mostra os textos da visão da semana. O `h1` continua "Agenda da semana" e o intervalo continua "14 dez – 20 dez".
+  5. **Abrir um dia na visão do mês** continua levando à visão da semana (D-49, item 5). **"Ver consulta"** (D-47, item 6) mantém `visao=horarios` quando a recepção está na grade; vindo da semana ou do mês, continua como hoje.
+  6. A visão padrão continua sendo a da semana. Todas as URLs já escritas nos critérios continuam iguais.
+- **Motivo:** a issue pede uma terceira visão no mesmo cabeçalho. Usar o parâmetro que já existe evita um segundo jeito de guardar a visão e mantém a ida e volta sem perder o lugar, que é o que a D-49 já garante entre semana e mês. A grade mostra uma semana, então ela navega por semana; ter outra regra de navegação para a mesma semana seria mais um comportamento para testar.
+- **Impacto no código:** `AgendaParams.view` passa a aceitar `'slots'` (nome a cargo do planejamento) além de `'month'`; `parseAgendaParams`, `toAgendaSearch`, `viewOf` e `changeView` ganham o valor novo; `AgendaView` ganha a terceira visão; `ViewSwitch` ganha a terceira opção. `showAppointmentParams` passa a manter a visão quando ela é a grade. Os atalhos de semana valem na grade como na semana.
+- **Impacto nos testes:** CA-300 a CA-304 (história 07). O CA-226 e os testes que contam Tabs desde o topo (`e2e/teclado.spec.ts`) precisam de um Tab a mais. O CA-247 ganha `visao=horarios` na lista de valores válidos.
+
+## D-69. O que a grade de horários mostra no desktop
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. **O que sai e o que entra:** a 760 px ou mais, saem a faixa de dias e o card da lista do dia (com as pílulas de resumo). Entra um card com o título `h2` "Horários · 14 dez – 20 dez" (recebe foco por programa, como o título do card do dia) e a grade. O cabeçalho da tela, os filtros e a região de avisos ficam onde estão.
+  2. **Colunas:** 7, de segunda a domingo (D-05), com a mesma largura, à direita de uma coluna estreita de horas. O topo de cada coluna mostra o dia da semana curto e o número ("Seg 14"), a contagem do dia pela regra da D-13 (o mesmo texto da faixa; se a palavra não couber, só o número, com a palavra no nome acessível, como na D-50, item 3), "HOJE" no dia de hoje e o nome do feriado, quando houver. O topo das colunas não é botão.
+  3. **Linhas:** de 30 em 30 minutos, das 08:00 às 18:00 (D-24), ou seja, 20 faixas, com o rótulo do início de cada faixa na coluna de horas ("08:00", "08:30", até "17:30"). Todas as faixas têm a mesma altura. A faixa pode esticar pela D-72.
+  4. **Dias fechados:** domingo e feriado (`isClinicClosed`, D-12) têm a coluna inteira em cinza (`line-2`) e, no topo, o texto "Sem atendimento" ou o nome do feriado. O motivo está escrito, então não depende só da cor (WCAG 1.4.1). Consultas já marcadas nesses dias aparecem normalmente (D-12, item 4).
+  5. **Linha de "agora":** uma linha horizontal só na coluna de hoje (em São Paulo), na altura do minuto atual, e só quando agora está dentro da faixa de horas mostrada. Ela anda a cada minuto, pelo relógio da tela. É `aria-hidden`: hoje já é dito no topo da coluna. Fora do arraste, os horários que já passaram não ganham marcação.
+  6. **Filtros:** "Profissional", "Status", "Buscar paciente" e "Limpar filtros" aparecem e valem. Na grade só aparecem as consultas que passam pelos três, com a mesma regra da lista (D-15, D-16, D-19). Diferença em relação à D-16: no desktop a busca vale para os 7 dias da grade, porque a tela mostra a semana inteira e não um dia. Canceladas aparecem riscadas, como na lista (D-15). A contagem do topo das colunas continua a da D-13 (só o profissional muda o número).
+  7. **Semana sem blocos:** a grade continua desenhada. Acima dela, dentro do card, aparece "Nenhuma consulta com esses filtros nesta semana." com o botão "Limpar filtros"; com busca, "Nenhuma consulta para “{termo}” nesta semana." com o mesmo botão; sem nenhum filtro, "Nenhuma consulta nesta semana.", sem botão.
+  8. **Carregando e erro:** carregando, a grade aparece sem blocos, com `aria-busy="true"` e "…" na contagem de cada coluna. Erro: o bloco de erro da lista do dia ("Não foi possível carregar a agenda", com "Tentar de novo") aparece acima da grade, e as contagens mostram "—". O foco depois do "Tentar de novo" segue a D-56, item 2, com o título "Horários · …".
+  9. **O `dia` da URL** não aparece marcado na grade do desktop. Ele continua na URL para a ida e volta entre as visões (D-49, item 3) e é o dia mostrado no celular (D-76).
+- **Motivo:** a grade responde "o que acontece em cada horário da semana" e substitui a lista e a faixa, que dizem a mesma coisa de outro jeito. Manter a contagem da D-13 deixa o número de cada dia igual ao da faixa e do mês. Aplicar a busca à semana inteira é o que a recepção espera quando vê sete dias na tela; restringir a um dia invisível pareceria um erro.
+- **Consequência que aceitamos:** com um filtro de status ou uma busca, o número do topo da coluna pode ser diferente da quantidade de blocos (a mesma consequência da D-13, item 5).
+- **Impacto no código:** um componente novo da grade, escolhido por `AgendaScreen` pela visão. Filtrar a semana inteira pede uma variante de `filterAppointments` sem o dia (ou com os 7 dias). Os textos novos ficam em `lib/agenda-view.ts`. A contagem reaproveita `countByDayForStrip`.
+- **Impacto nos testes:** CA-305 a CA-307 e CA-314 a CA-316 (história 07).
+
+## D-70. O bloco de cada consulta na grade
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. **Posição e altura:** o topo do bloco fica no minuto exato do início (horário de parede de São Paulo, D-01) e a altura é a duração exata, na escala de uma faixa para 30 minutos. Uma consulta de 45 minutos ocupa uma faixa e meia; uma que começa às 08:15 começa no meio da faixa de 08:00. A exibição não arredonda nada; o encaixe de 30 em 30 minutos vale só ao soltar (D-74).
+  2. **Texto:** linha 1 com "{hora de início} · {paciente}" ("15:00 · Paula Reis"). Linha 2, só em blocos de 30 minutos ou mais: "{status curto} · {profissional}" ("Aguardando · Dra. Ana Exemplo"). Os status curtos são os da D-28 (Aguardando, Confirmada, Não compareceu), mais Realizada e Cancelada. O texto que não cabe é cortado com reticências e nunca passa da borda do bloco.
+  3. **Salvando:** a linha 2 vira "Salvando…". Num bloco de menos de 30 minutos, que só tem a linha 1, "· Salvando…" entra no fim dela.
+  4. **Cor:** fundo suave e borda esquerda forte com a cor do status (os tokens das pílulas, `docs/design/identidade.md`). Cancelada: texto riscado e em `muted`, como na lista. O status está escrito na linha 2 e no nome acessível, então a cor não é o único sinal (WCAG 1.4.1).
+  5. **O ⋯** aparece no canto de cima, à direita, como sinal visual (`aria-hidden`); o bloco inteiro é o botão do menu (D-73).
+  6. **Nome acessível:** "{hora} · {paciente}, {status}, {profissional}, {dia da semana}, {dia} de {mês}, das {início} às {fim}". Exemplo: "15:00 · Paula Reis, Aguardando confirmação, Dra. Ana Exemplo, sexta, 18 de dezembro, das 15:00 às 15:30". Ele começa pelo texto visível da linha 1 e contém o da linha 2 (WCAG 2.5.3). Salvando, acrescenta ", salvando".
+  7. **Data inválida** (D-11): a consulta não aparece na grade, como já não aparece na lista.
+- **Motivo:** a altura pela duração é o que faz a grade mostrar os horários ocupados, e é o pedido da issue. Mostrar o horário exato, sem arredondar, evita que uma consulta vinda da API às 08:15 pareça estar às 08:00. A linha do status e do profissional é o mínimo para a recepção ler a grade sem abrir cada menu, já que a coluna mistura profissionais.
+- **Consequência que aceitamos:** num bloco de menos de 30 minutos (por exemplo, um retorno de 15 minutos vindo da API), o status visível é só a cor. Ele continua no nome acessível e no menu.
+- **Impacto no código:** uma função pura em `lib/` que, para as consultas de um dia e a faixa de horas, devolve topo, altura, trilha e número de trilhas de cada bloco (com a D-71), testada sem navegador. Os textos ficam em `lib/agenda-view.ts`.
+- **Impacto nos testes:** CA-308 a CA-310 (história 07).
+
+## D-71. Consultas sobrepostas na mesma coluna
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. **Grupo:** dois blocos do mesmo dia se sobrepõem quando os intervalos `[início, fim)` se cruzam. Intervalos que só encostam (um termina 09:00, o outro começa 09:00) não se sobrepõem (a mesma regra da D-26). Um grupo junta todos os blocos ligados por sobreposição, mesmo em cadeia (A cruza B e B cruza C formam um grupo só).
+  2. **Trilhas:** dentro do grupo, os blocos ficam lado a lado, em trilhas verticais. Na ordem da D-15 (início, nome do paciente, id), cada bloco vai para a primeira trilha da esquerda que está livre no horário dele. Todos os blocos do grupo têm a mesma largura: a da coluna dividida pelo número de trilhas do grupo. Um bloco sem sobreposição ocupa a coluna inteira.
+  3. **Quem entra:** só os blocos visíveis depois dos filtros. Uma consulta escondida pelo filtro não ocupa trilha. Uma Cancelada visível ocupa trilha como qualquer outra.
+  4. **Mesmo profissional sobreposto** (dado vindo da API; a tela não deixa criar, D-26): segue a mesma regra, sem alerta nem marcação a mais.
+  5. Não há limite de trilhas. Com muitas trilhas, o texto é cortado (D-70, item 2) e o nome acessível continua inteiro.
+- **Motivo:** dois profissionais no mesmo horário é o caso comum da clínica, e os dois blocos precisam aparecer inteiros, sem um esconder o outro. Trilhas lado a lado são o padrão dos calendários conhecidos e têm uma regra simples de testar. A ordem da D-15 deixa o resultado sempre igual para os mesmos dados.
+- **Consequência que aceitamos:** a 760 px, com três trilhas, cada bloco tem uns 30 px de largura e mostra pouco texto.
+- **Impacto no código:** parte da função pura da D-70.
+- **Impacto nos testes:** CA-311 e CA-312 (história 07).
+
+## D-72. Consulta fora da faixa das 08:00 às 18:00
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. **A faixa estica:** se alguma consulta da semana mostrada começa antes das 08:00 ou termina depois das 18:00, a grade daquela semana começa na meia hora cheia anterior ao início mais cedo e termina na meia hora cheia seguinte ao fim mais tarde. Exemplos: uma consulta às 07:15 faz a grade começar às 07:00; uma que termina às 18:15 faz a grade ir até 18:30. A conta usa todas as consultas da semana com data válida, com ou sem filtro, para a grade não mudar de altura quando a recepção filtra. No celular vale a mesma faixa da semana (D-76).
+  2. **Faixas fora do atendimento** (antes das 08:00 e a partir das 18:00) aparecem listradas em cinza, com o rótulo de hora, e nunca aceitam soltar (D-74; o motivo é "Horário fora do atendimento da clínica.", D-24, item 5).
+  3. **O bloco** aparece inteiro e se comporta como qualquer outro: abre o menu e, se Remarcar estiver habilitado (D-61, item 2), pode ser arrastado para uma faixa válida.
+  4. Na semana sem consultas fora do horário, a grade volta a ser das 08:00 às 18:00.
+  5. A grade nunca passa da meia-noite: uma consulta que atravessa a meia-noite é cortada no fim do dia dela.
+- **Motivo:** esconder uma consulta que existe é o pior erro de uma agenda. Esticar a grade mostra a consulta no lugar certo sem criar uma área especial ("antes das 08:00") com regras próprias. Esticar só a semana que precisa mantém a grade normal compacta.
+- **Impacto no código:** a faixa de horas da semana sai de uma função pura em `lib/`, ao lado de `CLINIC_OPEN_HOUR` e `CLINIC_CLOSE_HOUR`.
+- **Impacto nos testes:** CA-313 (história 07).
+
+## D-73. O bloco é o botão do menu ⋯
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25. Muda a D-64, item 1, só na grade: lá o bloco inteiro abre o menu e também arrasta.
+- **Decisão:**
+  1. **Botão:** cada bloco é o botão do menu ⋯ da consulta, com o mesmo menu, as mesmas ações e as mesmas regras da lista (`aria-haspopup="menu"`, `aria-expanded`, D-07, D-08, D-21). Clique, Enter, Espaço ou seta para baixo abrem o menu; seta para cima abre no último item habilitado (D-21, item 3). Esc fecha e devolve o foco ao bloco.
+  2. **Arraste e clique no mesmo bloco:** com mouse ou caneta, mover 5 px ou mais com o botão apertado começa o arraste (D-64, item 2); soltar sem chegar a isso é um clique e abre o menu. No toque, tocar abre o menu e segurar parado por 400 ms começa o arraste (D-64, item 3). Um arraste nunca abre o menu ao soltar. Bloco de consulta que não arrasta (Cancelada, Realizada) só abre o menu.
+  3. **Tab:** cada bloco é uma parada, na ordem das colunas (segunda a domingo) e, dentro de cada coluna, na ordem da D-15. Não há navegação por setas entre blocos: ← e → continuam sendo os atalhos de semana (D-37), e com o foco num bloco valem como valem com o foco num ⋯ fechado (D-38, consequência).
+  4. **Salvando:** o bloco tem `aria-disabled="true"`, continua focável, não abre o menu e não arrasta (D-27, item 9; D-61, item 2).
+  5. **Foco depois de uma ação** (a D-19 lida na grade): se o bloco continua na grade, mesmo em outro lugar, o foco vai para ele. Se ele saiu (pelo filtro, ou remarcado para outra semana), vai para o bloco seguinte na ordem do Tab, senão para o anterior, senão para o título "Horários · …". Depois de soltar, o foco vai sem rolar a página (D-66, item 4). Na recusa da D-63 e ao cancelar o arraste, o foco não se move.
+  6. **Nova consulta na grade:** a "lista" da D-47 são os blocos visíveis. O foco vai para o bloco novo, se ele aparece; senão, para "Nova consulta". O "Ver consulta" aparece quando o bloco não está visível (D-47, item 5).
+- **Motivo:** um ⋯ separado dentro de um bloco de 30 px de largura (D-71) não teria área nenhuma para clicar e deixaria o resto do bloco sem função. Fazer o bloco inteiro abrir o menu dá o maior alvo possível, inclusive no toque, e é como os calendários conhecidos funcionam. O limiar de 5 px e o segurar de 400 ms já separam clique e arraste na história 06. Uma parada de Tab por bloco é o mesmo modelo da lista (uma por ⋯) e não traz um padrão de teclado novo.
+- **Consequência que aceitamos:** numa semana cheia, a grade tem mais paradas de Tab do que a lista de um dia (umas 25 contra umas 4).
+- **Impacto no código:** `ActionMenu` passa a poder usar o bloco como botão. `useAppointmentDrag` hoje ignora o `pointerdown` em botões (`INTERACTIVE_SELECTOR`); na grade, o bloco é botão e alvo do gesto ao mesmo tempo, e o clique que vem depois de um arraste precisa ser descartado. O cálculo do foco reaproveita `focusTargetAfterAction` com a ordem dos blocos.
+- **Impacto nos testes:** CA-317 a CA-321 (história 07).
+
+## D-74. Arrastar na grade: alvo, encaixe e novo início
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25. Amplia a D-62 e a D-63 para a grade; nada muda na visão da semana.
+- **Decisão:**
+  1. **O que arrasta:** o mesmo da D-61, item 2 (Remarcar habilitado e nenhuma ação salvando).
+  2. **Alvos:** qualquer faixa de 30 minutos de qualquer coluna da semana mostrada (no celular, do dia mostrado, D-76). O topo das colunas, a coluna de horas, os filtros, o cabeçalho e o que fica fora do card não são alvo: soltar ali cancela sem fazer nada (D-62, item 3). Não há soltar em outra semana.
+  3. **Encaixe:** o bloco guarda o ponto onde foi pego. O novo horário é a altura do topo do bloco (a posição do ponteiro menos a distância entre o ponto pego e o topo), arredondada para a meia hora mais próxima; no meio exato, arredonda para a meia hora seguinte. Se o topo ficaria acima da primeira faixa, vale a primeira; abaixo da última, a última. O dia é o da coluna sob o ponteiro.
+  4. **Novo início:** o dia e o horário de parede do encaixe, em São Paulo (`rescheduleStart`, D-01), em qualquer fuso do navegador. A duração e o profissional não mudam. Uma consulta que começava fora do passo (08:15) passa a começar no horário do encaixe.
+  5. **Origem:** se o novo início é igual ao atual, soltar não faz nada: nenhuma validação, nenhuma chamada e nenhum aviso (como a D-62, item 2).
+  6. **Validação e caminho:** os da D-63, itens 2 a 6, com o dia e o horário do encaixe: `validateReschedule` com o `now` do soltar e as consultas da semana em cache (passado, domingo, feriado, horário fora da lista da duração e conflito com o mesmo profissional). A recusa usa o mesmo texto ("A consulta de {paciente} não foi remarcada para {dia}, {hora}. {motivo}") e o mesmo "Revisar". Se passa, segue a D-61, item 3: a consulta muda na hora, com "Aguardando confirmação" (D-02), "Salvando…", aviso só com a resposta, volta atrás com alerta e "Revisar" na falha ou na recusa da API (D-60, itens 4 a 7). Nenhum método novo na `AgendaApi`.
+  7. **Mesmo dia, outro horário:** o bloco muda de lugar na mesma coluna na hora e mostra "Salvando…" até a resposta.
+  8. **Gesto:** valem a D-64, itens 2, 3 e 5 a 8 (limiar, segurar no toque, cancelamentos, Esc, atalhos parados, rolagem automática da página na vertical, nenhum texto selecionado), e a D-67 (Pointer Events, sem biblioteca).
+- **Motivo:** a issue pede soltar em qualquer dia e horário, com encaixe de 30 minutos. Guardar o ponto pego faz o bloco não pular quando a recepção o pega pela metade de baixo, e a prévia da D-75 mostra antes de soltar onde ele vai cair. Usar a mesma validação e o mesmo caminho do modal é a garantia de que o arraste nunca fura uma regra do menu, que é o que a D-61 já exige.
+- **Consequência que aceitamos:** uma consulta que estava fora do passo (08:15) não pode ser arrastada para outro horário fora do passo; para isso não há caminho, nem no modal (D-24).
+- **Impacto no código:** funções puras em `lib/` para a faixa sob o ponteiro (com o encaixe e o ponto pego) e para o estado de cada faixa durante o arraste, ao lado de `dropTarget` e `dragDayStates` de `lib/drag-target.ts`, chamando `validateReschedule` com o horário da faixa em vez do horário atual. No soltar, a tela chama o mesmo `saveReschedule` da D-61.
+- **Impacto nos testes:** CA-322 a CA-332 e CA-335 (história 07).
+
+## D-75. Aparência durante o arraste na grade
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25. Segue a D-65; o que muda é que o alvo é uma faixa da grade, e não um dia da faixa de dias.
+- **Decisão:**
+  1. **Bloco de origem:** continua no lugar, com fundo cinza e contorno tracejado, sem esmaecer o texto (D-65, item 2).
+  2. **Prévia no lugar do encaixe:** com o ponteiro sobre uma coluna, aparece um bloco de prévia na coluna e no horário do encaixe (D-74, item 3), com a altura da duração. Alvo válido: borda de destaque forte e o texto "{novo horário} · {paciente}" ("10:00 · Paula Reis"). Alvo inválido: listrado, com o texto "Indisponível", e o cursor `not-allowed`. Na origem e fora das colunas não há prévia. A grade não usa o fantasma que segue o ponteiro (D-65, item 1): a prévia já mostra onde a consulta vai cair.
+  3. **Indisponíveis em toda a grade:** desde o começo do arraste, cada faixa em que a consulta não pode começar (passado, domingo, feriado, horário fora da lista da duração, conflito com o mesmo profissional) fica listrada. As faixas válidas ficam sem marca. O padrão listrado não é só cor (WCAG 1.4.1). O estado é calculado com o `now` do começo do arraste; ao soltar vale o `now` do soltar (D-63, item 3).
+  4. "Indisponível" e o texto da prévia são `aria-hidden`; nenhum nome acessível muda durante o arraste (D-65, item 6).
+  5. **Cursor:** `grab` sobre um bloco que arrasta, `grabbing` durante o arraste, `not-allowed` sobre alvo inválido (D-65, item 5).
+  6. Sem animação (D-65, item 7).
+- **Motivo:** a issue pede que horários passados, conflitos, domingo e feriado apareçam como indisponíveis durante o arraste. Marcar a grade inteira desde o começo mostra para onde a consulta pode ir antes de a recepção escolher. Uma prévia encaixada diz o horário exato do soltar, coisa que um fantasma solto não diz.
+- **Impacto no código:** a grade recebe o estado de cada faixa e a faixa sob o ponteiro; o bloco recebe se arrasta e se está sendo arrastado. A spec visual fica em `docs/design/` (arquivo a cargo do designer), só com tokens que já existem.
+- **Impacto nos testes:** CA-333 e CA-334 (história 07).
+
+## D-76. Grade de horários no celular, abaixo de 760 px
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. **Um dia por vez:** a faixa de dias da visão da semana continua no alto (com a contagem da D-13 e as mesmas regras de toque e rolagem), e escolher um dia muda o `dia` da URL (D-14). Abaixo dela, a grade mostra só esse dia: a coluna de horas e uma coluna. O título do card é "Horários · sex, 18 dez".
+  2. **Busca e vazio:** a busca vale para o dia mostrado, como na lista (D-16 ao pé da letra). Quando nenhum bloco do dia passa pelos filtros, o texto e o botão acima da grade são os do vazio da lista do dia (`emptyStateFor`), e não os da semana (D-69, item 7).
+  3. **Arrastar muda só o horário:** o dia é sempre o mostrado. Mover o dedo na horizontal não muda o dia, e a faixa de dias não é alvo (soltar sobre ela cancela sem fazer nada). Para outro dia, a recepção usa "Remarcar" no menu, ou a visão da semana, em que se solta na faixa (D-62).
+  4. **Rolagem automática:** só a da página, na vertical (D-64, item 7). A faixa de dias não rola durante o arraste.
+  5. **Tamanhos:** cada faixa de 30 minutos tem pelo menos 48 px de altura, então um bloco de 30 minutos tem pelo menos 44 px (D-30). Um bloco de menos de 30 minutos, ou estreito por causa de trilhas (D-71), fica abaixo de 44 px: é uma exceção como a da D-57, item 5, e passa na WCAG 2.5.8 (mínimo de 24 px).
+  6. A 320 px nada rola na horizontal.
+  7. **Trocar de dia** pela faixa cria uma entrada no histórico (D-14, item 6) e a região viva anuncia o dia como na lista (D-40, item 2).
+- **Motivo:** sete colunas a 320 px dariam uns 38 px por dia, sem lugar para nome nem horário. Um dia por vez com a faixa que a recepção já conhece é o que a issue pede. Prender o arraste ao dia evita um gesto que cruza a tela inteira com o dedo, e a semana já tem o arraste para a faixa.
+- **Impacto no código:** a grade recebe os dias que mostra (7 ou 1) pela largura. Se a escolha for por CSS, os critérios de celular rodam no navegador (Playwright).
+- **Impacto nos testes:** CA-336 a CA-338 (história 07).
+
+## D-77. Almoço e expediente por profissional ficam fora desta história
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25. A história 08 respondeu ao item 3 (D-84).
+- **Decisão:**
+  1. A grade usa só o horário da clínica: das 08:00 às 18:00, de segunda a sábado (D-24), sem domingos e feriados (D-12). Ela não desenha almoço nem expediente por profissional, e não marca indisponível por causa deles durante o arraste.
+  2. Se a API recusar um horário por um motivo que a tela não conhece (almoço, fora do expediente do profissional), vale a recusa da API da D-60, item 5: a consulta volta, aparece o alerta e o "Revisar".
+  3. Quando a tela receber a disponibilidade por profissional, a marcação de indisponível da D-75 pode passar a usá-la. Isso é decisão da história de integração, não desta.
+- **Motivo:** o front não tem esses dados hoje. O expediente com almoço existe só no backend (API-D-19: a Dra. Ana tem almoço das 12:00 às 14:00 e o Dr. Bruno atende das 09:00 às 15:00, sem almoço). Como cada coluna mistura profissionais, uma faixa de almoço da clínica seria uma regra inventada e estaria errada para o Dr. Bruno.
+- **Consequência que aceitamos:** com a tela ligada ao backend, soltar a consulta da Dra. Ana às 12:30 parece válido, muda de lugar e volta com o alerta.
+- **Impacto no código:** nenhum nesta história.
+- **Impacto nos testes:** CA-342 (história 07).
+
+## D-78. Estrutura acessível e anúncios da grade
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25. Segue a D-66 para o arraste.
+- **Decisão:**
+  1. **Estrutura:** a grade não é `role="grid"`, porque não tem navegação por setas (D-73, item 3). Cada coluna é uma `section` com um título `h3` (visível, completado por texto só para leitor de tela) cujo nome é "{Dia da semana}, {dia} de {mês}, {contagem falada}[, hoje][, feriado: {nome}][, sem atendimento]". Exemplos: "Sexta, 18 de dezembro, 1 consulta, hoje"; "Domingo, 20 de dezembro, nenhuma consulta, sem atendimento". Dentro da seção, os blocos visíveis ficam numa lista (`ul`), na ordem da D-15; sem blocos, não há lista. Rótulos de hora, linhas, linha de "agora", faixas fora do atendimento e marcas de arraste são `aria-hidden`.
+  2. **Anúncio:** a região `aria-live="polite"` que já existe (D-40, item 2) fala, depois de trocar de visão, de semana ou de filtro: "{N} consultas na semana de 14 a 20 de dezembro", "1 consulta na semana de …", "Nenhuma consulta na semana de …" e, com busca, "Nenhuma consulta para “{termo}” na semana de …". N é o número de blocos visíveis. Semana que cruza meses: "na semana de 28 de dezembro a 3 de janeiro". No celular, trocar de dia fala a frase da lista ("1 consulta em sexta, 18 de dezembro").
+  3. **Arraste:** nada novo (D-66, itens 1 a 3). O "Remarcar" do menu continua sendo o caminho sem arraste (WCAG 2.5.7), e só o resultado é anunciado.
+  4. Nenhuma região viva nova.
+- **Motivo:** sem setas, uma grade ARIA prometeria uma navegação que não existe. Títulos por dia e listas de blocos são lidos como a lista do dia, que o leitor de tela já percorre bem. O anúncio repete a forma da frase da semana e do mês ("N consultas em …").
+- **Impacto no código:** textos novos em `lib/agenda-view.ts`, ao lado de `listAnnouncement`.
+- **Impacto nos testes:** CA-339 a CA-341 (história 07).
+
+## D-80. Como a página escolhe entre a API fake e a API real
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25 (história 08).
+- **Decisão:**
+  1. A página lê `NEXT_PUBLIC_API_URL` num lugar só. Ausente, vazia ou só com espaços: usa a API fake, exatamente como hoje (`createDefaultApi`).
+  2. Um endereço válido com `http://` ou `https://`: usa o adaptador HTTP. A barra final é ignorada, para nunca sair barra dupla nos pedidos.
+  3. Qualquer outro valor (sem protocolo, outro protocolo, texto que não é URL): usa a API fake e mostra o aviso de endereço inválido (D-81, item 2). Nunca cai na fake em silêncio.
+  4. `NEXT_PUBLIC_CLINIC_ID` é opcional. Sem ela, vale o id da clínica do seed (`11111111-1111-4111-8111-111111111111`). A tela não confere o formato: um id errado dá 404 na API e vira erro de carga.
+  5. As duas variáveis entram no código na hora do `next dev` ou do `next build`. Trocar o valor pede reiniciar o `dev` ou fazer outro build.
+  6. A interface `AgendaApi`, a API fake e o `AgendaScreen` não mudam. Só a escolha da API em `app/agenda-route.tsx` muda. O adaptador HTTP implementa todos os métodos, inclusive os opcionais `undoCancellation` e `createAppointment`.
+- **Motivo:** é o menor caminho para uma integração de verdade. A fake como padrão mantém todos os testes e a versão da Vercel como estão. A `AgendaApi` já foi pensada como o único ponto de troca (comentário do topo de `lib/api.ts`). Um endereço errado que caísse na fake sem aviso faria quem avalia achar que está vendo a API.
+- **Impacto no código:** uma função que lê a configuração e devolve a API da página, no lugar de `createDefaultApi` em `AgendaRoute`. Um `apps/web/.env.example` com as duas variáveis comentadas.
+- **Impacto nos testes:** CA-401 a CA-404 (história 08).
+
+## D-81. Aviso de que a agenda está usando a API
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25 (história 08).
+- **Decisão:**
+  1. No modo API, aparece no topo da agenda, no mesmo lugar e com o mesmo estilo do aviso da simulação de falhas (D-29, item 3), o texto "Dados da API em {endereço}. As mudanças ficam salvas no banco.", com o endereço sem a barra final.
+  2. Com endereço inválido (D-80, item 3): "Endereço da API inválido ({valor}). A agenda usa os dados de exemplo.".
+  3. Com a clínica fora do fuso de São Paulo (D-82, item 7), o aviso do item 1 ganha "A clínica da API está no fuso {fuso}. A agenda só funciona no fuso de São Paulo.".
+  4. Com o relógio da API diferente do navegador, o aviso ganha a frase da D-83, item 4.
+  5. O aviso não é região viva, não tem link nem botão e não entra na ordem do Tab. Com a simulação de falhas ligada, os dois aparecem, primeiro o de modo.
+  6. No modo fake não aparece nada novo.
+- **Motivo:** quem avalia precisa saber qual API está vendo, e a frase "ficam salvas no banco" explica por que recarregar não desfaz nada. Sem link e sem região viva, o aviso não muda a ordem do Tab nem os anúncios que as histórias anteriores testam.
+- **Impacto no código:** textos novos e um bloco no topo do `AgendaScreen` ou da rota, a cargo do planejamento.
+- **Impacto nos testes:** CA-402, CA-403, CA-408 e CA-419 (história 08).
+
+## D-82. Do formato da API para o modelo do front
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25 (história 08). Depende da API-D-24 e da API-D-29.
+- **Decisão:**
+  1. **Status:** `scheduled` vira `awaiting_confirmation`. `confirmed`, `completed`, `cancelled` e `no_show` ficam iguais. O caminho inverso vale ao enviar.
+  2. **Início:** o `start` da API, com offset, vira o instante em ISO UTC (`toISOString()`), como pede o tipo `IsoUtcDateTime` (D-01). Ao enviar, o adaptador manda ISO UTC com `Z`, que a API aceita (API-D-14, item 2).
+  3. **Telefone:** `patientPhone` é sempre `""`. A API não guarda telefone (LGPD), e a tela não mostra telefone (D-42, item 5).
+  4. **Id, profissional e duração:** como vêm. Os ids são UUID.
+  5. **Campos a mais** (`end`, `serviceId`, `cancelledAt`, `cancellationReason`, `override`) não entram no `Appointment`. O tipo não muda.
+  6. **Profissionais:** os de `GET /clinics/:id`, na ordem da API, com `id`, `name` e `specialty`.
+  7. **Fuso:** se `timeZone` da clínica não é `America/Sao_Paulo`, `listProfessionals` e `listAppointments` rejeitam com erro de carga, nenhuma consulta é pedida, e o aviso diz o motivo (D-81, item 3).
+  8. **Consulta que o front não entende** (status fora dos cinco, `start` que não é data) fica de fora da lista, como a fake já faz com `start` inválido (D-11).
+  9. Um link antigo com `prof=prof-1` no modo API é corrigido pela regra de sempre (D-14), porque `prof-1` não está entre os profissionais da API.
+- **Motivo:** o adaptador é o único lugar que conhece o formato da API. A tela, as regras e os testes continuam falando só o modelo do front. A agenda inteira assume o fuso de São Paulo (D-01), então uma clínica em outro fuso mostraria horários errados sem nenhum aviso. Recusar é mais honesto.
+- **Impacto no código:** funções puras de conversão no adaptador, testadas sem rede.
+- **Impacto nos testes:** CA-405 a CA-409, CA-410 e CA-413 (história 08).
+
+## D-83. O "agora" no modo API
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25 (história 08).
+- **Decisão:**
+  1. A tela continua com o relógio de `lib/clock.ts`, e as regras dela (menu, validação dos modais, arraste) usam esse relógio.
+  2. O `now` que a tela passa ao adaptador não vai para a API. A API decide com o relógio dela (API-D-25).
+  3. No modo integrado, a API roda sem `API_NOW`. O README diz isso.
+  4. Se o `now` da clínica (API-D-29) difere do relógio do navegador em mais de 5 minutos na carga, o aviso de modo ganha "O relógio da API está em {dia da semana}, {dia} {mês}, {hora}, diferente do seu. Algumas ações podem ser recusadas.". A tela nunca troca o próprio relógio pelo da API.
+- **Motivo:** a semana que a tela abre depende do relógio antes de qualquer resposta da API (D-14). Trocar o relógio da tela pelo da API pediria esperar a API para desenhar a agenda. O relógio fixo do `API_NOW` também não anda, enquanto o da tela anda. O relógio real nos dois lados é o caso normal, e o aviso cobre quem esquecer o `API_NOW` ligado. 5 minutos absorvem a diferença comum entre duas máquinas.
+- **Consequência que aceitamos:** perto do início de uma consulta, a tela pode oferecer uma ação que a API recusa. A API decide, e a tela faz a volta atrás com o motivo (D-27, item 6).
+- **Impacto no código:** nenhum no relógio. Só a comparação para o aviso.
+- **Impacto nos testes:** CA-410 e CA-419 (história 08).
+
+## D-84. Recusas, falhas e as regras que só a API conhece
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25 (história 08). Responde ao item 3 da D-77.
+- **Decisão:**
+  1. As regras da tela continuam como conferência antes de mudar (D-07, D-23 a D-26, D-45, D-60, D-63). A API é quem decide.
+  2. **O que só a API sabe:** o expediente de cada profissional (almoço da Dra. Ana, dias e horas do Dr. Bruno), a antecedência de 120 minutos, o horizonte de 90 dias e os bloqueios. Escolher um desses horários muda a tela, a API recusa, e vale a volta atrás com "Revisar" da D-46 e da D-60, com a mensagem da API no campo. É o mesmo caminho que a D-77 prevê para a grade.
+  3. **O que só a tela sabe:** os feriados nacionais (D-12) e a lista de horários da D-24. A tela recusa antes, sem chamar a API, como hoje.
+  4. **Campo de cada recusa:** `IN_THE_PAST` vai para Data se o dia é antes de hoje e para Horário se é hoje. `TOO_SOON`, `OUTSIDE_WORKING_HOURS`, `SAME_START` e `SLOT_TAKEN` vão para Horário. `BEYOND_HORIZON`, `CLINIC_BLOCKED` e `PROFESSIONAL_BLOCKED` vão para Data. `VALIDATION_ERROR` em `patientName` vai para Paciente, e `PROFESSIONAL_NOT_FOUND` para Profissional. `TRANSITION_NOT_ALLOWED`, `UNDO_NOT_ALLOWED` e qualquer outro 409 ou 422 são recusa sem campo.
+  5. **Texto:** a mensagem da API, sem mudança. A tela já põe o ponto final quando falta (D-28, item 3). Quando quem recusa o conflito é a API, o texto é "Horário já ocupado." e não o da D-26.
+  6. **Falha, não recusa:** `fetch` rejeitado, resposta 5xx, corpo que não é JSON, corpo fora do formato esperado, resposta que não chega em 10 segundos e qualquer outro 400. As alterações rejeitam com o texto de `SAVE_ERROR_MESSAGE`, e as leituras com o de `LOAD_ERROR_MESSAGE`. 404 `APPOINTMENT_NOT_FOUND` numa alteração rejeita com `NOT_FOUND_MESSAGE`, e no desfazer vira a recusa `UNDO_REFUSED_MESSAGE`, como a fake.
+  7. **Fora:** usar `GET /professionals/:id/availability` nos modais para oferecer só horários livres.
+- **Motivo:** a volta atrás com "Revisar" já existe e já está testada. Ela é o jeito certo de tratar uma regra que a tela não conhece, sem copiar para o front o expediente de cada profissional. O campo de cada código segue o que a D-23, a D-25 e a D-45 já dizem para os erros parecidos. Um 400 que não é do nome é erro do adaptador, não da recepção, por isso conta como falha.
+- **Consequência que aceitamos:** no modo API, um horário de almoço da Dra. Ana muda de lugar e volta com "Revisar". Quem resolve isso de vez é a disponibilidade nos modais, numa história própria.
+- **Complemento (revisão da história 08, 2026-12-25):** os itens 8 a 12 valem junto com os de cima.
+  - **8. Releitura depois de falha no modo API.** Uma falha do item 6 (rede, 5xx, 10 segundos sem resposta) não é recusa: o servidor pode ter gravado antes de a resposta se perder. Depois da volta atrás de sempre (D-27, D-46, D-60), com os mesmos textos ("Nada foi salvo"...), a tela invalida e relê as semanas envolvidas: a de origem e a de destino na remarcação, a da criação, e a da consulta ao confirmar, marcar como realizada ou falta, cancelar e desfazer. Vale também para uma semana já vista que está fora da tela: ela é relida quando voltar a aparecer, mesmo dentro dos 60 segundos de `staleTime`. Se a releitura também falhar, a agenda continua com os dados de antes, sem bloco de erro. Na API fake a falha nunca grava, então nada é relido, e ela não muda.
+  - **9. A releitura espera as alterações pendentes.** Enquanto outra consulta ainda salva, a releitura fica adiada até não haver nenhuma pendente: a semana relida traria por cima a versão de antes da consulta que ainda salva e apagaria o otimista dela (D-27). Uma releitura cancelada por uma alteração nova volta para a fila.
+  - **10. `SLOT_TAKEN` relê a semana de destino.** Em remarcar, criar e desfazer, a recusa `SLOT_TAKEN` diz que outra consulta ocupou o horário: a tela relê a semana de destino (a do horário pedido; no desfazer, a da consulta), para a consulta que ocupou aparecer. As outras recusas não releem nada. Para isso, `ActionRefusedError` ganha um `code` opcional com o código da API (terceiro argumento do construtor, `{ code }`). A fake e as regras da tela não mandam código, e quem já usa a classe não muda.
+  - **11. O `start` precisa dizer o fuso.** Uma consulta só é aceita com `start` em ISO 8601 com data, hora e `Z` ou `±HH:MM` (D-82, item 2). Sem isso, a hora dependeria do fuso de quem abre a página, e ela fica de fora como no D-82, item 8. Vale para a semana e para a resposta das alterações; uma alteração com resposta assim conta como falha.
+  - **12. Aviso de modo depois de "Tentar de novo".** O "Tentar de novo" de carga também relê os profissionais e a clínica quando elas falharam, e o aviso de modo ganha as frases de fuso e de relógio (D-81, itens 3 e 4) assim que a clínica chega, inclusive quando a clínica está em outro fuso e a agenda continua em erro. O relógio da API é comparado com o relógio da tela no instante em que a clínica chegou, e não com o da abertura.
+- **Impacto no código:** a tradução de erros fica no adaptador. Os textos de `lib/api.ts` são reaproveitados. A regra de quais semanas reler fica em `lib/reread-after-error.ts`, pura; o hook das ações (`useAppointmentAction`) só a aplica, com a opção `failureMayHaveSaved` que a rota liga no modo API.
+- **Impacto nos testes:** CA-416 a CA-418 (história 08). O complemento é conferido em `agenda-api-mode-recovery.test.tsx`, `agenda-api-mode-clinic.test.tsx` e `http-api-read.test.ts`.
+
+## D-85. Nova consulta no modo API
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25 (história 08). Mantém a D-42 no modo API.
+- **Decisão:**
+  1. O adaptador manda o `serviceId` do serviço da clínica com 30 minutos (`DEFAULT_APPOINTMENT_MINUTES`). Se houver mais de um, vale o primeiro na ordem da API. Assim a consulta tem 30 minutos com qualquer profissional, inclusive o Dr. Bruno, que tem 45 de padrão.
+  2. Sem serviço de 30 minutos, o adaptador recusa sem pedido, com "A clínica não tem um serviço de 30 minutos." e sem campo.
+  3. Antes de enviar, o adaptador confere a forma com a mesma função pura da D-45, sem as outras consultas: o conflito é da API.
+  4. Vai o nome normalizado (D-43) e o início em ISO UTC. O encaixe (`override`) não é enviado.
+  5. O id é o UUID que a API devolve. Os ids `nova-001` (D-42, item 4) valem só na fake.
+- **Motivo:** a D-42 promete 30 minutos e a descrição do modal diz isso. Sem o serviço, o Dr. Bruno criaria consultas de 45 minutos que a tela anunciou como de 30.
+- **Impacto no código:** o adaptador guarda os serviços lidos em `GET /clinics/:id`.
+- **Impacto nos testes:** CA-414 e CA-415 (história 08).
+
+## D-86. Motivo do cancelamento no modo API
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25 (história 08), com o motivo fixo.
+- **Decisão:**
+  1. Todo cancelamento pelo adaptador manda o motivo fixo "Cancelada pela recepção na agenda.".
+  2. O diálogo da D-22 não muda. A API fake não muda.
+- **Motivo:** o backend exige motivo (API-D-17, item 6), e o diálogo de cancelar não tem campo. Um campo novo mudaria a D-22, os CA-117 a CA-121, o foco do diálogo e a API fake, e atrasaria a integração.
+- **Consequência que aceitamos:** o banco registra que a recepção cancelou pela agenda, não o motivo real.
+- **Alternativa:** um campo "Motivo" opcional ou obrigatório no diálogo da D-22, numa história própria.
+- **Impacto no código:** uma constante no adaptador.
+- **Impacto nos testes:** CA-411 (história 08).
+
+## D-87. Desfazer no modo API
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25 (história 08). Depende da API-D-26 e da API-D-28.
+- **Decisão:**
+  1. `undoCancellation` chama `POST /appointments/:id/undo-cancellation`. Quem guarda o status anterior continua sendo a API (D-35, item 2), agora no banco.
+  2. Recusas, sem botão (D-35, item 8): "Este cancelamento não pode mais ser desfeito." (`UNDO_NOT_ALLOWED`) e "Horário já ocupado." (`SLOT_TAKEN`).
+  3. A consequência aceita na D-35 (o desfazer não confere conflito) não vale no modo API: o banco confere.
+  4. O resto da D-34 e da D-35 não muda: o botão vive o tempo do aviso.
+- **Motivo:** é a D-35 com a anotação no banco em vez da memória. A constraint fecha o buraco que a fake deixava.
+- **Impacto no código:** um método no adaptador.
+- **Impacto nos testes:** CA-412 (história 08).
+
+## D-88. Simulação de falhas e latência no modo API
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25 (história 08). Estende a D-29.
+- **Decisão:**
+  1. `?falhas=1` também vale no modo API. Um invólucro em volta do adaptador sorteia na hora da chamada e, se cair na falha, rejeita com `SAVE_ERROR_MESSAGE` **sem enviar o pedido**. Vale só para as alterações (D-29, item 2).
+  2. O modo API não tem espera artificial. A fake continua com os 400 ms de hoje.
+- **Motivo:** falhar antes de enviar é o único jeito honesto: nada foi salvo, então a volta atrás mostra a verdade. Falhar depois de enviar mostraria "a consulta voltou" para algo que o banco gravou.
+- **Impacto no código:** o invólucro recebe a taxa e o sorteio injetável, como a fake.
+- **Impacto nos testes:** CA-420 (história 08).
+
+## D-89. Deploy e como rodar os dois juntos
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada (2026-12-25): o backend não é publicado, a Vercel continua com a API fake.
+- **Decisão:**
+  1. O projeto da Vercel continua sem `NEXT_PUBLIC_API_URL`, e a versão publicada continua com a fake. Nada muda na Vercel.
+  2. O backend e o banco não são publicados nesta história.
+  3. Rodar junto, na máquina: Postgres, migração e seed de demonstração (API-D-31), `npm run dev:api` num terminal e `NEXT_PUBLIC_API_URL=http://localhost:3001 npm run dev` no outro. Sem dependência nova para subir os dois num comando só.
+  4. O CORS padrão do backend aceita `http://localhost:3000` (API-D-30). Abrir o front por outro endereço pede `CORS_ORIGINS`, e o README diz isso.
+- **Motivo:** publicar a API pede hospedagem para ela e para o Postgres, segredos e manutenção. Sem login, a agenda publicada ficaria aberta para qualquer um gravar e apagar dados. A fake na Vercel mantém a demonstração estável para quem avalia.
+- **Impacto no código:** nenhum no build. README e `.env.example`.
+- **Impacto nos testes:** CA-422 e CA-423 (história 08).
+
+## D-90. Como a integração é testada
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25 (história 08).
+- **Decisão:**
+  1. Todos os testes que já existem continuam com a API fake, sem mudar nenhum valor esperado.
+  2. O adaptador é testado com um `fetch` injetado: pedidos (método, URL, cabeçalhos, corpo), conversão do modelo, recusas, falhas e tempo esgotado, também com `TZ=UTC` e `TZ=Asia/Tokyo`. Sem rede e sem servidor.
+  3. Um teste no navegador, de ponta a ponta, roda só com `E2E_API_URL` definida, e é pulado com aviso sem ela. Um job de CI com Postgres, API e front pode rodá-lo. É a última tarefa da história e pode sair se atrasar.
+  4. O backend testa as rotas novas com `bun test`, como na história 01.
+- **Motivo:** os testes de hoje são o que garante as histórias 01 a 06 e não podem depender de banco. O `fetch` injetado prova o contrato dos dois lados sem subir nada. O teste de ponta a ponta prova que o CORS, a persistência e a recarga funcionam de verdade.
+- **Impacto no código:** o adaptador recebe o `fetch` por parâmetro. Uma variável nova no Playwright.
+- **Impacto nos testes:** CA-421 e CA-425 (história 08).

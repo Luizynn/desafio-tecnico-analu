@@ -81,19 +81,31 @@ export interface ApplyActionOptions {
 /** Campo de um modal em que a recusa aparece: remarcar (D-23) ou nova consulta (D-45). */
 export type RefusedField = NewAppointmentField
 
+/** Código da recusa da API real quando outra consulta ocupa o horário (D-84). */
+export const SLOT_TAKEN_CODE = 'SLOT_TAKEN'
+
 /**
  * A regra recusou a ação (por exemplo, o horário chegou com o menu aberto).
  * `message` é o `reason` da regra, pronto para a tela. Na remarcação e na
  * nova consulta, `field` diz em qual campo do modal a mensagem aparece (D-23,
  * D-45, item 6).
+ *
+ * `code` é o código da recusa quando quem recusou foi a API real (por
+ * exemplo, `SLOT_TAKEN`, D-84). A fake e as regras da tela não mandam código.
  */
 export class ActionRefusedError extends Error {
   readonly field?: RefusedField
+  readonly code?: string
 
-  constructor(reason: string, field?: RefusedField) {
+  constructor(
+    reason: string,
+    field?: RefusedField,
+    options: { readonly code?: string } = {},
+  ) {
     super(reason)
     this.name = 'ActionRefusedError'
     this.field = field
+    this.code = options.code
   }
 }
 
@@ -119,6 +131,18 @@ export const SAVE_ERROR_MESSAGE = 'Não foi possível salvar a alteração.'
 export const NOT_FOUND_MESSAGE = 'Consulta não encontrada.'
 export const UNDO_REFUSED_MESSAGE =
   'Este cancelamento não pode mais ser desfeito.'
+
+/**
+ * O sorteio da simulação de falhas (D-29): falha quando `random() < failureRate`.
+ * Usado pela fake e pelo invólucro do modo API (`lib/failure-simulation.ts`,
+ * D-88), para as duas sortearem do mesmo jeito.
+ */
+export function drawsSimulatedFailure(
+  failureRate: number,
+  random: () => number,
+): boolean {
+  return random() < failureRate
+}
 
 /** Dia da consulta em São Paulo, ou `null` se o `start` não for data (D-11). */
 function appointmentDay(appointment: Appointment): DayKey | null {
@@ -165,7 +189,7 @@ export function createFakeApi(options: FakeApiOptions): FakeAgendaApi {
     const failureMessage = isChange ? SAVE_ERROR_MESSAGE : LOAD_ERROR_MESSAGE
     // O sorteio acontece na hora da chamada, não depois da espera.
     const canFail = isChange || !failOnlyOnChanges
-    const fails = canFail && random() < failureRate
+    const fails = canFail && drawsSimulatedFailure(failureRate, random)
     return new Promise<T>((resolve, reject) => {
       setTimeout(() => {
         if (fails) {

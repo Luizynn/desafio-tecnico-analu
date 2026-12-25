@@ -306,6 +306,52 @@ describe('erro inesperado', () => {
   })
 })
 
+describe('cancelar com os status novos (API-CA-57, API-D-26)', () => {
+  const setStatus = (to: 'confirmed' | 'completed' | 'no_show') =>
+    repositories.appointments.updateStatus(stored.id, {
+      from: 'scheduled',
+      to,
+      start: stored.start,
+    })
+
+  it.each(['confirmed', 'no_show'] as const)(
+    'cancela uma consulta %s sem expor o status anterior',
+    async (status) => {
+      await setStatus(status)
+
+      const body = await cancelled()
+
+      expect(body.status).toBe('cancelled')
+      expect(Object.keys(body).sort()).toEqual([
+        'cancellationReason',
+        'cancelledAt',
+        'durationMinutes',
+        'end',
+        'id',
+        'override',
+        'patientName',
+        'professionalId',
+        'serviceId',
+        'start',
+        'status',
+      ])
+    },
+  )
+
+  it('consulta realizada responde 409 e não muda', async () => {
+    await setStatus('completed')
+    const before = await repositories.appointments.findById(stored.id)
+
+    const response = await cancel()
+
+    expect(await errorOf(response, 409)).toEqual({
+      code: 'TRANSITION_NOT_ALLOWED',
+      message: 'Consultas realizadas não podem ser alteradas.',
+    })
+    expect(await repositories.appointments.findById(stored.id)).toEqual(before)
+  })
+})
+
 describeWithDatabase('marcar, cancelar e marcar de novo com Postgres', () => {
   // Id fixo da API-D-19.
   const SEED_ANA = '22222222-2222-4222-8222-222222222222'

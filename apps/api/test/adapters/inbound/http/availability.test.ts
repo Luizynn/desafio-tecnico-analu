@@ -328,7 +328,10 @@ describe('erro inesperado', () => {
   it.each<[string, (base: Repositories) => Repositories]>([
     [
       'de profissionais',
-      (base) => ({ ...base, professionals: { findById: failing } }),
+      (base) => ({
+        ...base,
+        professionals: { ...base.professionals, findById: failing },
+      }),
     ],
     [
       'de consultas',

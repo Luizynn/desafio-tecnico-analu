@@ -138,7 +138,7 @@ function gatedWeeks(hold: (week: string) => boolean = () => true) {
 }
 
 const viewGroup = () => screen.getByRole('group', { name: 'Visão da agenda' })
-const viewButton = (name: 'Semana' | 'Mês') =>
+const viewButton = (name: 'Semana' | 'Horários' | 'Mês') =>
   within(viewGroup()).getByRole('button', { name })
 const button = (name: string) => screen.getByRole('button', { name })
 const h1 = () => screen.getByRole('heading', { level: 1 })
@@ -221,11 +221,19 @@ async function createLia(user: User, date = '2026-12-19', time = '10:00') {
 const viewCreated = () =>
   screen.queryByRole('button', { name: 'Ver consulta de Lia Exemplo' })
 
-describe('controle "Semana | Mês" (CA-226)', () => {
-  it('é um grupo com dois botões e "Semana" pressionado', async () => {
+// CA-300 (D-68) substitui o CA-226 na lista de botões e na ordem do Tab.
+describe('controle "Semana | Horários | Mês" (CA-226, CA-300)', () => {
+  it('é um grupo com três botões e só "Semana" pressionado', async () => {
     setup(FRIDAY)
     await weekReady()
+    expect(within(viewGroup()).getAllByRole('button')).toEqual([
+      viewButton('Semana'),
+      viewButton('Horários'),
+      viewButton('Mês'),
+    ])
     expect(viewButton('Semana')).toHaveTextContent(/^Semana$/)
+    expect(viewButton('Horários')).toHaveTextContent(/^Horários$/)
+    expect(viewButton('Horários')).toHaveAttribute('aria-pressed', 'false')
     expect(viewButton('Mês')).toHaveTextContent(/^Mês$/)
     expect(viewButton('Semana')).toHaveAttribute('aria-pressed', 'true')
     expect(viewButton('Mês')).toHaveAttribute('aria-pressed', 'false')
@@ -239,6 +247,7 @@ describe('controle "Semana | Mês" (CA-226)', () => {
     )
     const order = [
       () => viewButton('Semana'),
+      () => viewButton('Horários'),
       () => viewButton('Mês'),
       () => button('Semana anterior'),
       () => button('Hoje'),

@@ -12,6 +12,12 @@
  * `$ref`, `allOf`, `anyOf`, `oneOf` e tipos com `null` são aceitos: os testes
  * não dependem de como o documento organiza os schemas. Parâmetros, campos,
  * rotas e status a mais também são aceitos.
+ *
+ * Integração (I7-T1, API-CA-65, API-D-32): mais `/clinics/{clinicId}`,
+ * `/clinics/{clinicId}/appointments` e `/appointments/{id}/status`,
+ * `/reschedule` e `/undo-cancellation`, com CLINIC_NOT_FOUND,
+ * TRANSITION_NOT_ALLOWED, UNDO_NOT_ALLOWED e SAME_START. O desfazer não tem
+ * corpo.
  */
 import { describe, expect, it } from 'bun:test'
 import { Validator } from '@seriousme/openapi-schema-validator'
@@ -79,6 +85,42 @@ interface OpenApiDocument {
 const AVAILABILITY = '/professionals/{id}/availability'
 const APPOINTMENTS = '/appointments'
 const APPOINTMENT = '/appointments/{id}'
+const CLINIC = '/clinics/{clinicId}'
+const CLINIC_APPOINTMENTS = '/clinics/{clinicId}/appointments'
+const STATUS = '/appointments/{id}/status'
+const RESCHEDULE = '/appointments/{id}/reschedule'
+const UNDO = '/appointments/{id}/undo-cancellation'
+
+const APPOINTMENT_STATUSES = [
+  'cancelled',
+  'completed',
+  'confirmed',
+  'no_show',
+  'scheduled',
+]
+
+const APPOINTMENT_FIELDS = [
+  'id',
+  'professionalId',
+  'patientName',
+  'start',
+  'end',
+  'durationMinutes',
+  'serviceId',
+  'status',
+  'cancelledAt',
+  'cancellationReason',
+  'override',
+]
+
+const REJECTION_RULES = [
+  'IN_THE_PAST',
+  'TOO_SOON',
+  'BEYOND_HORIZON',
+  'CLINIC_BLOCKED',
+  'PROFESSIONAL_BLOCKED',
+  'OUTSIDE_WORKING_HOURS',
+]
 
 const app = createApp({
   repositories: testRepositories(),
@@ -243,6 +285,11 @@ describe('GET /openapi.json', () => {
     ['get', AVAILABILITY],
     ['post', APPOINTMENTS],
     ['delete', APPOINTMENT],
+    ['get', CLINIC],
+    ['get', CLINIC_APPOINTMENTS],
+    ['post', STATUS],
+    ['post', RESCHEDULE],
+    ['post', UNDO],
   ] as const)('descreve %s %s', async (method, path) => {
     const document = await getDocument()
 
@@ -256,6 +303,13 @@ describe('parâmetros no documento', () => {
     ['get', AVAILABILITY, 'query', 'from'],
     ['get', AVAILABILITY, 'query', 'to'],
     ['delete', APPOINTMENT, 'path', 'id'],
+    ['get', CLINIC, 'path', 'clinicId'],
+    ['get', CLINIC_APPOINTMENTS, 'path', 'clinicId'],
+    ['get', CLINIC_APPOINTMENTS, 'query', 'from'],
+    ['get', CLINIC_APPOINTMENTS, 'query', 'to'],
+    ['post', STATUS, 'path', 'id'],
+    ['post', RESCHEDULE, 'path', 'id'],
+    ['post', UNDO, 'path', 'id'],
   ] as const)(
     '%s %s exige o parâmetro de %s "%s"',
     async (method, path, location, name) => {
@@ -351,6 +405,109 @@ describe('corpos dos pedidos no documento', () => {
     expect(reason.map((s) => s.minLength)).toContain(3)
     expect(reason.map((s) => s.maxLength)).toContain(200)
   })
+})
+
+describe('corpos das rotas da integração (API-CA-65)', () => {
+  it('a mudança de status exige status com os três destinos', async () => {
+    const document = await getDocument()
+
+    const body = requestSchema(document, STATUS, 'post')
+    const status = field(document, body.schema, 'status')
+
+    expect(body.required).toBe(true)
+    expect(requiredNames(body.schema)).toContain('status')
+    expect(status.flatMap((s) => s.enum ?? []).sort()).toEqual([
+      'completed',
+      'confirmed',
+      'no_show',
+    ])
+  })
+
+  it('a remarcação exige start como texto', async () => {
+    const document = await getDocument()
+
+    const body = requestSchema(document, RESCHEDULE, 'post')
+
+    expect(body.required).toBe(true)
+    expect(requiredNames(body.schema)).toContain('start')
+    expect(field(document, body.schema, 'start').map((s) => s.type)).toContain(
+      'string',
+    )
+  })
+
+  it('o desfazer não pede corpo', async () => {
+    const document = await getDocument()
+
+    expect(operation(document, UNDO, 'post').requestBody).toBeUndefined()
+  })
+})
+
+describe('respostas das rotas da integração (API-CA-65)', () => {
+  const success = async (path: string, method: Method) => {
+    const document = await getDocument()
+    return {
+      document,
+      body: jsonSchema(document, response(document, path, method, 200)),
+    }
+  }
+
+  it('a leitura da clínica traz profissionais, serviços e o relógio', async () => {
+    const { document, body } = await success(CLINIC, 'get')
+    const professionals = items(
+      document,
+      field(document, body, 'professionals'),
+    )
+    const services = items(document, field(document, body, 'services'))
+
+    expect(propertyNames(body)).toEqual(
+      expect.arrayContaining([
+        'id',
+        'name',
+        'timeZone',
+        'now',
+        'minNoticeMinutes',
+        'horizonDays',
+        'professionals',
+        'services',
+      ]),
+    )
+    expect(propertyNames(professionals)).toEqual(
+      expect.arrayContaining(['id', 'name', 'specialty', 'durationMinutes']),
+    )
+    expect(propertyNames(services)).toEqual(
+      expect.arrayContaining(['id', 'name', 'durationMinutes']),
+    )
+  })
+
+  it('a leitura do período traz a lista de consultas completas', async () => {
+    const { document, body } = await success(CLINIC_APPOINTMENTS, 'get')
+    const appointments = items(document, field(document, body, 'appointments'))
+
+    expect(propertyNames(appointments)).toEqual(
+      expect.arrayContaining(APPOINTMENT_FIELDS),
+    )
+    expect(
+      field(document, appointments, 'status')
+        .flatMap((s) => s.enum ?? [])
+        .sort(),
+    ).toEqual(APPOINTMENT_STATUSES)
+  })
+
+  it.each([STATUS, RESCHEDULE, UNDO])(
+    'post %s responde 200 com a consulta e os cinco status',
+    async (path) => {
+      const { document, body } = await success(path, 'post')
+
+      expect(propertyNames(body)).toEqual(
+        expect.arrayContaining(APPOINTMENT_FIELDS),
+      )
+      expect(
+        field(document, body, 'status')
+          .flatMap((s) => s.enum ?? [])
+          .sort(),
+      ).toEqual(APPOINTMENT_STATUSES)
+    },
+  )
 })
 
 describe('encaixe no documento (API-D-22)', () => {
@@ -553,9 +710,87 @@ const ERROR_CASES: ErrorCase[] = [
   {
     method: 'delete',
     path: APPOINTMENT,
+    status: 409,
+    codes: ['TRANSITION_NOT_ALLOWED'],
+  },
+  {
+    method: 'delete',
+    path: APPOINTMENT,
     status: 500,
     codes: ['INTERNAL_ERROR'],
   },
+  { method: 'get', path: CLINIC, status: 404, codes: ['CLINIC_NOT_FOUND'] },
+  { method: 'get', path: CLINIC, status: 500, codes: ['INTERNAL_ERROR'] },
+  {
+    method: 'get',
+    path: CLINIC_APPOINTMENTS,
+    status: 400,
+    codes: ['VALIDATION_ERROR'],
+  },
+  {
+    method: 'get',
+    path: CLINIC_APPOINTMENTS,
+    status: 404,
+    codes: ['CLINIC_NOT_FOUND'],
+  },
+  {
+    method: 'get',
+    path: CLINIC_APPOINTMENTS,
+    status: 500,
+    codes: ['INTERNAL_ERROR'],
+  },
+  { method: 'post', path: STATUS, status: 400, codes: ['VALIDATION_ERROR'] },
+  {
+    method: 'post',
+    path: STATUS,
+    status: 404,
+    codes: ['APPOINTMENT_NOT_FOUND'],
+  },
+  {
+    method: 'post',
+    path: STATUS,
+    status: 409,
+    codes: ['TRANSITION_NOT_ALLOWED'],
+  },
+  { method: 'post', path: STATUS, status: 500, codes: ['INTERNAL_ERROR'] },
+  {
+    method: 'post',
+    path: RESCHEDULE,
+    status: 400,
+    codes: ['VALIDATION_ERROR'],
+  },
+  {
+    method: 'post',
+    path: RESCHEDULE,
+    status: 404,
+    codes: ['APPOINTMENT_NOT_FOUND'],
+  },
+  {
+    method: 'post',
+    path: RESCHEDULE,
+    status: 409,
+    codes: ['TRANSITION_NOT_ALLOWED', 'SLOT_TAKEN'],
+  },
+  {
+    method: 'post',
+    path: RESCHEDULE,
+    status: 422,
+    codes: ['SAME_START', ...REJECTION_RULES],
+  },
+  { method: 'post', path: RESCHEDULE, status: 500, codes: ['INTERNAL_ERROR'] },
+  {
+    method: 'post',
+    path: UNDO,
+    status: 404,
+    codes: ['APPOINTMENT_NOT_FOUND'],
+  },
+  {
+    method: 'post',
+    path: UNDO,
+    status: 409,
+    codes: ['UNDO_NOT_ALLOWED', 'SLOT_TAKEN'],
+  },
+  { method: 'post', path: UNDO, status: 500, codes: ['INTERNAL_ERROR'] },
 ]
 
 const errorTable = ERROR_CASES.map(
@@ -613,6 +848,9 @@ describe('respostas de erro no documento', () => {
     ['get', AVAILABILITY],
     ['post', APPOINTMENTS],
     ['delete', APPOINTMENT],
+    ['get', CLINIC_APPOINTMENTS],
+    ['post', STATUS],
+    ['post', RESCHEDULE],
   ] as const)(
     '%s %s descreve details com field e message no 400',
     async (method, path) => {

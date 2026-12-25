@@ -57,7 +57,7 @@ const blockId = (n: number) =>
 const appointmentId = (n: number) =>
   `66666666-6666-4666-8666-${String(n).padStart(12, '0')}`
 
-const seedClinic: SeedRow<typeof clinics> = {
+export const seedClinic: SeedRow<typeof clinics> = {
   id: SEED_CLINIC_ID,
   name: 'Clínica Exemplo',
   timeZone: 'America/Sao_Paulo',
@@ -65,7 +65,7 @@ const seedClinic: SeedRow<typeof clinics> = {
   horizonDays: 90,
 }
 
-const seedProfessionals: SeedRow<typeof professionals>[] = [
+export const seedProfessionals: SeedRow<typeof professionals>[] = [
   {
     id: SEED_ANA_ID,
     clinicId: SEED_CLINIC_ID,
@@ -107,7 +107,7 @@ const seedServices: SeedRow<typeof services>[] = [
 const MONDAY_TO_FRIDAY = [1, 2, 3, 4, 5]
 const TUESDAY_TO_SATURDAY = [2, 3, 4, 5, 6]
 
-const seedWorkingHours: SeedRow<typeof workingHours>[] = [
+export const seedWorkingHours: SeedRow<typeof workingHours>[] = [
   // Ana: segunda a sexta, com almoço das 12:00 às 14:00 (duas linhas por dia).
   ...MONDAY_TO_FRIDAY.flatMap((weekday) => [
     {
@@ -134,7 +134,7 @@ const seedWorkingHours: SeedRow<typeof workingHours>[] = [
 
 // Sem `startTime`/`endTime` o bloqueio pega o dia inteiro; datas inclusivas.
 // Um período (Carnaval, Férias) é uma linha só, não uma por dia.
-const seedBlocks: SeedRow<typeof blocks>[] = [
+export const seedBlocks: SeedRow<typeof blocks>[] = [
   // Da clínica toda (`professionalId` nulo).
   { fromDate: '2027-02-08', toDate: '2027-02-10', reason: 'Carnaval' },
   {
@@ -179,7 +179,7 @@ const seedBlocks: SeedRow<typeof blocks>[] = [
 
 // Consultas de 30 minutos, sem serviço. A cancelada libera o horário dela na
 // demonstração (API-D-17: `cancelledAt` e motivo preenchidos).
-const seedAppointments: SeedRow<typeof appointments>[] = [
+export const seedAppointments: SeedRow<typeof appointments>[] = [
   {
     id: appointmentId(1),
     professionalId: SEED_ANA_ID,
@@ -206,83 +206,92 @@ const seedAppointments: SeedRow<typeof appointments>[] = [
   },
 ]
 
+/** A transação que o Drizzle passa para `db.transaction`. */
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
+
 /** Grava (ou devolve ao original) os dados fictícios. Não fecha a conexão. */
 export async function seedDatabase(db: Database): Promise<void> {
-  await db.transaction(async (tx) => {
-    // Primeiro o que aponta para a clínica e os profissionais. O `id` entra
-    // no filtro para o insert não colidir com uma linha do seed que alguém
-    // tenha mudado de dono.
-    await tx.delete(appointments).where(
-      or(
-        inArray(appointments.professionalId, SEED_PROFESSIONAL_IDS),
-        inArray(
-          appointments.id,
-          seedAppointments.map((row) => row.id),
-        ),
-      ),
-    )
-    await tx.delete(workingHours).where(
-      or(
-        inArray(workingHours.professionalId, SEED_PROFESSIONAL_IDS),
-        inArray(
-          workingHours.id,
-          seedWorkingHours.map((row) => row.id),
-        ),
-      ),
-    )
-    // Bloqueios da clínica toda e os da Ana e do Bruno. Os de outro
-    // profissional que alguém tenha cadastrado na Clínica Exemplo ficam.
-    await tx.delete(blocks).where(
-      or(
-        and(eq(blocks.clinicId, SEED_CLINIC_ID), isNull(blocks.professionalId)),
-        inArray(blocks.professionalId, SEED_PROFESSIONAL_IDS),
-        inArray(
-          blocks.id,
-          seedBlocks.map((row) => row.id),
-        ),
-      ),
-    )
+  await db.transaction(writeSeed)
+}
 
+/**
+ * O que o `seedDatabase` faz, dentro de uma transação já aberta: o seed de
+ * demonstração (`demo-seed.ts`) grava as consultas dele na mesma transação.
+ */
+export async function writeSeed(tx: Transaction): Promise<void> {
+  // Primeiro o que aponta para a clínica e os profissionais. O `id` entra
+  // no filtro para o insert não colidir com uma linha do seed que alguém
+  // tenha mudado de dono.
+  await tx.delete(appointments).where(
+    or(
+      inArray(appointments.professionalId, SEED_PROFESSIONAL_IDS),
+      inArray(
+        appointments.id,
+        seedAppointments.map((row) => row.id),
+      ),
+    ),
+  )
+  await tx.delete(workingHours).where(
+    or(
+      inArray(workingHours.professionalId, SEED_PROFESSIONAL_IDS),
+      inArray(
+        workingHours.id,
+        seedWorkingHours.map((row) => row.id),
+      ),
+    ),
+  )
+  // Bloqueios da clínica toda e os da Ana e do Bruno. Os de outro
+  // profissional que alguém tenha cadastrado na Clínica Exemplo ficam.
+  await tx.delete(blocks).where(
+    or(
+      and(eq(blocks.clinicId, SEED_CLINIC_ID), isNull(blocks.professionalId)),
+      inArray(blocks.professionalId, SEED_PROFESSIONAL_IDS),
+      inArray(
+        blocks.id,
+        seedBlocks.map((row) => row.id),
+      ),
+    ),
+  )
+
+  await tx
+    .insert(clinics)
+    .values(seedClinic)
+    .onConflictDoUpdate({
+      target: clinics.id,
+      set: {
+        name: seedClinic.name,
+        timeZone: seedClinic.timeZone,
+        minNoticeMinutes: seedClinic.minNoticeMinutes,
+        horizonDays: seedClinic.horizonDays,
+      },
+    })
+  for (const professional of seedProfessionals)
     await tx
-      .insert(clinics)
-      .values(seedClinic)
+      .insert(professionals)
+      .values(professional)
       .onConflictDoUpdate({
-        target: clinics.id,
+        target: professionals.id,
         set: {
-          name: seedClinic.name,
-          timeZone: seedClinic.timeZone,
-          minNoticeMinutes: seedClinic.minNoticeMinutes,
-          horizonDays: seedClinic.horizonDays,
+          clinicId: professional.clinicId,
+          name: professional.name,
+          specialty: professional.specialty,
+          appointmentDurationMinutes: professional.appointmentDurationMinutes,
         },
       })
-    for (const professional of seedProfessionals)
-      await tx
-        .insert(professionals)
-        .values(professional)
-        .onConflictDoUpdate({
-          target: professionals.id,
-          set: {
-            clinicId: professional.clinicId,
-            name: professional.name,
-            specialty: professional.specialty,
-            appointmentDurationMinutes: professional.appointmentDurationMinutes,
-          },
-        })
-    for (const service of seedServices)
-      await tx
-        .insert(services)
-        .values(service)
-        .onConflictDoUpdate({
-          target: services.id,
-          set: {
-            clinicId: service.clinicId,
-            name: service.name,
-            durationMinutes: service.durationMinutes,
-          },
-        })
+  for (const service of seedServices)
+    await tx
+      .insert(services)
+      .values(service)
+      .onConflictDoUpdate({
+        target: services.id,
+        set: {
+          clinicId: service.clinicId,
+          name: service.name,
+          durationMinutes: service.durationMinutes,
+        },
+      })
 
-    await tx.insert(workingHours).values(seedWorkingHours)
-    await tx.insert(blocks).values(seedBlocks)
-    await tx.insert(appointments).values(seedAppointments)
-  })
+  await tx.insert(workingHours).values(seedWorkingHours)
+  await tx.insert(blocks).values(seedBlocks)
+  await tx.insert(appointments).values(seedAppointments)
 }

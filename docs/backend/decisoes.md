@@ -6,8 +6,8 @@ Cada decisão tem data, situação, o que foi decidido, o motivo e o que muda no
 
 Situação de cada decisão:
 
-- **Aprovada**: decidida pela dona do projeto. As API-D-01 a API-D-05 (arquitetura) foram aprovadas em 2026-12-22 e as API-D-06 a API-D-23 em 2026-12-24, com dois ajustes: a API-D-11 explica que uma consulta fora da grade ocupa o tempo inteiro dela, e a API-D-17 passa a exigir o motivo do cancelamento.
-- **Pendente de aval**: proposta da PM. Vale como referência para o planejamento, mas pode mudar até ser aprovada.
+- **Aprovada**: decidida pela dona do projeto. As API-D-01 a API-D-05 (arquitetura) foram aprovadas em 2026-12-22 e as API-D-06 a API-D-23 em 2026-12-24, com dois ajustes: a API-D-11 explica que uma consulta fora da grade ocupa o tempo inteiro dela, e a API-D-17 passa a exigir o motivo do cancelamento. As API-D-24 a API-D-32 (integração com o front) foram aprovadas em 2026-12-25.
+- **Pendente de aval**: proposta da PM. Vale como referência para o planejamento, mas pode mudar até ser aprovada. Nenhuma está assim hoje.
 - **Substituída**: deixou de valer porque uma decisão mais nova tomou o lugar dela.
 
 Termos usados aqui:
@@ -390,3 +390,140 @@ Termos usados aqui:
 - **Motivo:** OpenAPI é o formato que o enunciado cita primeiro e pode ser testado. Gerar dos schemas evita duas fontes da verdade.
 - **Impacto no código:** a forma de gerar fica a cargo do planejamento.
 - **Impacto nos testes:** API-CA-46.
+
+---
+
+As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-integracao-com-o-front.md`), que liga o front a esta API. O lado do front está nas D-80 a D-90 de `docs/decisoes.md`.
+
+## API-D-24. Os cinco status da agenda
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. A consulta passa a ter cinco status: `scheduled` (Aguardando confirmação), `confirmed` (Confirmada), `completed` (Realizada), `no_show` (Não compareceu) e `cancelled` (Cancelada).
+  2. `scheduled` continua com esse nome e continua sendo o status de toda consulta nova. Ele passa a querer dizer "Aguardando confirmação". O front traduz `scheduled` para `awaiting_confirmation` no adaptador (D-82).
+  3. Só `cancelled` libera o horário. A exclusion constraint (`WHERE status <> 'cancelled'`) não muda: Confirmada, Realizada e Não compareceu ocupam a agenda.
+  4. Uma migração nova troca o CHECK `appointments_status_check` para aceitar os cinco. As linhas que já existem não mudam.
+  5. O termo "Status da consulta" do topo deste arquivo passa a valer com os cinco.
+- **Motivo:** o front precisa dos cinco status para o menu ⋯ (D-07). Manter `scheduled` não quebra a API-D-14, os testes da história 01 nem quem já usa a API. Uma Realizada ou uma falta continuam ocupando o horário porque o horário de fato foi usado.
+- **Impacto no código:** `appointmentStatuses` no schema, migração do CHECK, tipo do status no domínio e no schema Zod da resposta.
+- **Impacto nos testes:** API-CA-52.
+
+## API-D-25. Confirmar, Realizada e Não compareceu: a tabela da D-07 no backend
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. Rota nova `POST /appointments/:id/status` com o corpo `{ "status": "confirmed" | "completed" | "no_show" }`. Outro valor, inclusive `scheduled` e `cancelled`, dá 400 `VALIDATION_ERROR` com `field` = `status`. Cancelar continua no `DELETE`.
+  2. A regra é a tabela da D-07 do front, como função pura no domínio, com o `now` do relógio da API (nunca o do front):
+     - `confirmed`: só a partir de `scheduled` e com o início depois de `now`.
+     - `completed` e `no_show`: só a partir de `scheduled` ou `confirmed` e com o início menor ou igual a `now` (D-04 do front: começar agora já é passado).
+  3. Recusa: 409 `TRANSITION_NOT_ALLOWED`, com o mesmo texto do motivo do front (`lib/appointment-rules.ts`) e ponto final. Os textos estão na API-CA-55. Quando mais de um requisito falha, vale o primeiro na ordem da D-07 (status final, status de origem, passado ou futuro).
+  4. Pedir o status que a consulta já tem é recusa, não idempotência ("A consulta já está confirmada."), como no front.
+  5. Sucesso: 200 com a consulta no formato da API-D-14.
+  6. A atualização é condicional no banco: só muda se o status e o início ainda são os que a regra conferiu, comparando instantes. Assim dois pedidos ao mesmo tempo não passam pela mesma regra, e uma remarcação no meio não deixa marcar como Realizada ou Não compareceu uma consulta que, no horário novo, ainda não começou. Se a condição falhar, a rota lê de novo e confere a regra com o que achou: responde com a recusa certa ou, se a mudança ainda vale, grava a partir do status e do início novos. Depois de 3 tentativas seguidas sem gravar, o erro sobe como 500.
+- **Motivo:** uma regra só para o menu, nos dois lados. Usar os textos do front deixa a recusa da API pronta para a tela (D-27, item 6, do front), sem tradução. 409 é o código de "o estado atual não deixa" (API-D-15). O relógio é o da API porque o do navegador pode estar errado ou ser forjado.
+- **Consequência que aceitamos:** perto do início da consulta, o front e a API podem discordar por alguns segundos. A API decide, e o front faz a volta atrás com o motivo.
+- **Impacto no código:** função pura de transição em `src/domain/`, caso de uso novo, rota e schema Zod. Método novo no repositório para mudar o status com condição.
+- **Impacto nos testes:** API-CA-55 e API-CA-56.
+
+## API-D-26. Cancelar com os status novos
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25. Ajusta a API-D-17.
+- **Decisão:**
+  1. O `DELETE` cancela consultas `scheduled`, `confirmed` e `no_show`, no passado e no futuro (D-03 do front, API-D-17, item 5).
+  2. Consulta `completed` é recusada com 409 `TRANSITION_NOT_ALLOWED` e "Consultas realizadas não podem ser alteradas.".
+  3. Cancelar uma já cancelada continua idempotente (API-D-17, item 3).
+  4. Ao cancelar, a consulta guarda o status de antes numa coluna nova (`status_before_cancel`), que nunca sai na resposta. O cancelamento idempotente não troca esse valor. O CHECK `appointments_status_before_cancel_check` (migração `0006`) garante no banco que a coluna é nula ou, só em consulta `cancelled`, um dos status abertos: `scheduled`, `confirmed` ou `no_show`, gerados da mesma lista `OPEN_STATUSES` do domínio.
+  5. O motivo continua obrigatório (API-D-17, item 6).
+- **Motivo:** Realizada é final na D-07. Guardar o status anterior no banco é o que a D-35 do front pede para o desfazer não virar um jeito de pôr qualquer status.
+- **Impacto no código:** migração com a coluna nova, migração `0006` com o CHECK do item 4, caso de uso de cancelar com a regra do item 2, repositórios.
+- **Impacto nos testes:** API-CA-57. A API-CA-35 continua valendo.
+
+## API-D-27. Remarcar
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. Rota nova `POST /appointments/:id/reschedule` com o corpo `{ "start": "..." }`, no mesmo formato do `start` do `POST` (API-D-14, item 2).
+  2. Ordem das conferências:
+     1. A consulta existe (senão 404 `APPOINTMENT_NOT_FOUND`).
+     2. O status deixa remarcar: `scheduled`, `confirmed` ou `no_show`, no passado ou no futuro (D-03 e D-06 do front). `cancelled` e `completed` dão 409 `TRANSITION_NOT_ALLOWED` com os textos da API-D-25.
+     3. O novo início é diferente do atual. Igual dá 422 `SAME_START` com "Escolha uma data ou um horário diferente do atual." (texto da D-23 do front).
+     4. As regras de horário livre da API-D-16, na mesma ordem e com os mesmos textos do `POST`, com a duração gravada na consulta. A própria consulta não conta como conflito.
+  3. Sucesso: 200 com o mesmo id, o novo `start` e `end`, a mesma duração, o mesmo serviço, o mesmo paciente e `status` = `scheduled` (D-02 do front).
+  4. O encaixe não vale aqui. Se a consulta era encaixe, o `override` dela é apagado, porque o novo horário passou por todas as regras.
+  5. A gravação é um `UPDATE` sob a mesma exclusion constraint, condicionado ao status aberto e ao início que as conferências leram (comparando instantes). Se outra remarcação, um cancelamento ou uma mudança para Realizada entrou no meio, nada muda: a rota lê de novo e confere tudo outra vez. Se a outra remarcação levou a consulta para o mesmo horário pedido, a resposta é 422 `SAME_START`; senão, as regras rodam com o início novo e, se passarem, grava. Depois de 3 tentativas seguidas sem gravar, o erro sobe como 500. `23P01` vira 409 `SLOT_TAKEN`, e o `40P01` repete até 3 vezes, como na API-D-04, item 4.
+- **Motivo:** remarcar é marcar de novo no mesmo registro: as regras precisam ser as mesmas do `POST`, senão remarcar seria um jeito de furar a antecedência ou o expediente. Atualizar o registro, em vez de cancelar e criar outro, mantém o id que o front já tem na tela. Ignorar a própria consulta deixa mover 15 minutos para frente.
+- **Impacto no código:** caso de uso novo, que reaproveita a validação de horário livre do `POST` com uma opção para ignorar um id. Método novo no repositório. Rota e schema Zod.
+- **Impacto nos testes:** API-CA-60 a API-CA-62.
+
+## API-D-28. Desfazer um cancelamento
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. Rota nova `POST /appointments/:id/undo-cancellation`, sem corpo.
+  2. Só desfaz uma consulta `cancelled` com `status_before_cancel` preenchido (API-D-26, item 4). O CHECK `appointments_status_before_cancel_check` garante que esse valor é sempre um status aberto, então o desfazer nunca devolve uma consulta como Realizada ou Cancelada. Fora disso, 409 `UNDO_NOT_ALLOWED` com "Este cancelamento não pode mais ser desfeito." (texto da D-35 do front). Id inexistente dá 404 `APPOINTMENT_NOT_FOUND`.
+  3. Sucesso: 200, com o status de antes, o mesmo início, e `cancelledAt`, `cancellationReason` e `status_before_cancel` limpos.
+  4. Não confere relógio nem regra de horário (D-35, item 4, do front). Só a constraint: se outra consulta ocupou o horário, 409 `SLOT_TAKEN`, e nada muda.
+  5. O backend não tem prazo para desfazer. Quem decide quando oferecer o botão é a tela (D-34 do front).
+- **Motivo:** é o modelo da D-35: a API guarda o status anterior e a tela manda só o id. A constraint protege o caso que a D-35 deixou de fora (alguém ocupou o horário entre cancelar e desfazer). Um prazo no backend pediria mais uma regra de relógio sem ganho no escopo, que não tem login nem efeito externo do cancelamento.
+- **Consequência que aceitamos:** sem login, qualquer cliente da API pode desfazer um cancelamento antigo que tenha o status anterior guardado.
+- **Impacto no código:** caso de uso, rota e método no repositório.
+- **Impacto nos testes:** API-CA-58 e API-CA-59.
+
+## API-D-29. Leituras para a agenda: clínica e consultas de um período
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. `GET /clinics/:clinicId` devolve 200 com `id`, `name`, `timeZone`, `now` (o instante do relógio da API, com o offset da clínica), `minNoticeMinutes`, `horizonDays`, `professionals` (`id`, `name`, `specialty`, `durationMinutes`, por nome) e `services` (`id`, `name`, `durationMinutes`, por nome). Clínica que não existe, ou id mal formado: 404 `CLINIC_NOT_FOUND` com "Clínica não encontrada.".
+  2. `GET /clinics/:clinicId/appointments?from=YYYY-MM-DD&to=YYYY-MM-DD` devolve 200 com `{ "appointments": [...] }`: as consultas dos profissionais da clínica cujo início, no calendário da clínica, cai entre `from` e `to`, inclusive. Entram todos os status, também as canceladas. Ordem por início e, no empate, por id. Cada consulta no formato da API-D-14.
+  3. `from` e `to` seguem a API-D-12 (datas reais, `from <= to`, até 31 dias). Período vazio é 200 com lista vazia.
+  4. As leituras não mudam nada no banco.
+- **Motivo:** são as duas leituras que a `AgendaApi` do front precisa. Uma rota da clínica traz numa chamada só o que a tela precisa antes de mostrar a semana: profissionais, serviço de 30 minutos (D-85 do front), fuso e relógio (D-82 e D-83 do front). Listar por clínica, e não por profissional, é o que a agenda mostra: todos os profissionais na mesma semana, com o filtro na tela. O limite de 31 dias reaproveita a regra que já existe e cobre a semana (7 dias) que o front pede.
+- **Impacto no código:** casos de uso de leitura, repositório de clínica com profissionais e serviços, método novo de consultas por clínica e período, rotas e schemas Zod.
+- **Impacto nos testes:** API-CA-53 e API-CA-54.
+
+## API-D-30. CORS com lista de origens
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. A variável nova `CORS_ORIGINS` tem as origens permitidas, separadas por vírgula. Sem valor, vale `http://localhost:3000`, a porta do `next dev`.
+  2. Só essas origens recebem `Access-Control-Allow-Origin` (o valor exato, nunca `*`). Um `*` em `CORS_ORIGINS`, sozinho, com espaços, no meio da lista ou dentro de uma origem, é configuração inválida: o servidor não sobe, explica o motivo citando `CORS_ORIGINS` e sai com código 1. Métodos `GET`, `POST`, `DELETE` e `OPTIONS`. Cabeçalho permitido `Content-Type`. Sem credenciais.
+  3. Pedidos sem `Origin` (curl, testes) funcionam como hoje.
+- **Motivo:** o front roda numa porta e a API em outra, então o navegador exige CORS. Uma lista explícita, e não `*`, evita que qualquer site escreva na agenda de quem tem a API rodando na máquina. O padrão serve o caso comum sem configurar nada.
+- **Impacto no código:** o middleware de CORS do Hono no `app.ts`, com a lista vinda do `main.ts`, que recusa `*` na partida. Linha nova no `.env.example`.
+- **Impacto nos testes:** API-CA-63.
+
+## API-D-31. Seed de demonstração em volta de hoje
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. Script novo `npm run db:seed:demo`. Ele roda o seed fixo (API-D-19) e depois cria consultas fictícias da Ana e do Bruno na semana anterior, na atual e na seguinte à data de hoje do relógio da API (com `API_NOW`, a data dele).
+  2. As consultas respeitam o expediente, os bloqueios e a duração de cada profissional, nunca se sobrepõem e não colidem com as do seed fixo.
+  3. Entre as que já passaram há pelo menos uma em cada um dos cinco status. Entre as do futuro há pelo menos uma `scheduled`, uma `confirmed` e uma `cancelled` (mesma ideia da D-10 do front). As canceladas têm motivo fictício e não têm status anterior guardado.
+  4. Para o mesmo instante do relógio, o resultado é sempre o mesmo (gerador com semente fixa, como o `generateSeed` do front). Os nomes são fictícios, no estilo dos dois seeds.
+  5. Rodar de novo apaga e recria, porque o seed fixo já apaga todas as consultas da Ana e do Bruno (aprovado na história 01).
+  6. O `db:seed` fixo não muda.
+  7. **Complemento (revisão da história 08, 2026-12-25):** nenhuma consulta de demonstração cai num feriado nacional da lista do front (`apps/web/lib/holidays.ts`, D-12 e D-59 do front): os de data fixa e a Sexta-feira Santa, calculada pela Páscoa. Carnaval e Corpus Christi são ponto facultativo e continuam com expediente. O backend não importa do front: a lista fica espelhada em `src/adapters/outbound/postgres/national-holidays.ts`, com um comentário apontando a origem, e as duas mudam juntas. O sorteio de cada horário continua acontecendo no feriado, e só a consulta fica de fora, para os outros dias saírem iguais. O motor de disponibilidade não passa a conhecer feriados (D-84, item 3, do front): a lista só vale para o seed.
+- **Motivo:** o front abre na semana de hoje. Com só o seed fixo, a agenda integrada abriria vazia, e o menu ⋯ não teria nenhum caso para mostrar, porque o seed fixo tem só uma marcada e uma cancelada em março de 2027. Gerar em volta do relógio da API mantém os dois lados de acordo sobre o que é passado e futuro. Manter o seed fixo intacto preserva a API-CA-41 e os exemplos do README.
+- **Consequência que aceitamos:** o seed de demonstração depende da data em que roda. Rodar de novo em outro dia gera outras consultas. A lista de feriados existe em dois lugares (item 7): mudar a do front sem mudar a do backend faria a demonstração ter consulta num dia que o front mostra fechado.
+- **Impacto no código:** função de geração pura (data e semente por parâmetro) e um script em `scripts/`. A lista de feriados espelhada (item 7).
+- **Impacto nos testes:** API-CA-64. O item 7 tem os testes de feriado em `test/adapters/outbound/postgres/demo-seed.test.ts`.
+
+## API-D-32. Documentação e escopo da integração
+
+- **Data:** 2026-12-25
+- **Situação:** Aprovada em 2026-12-25.
+- **Decisão:**
+  1. O OpenAPI (API-D-23) ganha as cinco rotas novas e os códigos `CLINIC_NOT_FOUND` (404), `TRANSITION_NOT_ALLOWED` (409), `UNDO_NOT_ALLOWED` (409) e `SAME_START` (422), gerados dos schemas Zod.
+  2. O README da API ganha a seção das rotas novas com exemplos de curl, a variável `CORS_ORIGINS` e o `db:seed:demo`, e tira "Ligar o front a esta API" de "O que ficou de fora". O deploy da API continua fora.
+  3. Continuam fora: login, encaixe na remarcação, trocar profissional ou serviço ao remarcar, prazo para desfazer e paginação.
+- **Motivo:** a documentação sai dos mesmos schemas para não ficar desatualizada (API-D-23). Dizer o que fica fora evita que a integração pareça maior do que é.
+- **Impacto no código:** `openapi.ts`, tradutor de erros e README.
+- **Impacto nos testes:** API-CA-65.

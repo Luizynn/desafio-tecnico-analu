@@ -1,0 +1,1 @@
+ALTER TABLE "appointments" ADD CONSTRAINT "appointments_status_before_cancel_check" CHECK ("appointments"."status_before_cancel" IS NULL OR ("appointments"."status" = 'cancelled' AND "appointments"."status_before_cancel" IN ('scheduled', 'confirmed', 'no_show')));

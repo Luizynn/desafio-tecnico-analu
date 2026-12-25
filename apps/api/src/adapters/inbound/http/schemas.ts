@@ -11,6 +11,7 @@ import {
   MAX_PERIOD_DAYS,
   validatePeriod,
 } from '../../../application/get-availability'
+import { TARGET_STATUSES } from '../../../domain/transitions'
 
 const requiredDate = (field: 'from' | 'to', description: string) =>
   z.string({ error: `Informe ${field} no formato AAAA-MM-DD.` }).meta({
@@ -31,26 +32,53 @@ const optionalServiceId = z
   })
 
 /**
+ * `from` e `to` de um período (API-D-12). O refinamento só roda com os dois
+ * presentes; cada problema do período sai no campo certo.
+ */
+const periodFields = {
+  from: requiredDate('from', 'Primeiro dia do período.'),
+  to: requiredDate('to', 'Último dia do período.'),
+}
+
+function refinePeriod(
+  { from, to }: { from: string; to: string },
+  context: z.RefinementCtx,
+): void {
+  const period = validatePeriod(from, to)
+  if (period.ok) return
+  for (const issue of period.details)
+    context.addIssue({
+      code: 'custom',
+      path: [issue.field],
+      message: issue.message,
+    })
+}
+
+/**
  * Query do `GET /professionals/:id/availability`. Parâmetros desconhecidos são
- * ignorados. O refinamento só roda com `from` e `to` presentes; cada problema
- * do período sai no campo certo.
+ * ignorados.
  */
 export const availabilityQuerySchema = z
   .object({
-    from: requiredDate('from', 'Primeiro dia do período.'),
-    to: requiredDate('to', 'Último dia do período.'),
+    ...periodFields,
     serviceId: optionalServiceId.optional(),
   })
-  .superRefine(({ from, to }, context) => {
-    const period = validatePeriod(from, to)
-    if (period.ok) return
-    for (const issue of period.details)
-      context.addIssue({
-        code: 'custom',
-        path: [issue.field],
-        message: issue.message,
-      })
-  })
+  .superRefine(refinePeriod)
+
+/**
+ * Query do `GET /clinics/:clinicId/appointments` (API-D-29, item 3): o mesmo
+ * período do GET de disponibilidade. Parâmetros desconhecidos são ignorados.
+ */
+export const clinicAppointmentsQuerySchema = z
+  .object(periodFields)
+  .superRefine(refinePeriod)
+
+/** Como nos outros ids, mal formado é clínica inexistente: 404. */
+export const clinicParamsSchema = z.object({
+  clinicId: z.string().meta({
+    description: 'Id da clínica. Inexistente dá 404 CLINIC_NOT_FOUND.',
+  }),
+})
 
 /**
  * Qualquer texto serve de id: um id mal formado é tratado como inexistente e
@@ -174,3 +202,31 @@ export const appointmentParamsSchema = z.object({
     description: 'Id da consulta. Inexistente dá 404 APPOINTMENT_NOT_FOUND.',
   }),
 })
+
+/**
+ * Corpo do `POST /appointments/:id/status` (API-D-25, item 1). Só os três
+ * status que a mudança aceita; `scheduled` e `cancelled` também são recusados
+ * aqui, porque voltar a aguardar é remarcar e cancelar é o `DELETE`.
+ */
+export const changeStatusBodySchema = z.object(
+  {
+    status: z
+      .enum(TARGET_STATUSES, {
+        error: `Informe status: ${TARGET_STATUSES.join(', ')}.`,
+      })
+      .meta({
+        description:
+          'confirmed (confirmar), completed (realizada) ou no_show (não compareceu).',
+      }),
+  },
+  { error: BODY_NOT_OBJECT },
+)
+
+/**
+ * Corpo do `POST /appointments/:id/reschedule` (API-D-27, item 1): o `start`
+ * no mesmo formato do `POST /appointments`.
+ */
+export const rescheduleAppointmentBodySchema = z.object(
+  { start: appointmentStart },
+  { error: BODY_NOT_OBJECT },
+)

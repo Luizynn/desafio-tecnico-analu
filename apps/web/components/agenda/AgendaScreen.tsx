@@ -11,8 +11,13 @@ import {
   ActionInProgressError,
   useAppointmentAction,
 } from '@/hooks/useAppointmentAction'
-import { useAppointmentDrag } from '@/hooks/useAppointmentDrag'
+import {
+  useAppointmentDrag,
+  useDayStripTargets,
+  useScheduleTargets,
+} from '@/hooks/useAppointmentDrag'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useIsDesktop } from '@/hooks/useIsDesktop'
 import {
   useKeyboardShortcuts,
   useShortcutsPreference,
@@ -45,24 +50,42 @@ import {
   rescheduleReviewShortcut,
 } from '@/lib/action-feedback'
 import {
+  agendaAnnouncement,
   clearFilters,
+  emptyDayText,
   emptyStateFor,
   formatEmptyMonth,
+  formatEmptyScheduleWeek,
   formatListTitle,
   formatMonthLabel,
   formatMonthTitle,
   formatMonthTotal,
+  formatScheduleDayTitle,
+  formatScheduleTitle,
   formatWeekRange,
-  listAnnouncement,
+  hasActiveFilters,
   monthAnnouncement,
+  scheduleDays,
   showAppointmentParams,
+  shownAppointments,
   showsPastTag,
   summarizeDay,
   type DayCount,
+  type ScheduleSpan,
 } from '@/lib/agenda-view'
 import type { AgendaApi } from '@/lib/api'
-import { canDrag, dragDayStates, dropTarget } from '@/lib/drag-target'
+import {
+  canDrag,
+  dragDayStates,
+  dragSlotStates,
+  dropTarget,
+} from '@/lib/drag-target'
 import { countByDayForStrip, filterAppointments } from '@/lib/filters'
+import {
+  CLINIC_HOUR_RANGE,
+  layoutWeek,
+  weekHourRange,
+} from '@/lib/schedule-layout'
 import type { Clock } from '@/lib/clock'
 import type { RescheduleError } from '@/lib/reschedule'
 import type { Shortcut } from '@/lib/keyboard-shortcuts'
@@ -90,6 +113,7 @@ import {
   isValidDayKey,
   monthWeeks,
   startOfWeek,
+  toDayKey,
   todayKey,
   weekDays,
   type DayKey,
@@ -107,6 +131,8 @@ import {
   type NewAppointmentFieldError,
 } from './NewAppointmentDialog'
 import { RescheduleDialog } from './RescheduleDialog'
+import { SLOT_HEIGHT_PX } from './ScheduleBlock'
+import { ScheduleGrid, type ScheduleStatus } from './ScheduleGrid'
 import { DayStrip } from './DayStrip'
 import { DragGhost } from './DragGhost'
 import { Filters } from './Filters'
@@ -131,6 +157,17 @@ export interface AgendaScreenProps {
   readonly params: AgendaParams
   /** `?falhas=1`: mostra o aviso de simulação de falha no topo (D-29). */
   readonly simulatingFailures?: boolean
+  /**
+   * A API pode ter gravado uma alteração cuja resposta falhou (modo API).
+   * Com `true`, a tela relê as semanas envolvidas depois da volta atrás
+   * (D-84, complemento). Padrão `false` (API fake).
+   */
+  readonly failureMayHaveSaved?: boolean
+  /**
+   * Chamado em todo "Tentar de novo" de carga, depois de a tela pedir de novo
+   * o que falhou: a rota relê o que só ela usa (a clínica do aviso de modo).
+   */
+  readonly onRetryLoad?: () => void
   readonly onParamsChange: (
     next: AgendaParams,
     options: { replace: boolean },
@@ -209,6 +246,8 @@ type PendingFocus =
        * vai mudar ("Ver consulta"): o foco espera a tela e a lista chegarem.
        */
       readonly viewKey?: string
+      /** `preventScroll` depois de soltar um arraste (D-66, item 4). */
+      readonly focusOptions?: FocusOptions
     }
   | { readonly kind: 'notice-action'; readonly actionId: string }
 
@@ -308,12 +347,32 @@ function findMenuButton(
   )
 }
 
+/**
+ * Na grade, o bloco já está na coluna do dia que o cache diz? Logo depois
+ * de uma remarcação para outro dia, uma renderização ainda pode mostrar o
+ * bloco antigo, que vai sumir: focar nele perderia o foco. Fora da grade
+ * (lista do dia), o botão é sempre o certo.
+ */
+function isDrawnWhereCached(
+  button: HTMLElement,
+  appointmentId: string,
+  week: readonly Appointment[] | undefined,
+): boolean {
+  const column = button.closest<HTMLElement>('[data-schedule-day]')
+  if (!column) return true
+  const cached = week?.find((a) => a.id === appointmentId)
+  if (!cached) return true
+  return column.dataset.scheduleDay === toDayKey(Date.parse(cached.start))
+}
+
 export function AgendaScreen({
   api,
   now,
   clock,
   params,
   simulatingFailures = false,
+  failureMayHaveSaved = false,
+  onRetryLoad,
   onParamsChange,
 }: AgendaScreenProps) {
   const getNow: Clock = clock ?? (() => now)
@@ -330,6 +389,16 @@ export function AgendaScreen({
   const today = todayKey(now)
   const appointments = appointmentsQuery.data
 
+  // A grade desenha 7 dias a partir de 760 px e só o dia da URL abaixo
+  // disso (D-76). Na lista e no mês, a largura não muda o que se mostra.
+  const scheduleSpan: ScheduleSpan = useIsDesktop() ? 'week' : 'day'
+  // O mesmo valor para as respostas da API, que chegam depois (ver
+  // `latestParams`): a janela pode ter mudado de largura enquanto salvava.
+  const latestScheduleSpan = useRef(scheduleSpan)
+  useEffect(() => {
+    latestScheduleSpan.current = scheduleSpan
+  })
+
   const counts = useMemo(
     () =>
       appointments &&
@@ -343,9 +412,11 @@ export function AgendaScreen({
         ? 'unavailable'
         : 'loading'
 
+  // A lista do dia na visão da semana e na grade do celular; a semana inteira
+  // na grade do desktop (D-69, item 6; D-76, item 2).
   const visible = useMemo(
-    () => appointments && filterAppointments(appointments, params),
-    [appointments, params],
+    () => appointments && shownAppointments(appointments, params, scheduleSpan),
+    [appointments, params, scheduleSpan],
   )
 
   // Pílulas do card: o dia inteiro do profissional escolhido, como a faixa (D-13).
@@ -375,6 +446,33 @@ export function AgendaScreen({
     listState = { kind: 'loading' }
   }
 
+  // --- Grade de horários (D-69 a D-72) --------------------------------------
+  // A faixa de horas usa a semana toda, sem filtro, para a grade não mudar de
+  // altura quando a recepção filtra (D-72, item 1).
+  const scheduleRange = useMemo(
+    () =>
+      appointments
+        ? weekHourRange(appointments, params.week)
+        : CLINIC_HOUR_RANGE,
+    [appointments, params.week],
+  )
+  // Carregando ou com erro, a grade fica sem blocos (D-69, item 8).
+  const scheduleBlocks = useMemo(
+    () => layoutWeek(visible ?? [], params.week, scheduleRange),
+    [visible, params.week, scheduleRange],
+  )
+  // As colunas que a grade desenha: 7 ou 1 (D-76, item 1).
+  const shownScheduleDays = useMemo(
+    () => scheduleDays(params, scheduleSpan),
+    [params, scheduleSpan],
+  )
+  const scheduleStatus: ScheduleStatus =
+    listState.kind === 'error'
+      ? 'error'
+      : listState.kind === 'loading'
+        ? 'loading'
+        : 'ready'
+
   // --- Ações do menu ⋯ (issue #19) ---------------------------------------
   const queryClient = useQueryClient()
   const {
@@ -385,11 +483,18 @@ export function AgendaScreen({
     canCreateAppointment,
     pendingIds,
     isPending,
-  } = useAppointmentAction(api)
+  } = useAppointmentAction(api, { failureMayHaveSaved })
 
   // --- Visão do mês (D-49 a D-56) -------------------------------------------
   const view = viewOf(params)
   const isMonthView = view === 'month'
+  // A grade de horários navega por semana, como a visão da semana (D-68,
+  // item 4): só o mês troca os nomes de ‹ › e os textos da ajuda.
+  const isScheduleView = view === 'schedule'
+  // A faixa de dias escolhe o dia da lista e, no celular, o da grade
+  // (D-76, item 1). Na grade do desktop e no mês, ela não existe.
+  const showsDayStrip =
+    view === 'week' || (isScheduleView && scheduleSpan === 'day')
   // Na visão da semana a lista fica vazia e nenhuma semana a mais é buscada.
   const gridWeeks = useMemo(
     () => (isMonthView ? monthWeeks(params.day) : []),
@@ -449,6 +554,21 @@ export function AgendaScreen({
   function watchRetryButton(button: HTMLElement) {
     retryButton.current = document.activeElement === button ? button : null
   }
+  /**
+   * O que todo "Tentar de novo" relê além das consultas: os profissionais, se
+   * falharam (sem eles, o filtro e os nomes ficam vazios), e o que a rota
+   * pedir (`onRetryLoad`). O estado vem do cache na hora do clique: a tela não
+   * desenha de novo só porque os profissionais falharam.
+   */
+  function retryOtherLoads() {
+    const professionalsState = queryClient.getQueryState(
+      agendaQueryKeys.professionals(),
+    )
+    if (professionalsState?.status === 'error') {
+      void professionalsQuery.refetch()
+    }
+    onRetryLoad?.()
+  }
   useEffect(() => {
     const button = retryButton.current
     if (!button) return
@@ -463,6 +583,8 @@ export function AgendaScreen({
   })
 
   const [feedback, setFeedback] = useState<ActionFeedback | null>(null)
+  // Foco a aplicar depois de a tela desenhar (ver `PendingFocus`).
+  const pendingFocus = useRef<PendingFocus | null>(null)
   const feedbackCount = useRef(0)
   const viewKey = viewKeyOf(params)
   // A resposta da API chega depois; ela precisa da tela de agora, não da do clique.
@@ -512,10 +634,23 @@ export function AgendaScreen({
     const week = queryClient.getQueryData<Appointment[]>(
       agendaQueryKeys.week(current.week),
     )
-    const nextIds = filterAppointments(week ?? [], current).map((a) => a.id)
+    const nextIds = shownAppointments(
+      week ?? [],
+      current,
+      latestScheduleSpan.current,
+    ).map((a) => a.id)
     const target = focusTargetAfterAction(previousIds, nextIds, appointmentId)
     if (target.kind === 'title') {
       titleRef.current?.focus(focusOptions)
+    } else if (viewOf(current) === 'schedule') {
+      // Na grade, o bloco que muda de dia é desenhado de novo noutra coluna
+      // (outro nó): o foco espera a tela desenhar o cache novo (D-73,
+      // item 5), pelo efeito de `pendingFocus`.
+      pendingFocus.current = {
+        kind: 'appointment',
+        id: target.id,
+        focusOptions,
+      }
     } else {
       findMenuButton(card, target.id)?.focus(focusOptions)
     }
@@ -675,7 +810,6 @@ export function AgendaScreen({
 
   // --- "Desfazer" do aviso de Cancelar (D-34 a D-36) ------------------------
   const alertRef = useRef<HTMLDivElement>(null)
-  const pendingFocus = useRef<PendingFocus | null>(null)
   // Mudança de tela pedida e ainda não aplicada: ver `PendingParamsChange`.
   const pendingChange = useRef<PendingParamsChange | null>(null)
 
@@ -752,23 +886,25 @@ export function AgendaScreen({
     }
     const card = titleRef.current?.closest('section')
     const button = findMenuButton(card, target.id)
-    if (button) {
-      pendingFocus.current = null
-      button.focus()
-      return
-    }
     const current = latestParams.current
     const week = queryClient.getQueryData<Appointment[]>(
       agendaQueryKeys.week(current.week),
     )
+    if (button && isDrawnWhereCached(button, target.id, week)) {
+      pendingFocus.current = null
+      button.focus(target.focusOptions)
+      return
+    }
     // Semana ainda carregando ("Ver consulta" noutra semana): espera a lista.
     if (!week) return
-    const inList = filterAppointments(week, current).some(
-      (a) => a.id === target.id,
-    )
+    const inList = shownAppointments(
+      week,
+      current,
+      latestScheduleSpan.current,
+    ).some((a) => a.id === target.id)
     if (inList) return
     pendingFocus.current = null
-    titleRef.current?.focus()
+    titleRef.current?.focus(target.focusOptions)
   })
 
   /**
@@ -865,13 +1001,13 @@ export function AgendaScreen({
   /**
    * Soltou uma consulta num dia da faixa (D-61, D-63): o mesmo horário de
    * parede no dia do alvo, validado com o relógio de agora e as consultas da
-   * semana em cache. Se não vale, nada muda e aparece o alerta com
+   * semana em cache. Na grade (D-74), `time` é o horário da faixa do encaixe. Se não vale, nada muda e aparece o alerta com
    * "Revisar" (D-63, itens 4 a 6), sem mover o foco. Se vale, segue o mesmo
    * caminho do modal; o foco vai para o ⋯ e segue a D-19 sem rolar a
    * página, mesmo que estivesse em outro lugar antes do arraste (D-66,
    * item 4).
    */
-  function dropAppointment(dragged: Appointment, day: DayKey) {
+  function dropAppointment(dragged: Appointment, day: DayKey, time?: string) {
     // A versão do cache é a mais nova (a semana pode ter sido buscada de novo).
     const appointment = cachedAppointment(dragged.id) ?? dragged
     const target = dropTarget({
@@ -880,7 +1016,10 @@ export function AgendaScreen({
       now: getNow(),
       others: cachedAppointmentsFor(day),
       day,
+      time,
     })
+    // O mesmo início de agora (a origem, D-74, item 5): nada, nem aviso.
+    if (target.start.getTime() === Date.parse(appointment.start)) return
     if (target.error) {
       showFeedback(
         'error',
@@ -1037,9 +1176,11 @@ export function AgendaScreen({
     const week = queryClient.getQueryData<Appointment[]>(
       agendaQueryKeys.week(current.week),
     )
-    return filterAppointments(week ?? [], current).some(
-      (a) => a.id === appointmentId,
-    )
+    return shownAppointments(
+      week ?? [],
+      current,
+      latestScheduleSpan.current,
+    ).some((a) => a.id === appointmentId)
   }
 
   /** O foco está no ⋯ da consulta, ou se perdeu (o elemento saiu da tela). */
@@ -1170,11 +1311,21 @@ export function AgendaScreen({
       return appointmentsQuery.isError ? '' : 'Carregando consultas…'
     }
     const announced = { ...params, query: announcedQuery }
-    return listAnnouncement(
+    const count = shownAppointments(
+      appointments,
       announced,
-      filterAppointments(appointments, announced).length,
-    )
-  }, [appointments, appointmentsQuery.isError, params, announcedQuery])
+      scheduleSpan,
+    ).length
+    // Na grade do desktop, a frase é da semana (D-78, item 2); na do
+    // celular, do dia, como na lista (D-76, item 7).
+    return agendaAnnouncement(announced, count, scheduleSpan)
+  }, [
+    appointments,
+    appointmentsQuery.isError,
+    params,
+    announcedQuery,
+    scheduleSpan,
+  ])
   // Na visão do mês (D-56, item 4): carregando, nada com erro (o alerta já é
   // anunciado), ou o total do mês.
   let announcement = weekAnnouncement
@@ -1277,13 +1428,18 @@ export function AgendaScreen({
 
   // --- Arrastar e soltar na faixa (D-61 a D-67) -----------------------------
   // O gesto fica em `useAppointmentDrag`; as regras, em `lib/drag-target`.
+  // Com o relógio do começo do arraste (D-61, item 2).
+  const canStartDrag = (appointment: Appointment) =>
+    canDrag(appointment, getNow(), isPending(appointment.id))
+  const isDragShown = (id: Appointment['id']) =>
+    visible?.some((a) => a.id === id) ?? false
+  const dayStripTargets = useDayStripTargets(dayStripRef)
   const { drag, pressHandlers, ghostRef } = useAppointmentDrag({
     dayStripRef,
-    // Com o relógio do começo do arraste (D-61, item 2).
-    canStart: (appointment) =>
-      canDrag(appointment, getNow(), isPending(appointment.id)),
+    ...dayStripTargets,
+    canStart: canStartDrag,
     // A semana da faixa é a que está em cache para a lista (D-63, item 2).
-    dayStatesFor: (appointment) =>
+    statesFor: (appointment) =>
       dragDayStates({
         appointment,
         professionalName: professionalNameOf(appointment),
@@ -1291,16 +1447,46 @@ export function AgendaScreen({
         others: appointments ?? [],
         days,
       }),
-    isListed: (id) => visible?.some((a) => a.id === id) ?? false,
-    onDrop: dropAppointment,
+    isListed: isDragShown,
+    onDrop: (appointment, day) => dropAppointment(appointment, day),
   })
+
+  // --- Arrastar na grade de horários (D-73 a D-75) --------------------------
+  // O mesmo gesto, com as faixas da grade como alvo. Sem a faixa de dias: na
+  // grade ela não é alvo e não rola (D-76, itens 3 e 4).
+  const scheduleGridRef = useRef<HTMLDivElement>(null)
+  const scheduleTargets = useScheduleTargets(
+    scheduleGridRef,
+    scheduleRange,
+    SLOT_HEIGHT_PX,
+  )
+  const { drag: scheduleDrag, pressHandlers: schedulePressHandlers } =
+    useAppointmentDrag({
+      ...scheduleTargets,
+      canStart: canStartDrag,
+      // As faixas dos dias desenhados (os 7, ou o do celular, em que o
+      // arraste só muda o horário, D-76, item 3), com as consultas da semana
+      // em cache (D-75, item 3).
+      statesFor: (appointment) =>
+        dragSlotStates({
+          appointment,
+          professionalName: professionalNameOf(appointment),
+          now: getNow(),
+          others: appointments ?? [],
+          days: shownScheduleDays,
+          range: scheduleRange,
+        }),
+      isListed: isDragShown,
+      onDrop: (appointment, slot) =>
+        dropAppointment(appointment, slot.day, slot.time),
+    })
 
   useKeyboardShortcuts({
     enabled: shortcutsEnabled,
     dayStripRef,
     monthGridRef,
     monthView: isMonthView,
-    dragging: drag !== null,
+    dragging: drag !== null || scheduleDrag !== null,
     onShortcut: handleShortcut,
   })
 
@@ -1417,7 +1603,7 @@ export function AgendaScreen({
               descem para a segunda linha sem mudar a ordem do DOM e do Tab. */}
           <div className="grid basis-full grid-cols-[1fr_auto] items-center gap-2 desktop:flex desktop:basis-auto desktop:flex-nowrap desktop:justify-end desktop:gap-x-4">
             <WeekNav
-              unit={view}
+              unit={isMonthView ? 'month' : 'week'}
               rangeLabel={
                 isMonthView
                   ? formatMonthLabel(params.day)
@@ -1462,8 +1648,10 @@ export function AgendaScreen({
       </header>
 
       {/* Na visão do mês, a faixa e a lista do dia dão lugar ao card do mês
-          (D-51, item 1). */}
-      {!isMonthView && (
+          (D-51, item 1); na grade do desktop, ao card "Horários" (D-69, item
+          1). Na grade do celular a faixa fica e escolhe o dia mostrado (D-76,
+          item 1). */}
+      {showsDayStrip && (
         <DayStrip
           ref={dayStripRef}
           days={days}
@@ -1471,17 +1659,23 @@ export function AgendaScreen({
           today={today}
           countOf={countOf}
           // O dia é da semana desenhada na faixa; os filtros, os mais novos.
+          // Uma entrada no histórico por troca de dia (D-14, item 6).
           onSelectDay={(day) =>
             change((base) => ({ ...base, week: params.week, day }))
           }
-          drag={drag}
+          // Na grade, a faixa nunca é alvo do arraste (D-76, item 3).
+          drag={
+            view === 'week' && drag
+              ? { states: drag.states, overDay: drag.over }
+              : null
+          }
         />
       )}
 
       <Filters
         onlyProfessional={isMonthView}
         // Sem a faixa, o mesmo espaço que ela deixa acima dos filtros.
-        className={isMonthView ? 'mt-5' : undefined}
+        className={showsDayStrip ? undefined : 'mt-5'}
         professionals={professionals}
         professionalId={params.professionalId}
         status={params.status}
@@ -1552,7 +1746,53 @@ export function AgendaScreen({
                 void query.refetch()
               }
             }
+            retryOtherLoads()
           }}
+        />
+      ) : isScheduleView ? (
+        <ScheduleGrid
+          title={
+            scheduleSpan === 'week'
+              ? formatScheduleTitle(days)
+              : formatScheduleDayTitle(params.day)
+          }
+          titleRef={titleRef}
+          days={shownScheduleDays}
+          today={today}
+          getNow={getNow}
+          status={scheduleStatus}
+          range={scheduleRange}
+          blocksByDay={scheduleBlocks}
+          countOf={countOf}
+          professionalsById={professionalsById}
+          isPending={(appointment) => pendingIds.has(appointment.id)}
+          empty={
+            visible && visible.length === 0
+              ? {
+                  // Celular: os textos do vazio da lista do dia (D-76, item 2).
+                  ...(scheduleSpan === 'week'
+                    ? { title: formatEmptyScheduleWeek(params) }
+                    : emptyDayText(emptyStateFor(params))),
+                  canClear: hasActiveFilters(params),
+                }
+              : null
+          }
+          onClearFilters={() => change(clearFilters)}
+          onRetry={(button) => {
+            watchRetryButton(button)
+            void appointmentsQuery.refetch()
+            retryOtherLoads()
+          }}
+          onAction={handleMenuAction}
+          gridRef={scheduleGridRef}
+          drag={scheduleDrag}
+          // Na renderização vale o `now` da tela; o começo do arraste confere
+          // de novo com o relógio (`canStart`).
+          dragOf={(appointment) =>
+            canDrag(appointment, now, pendingIds.has(appointment.id))
+              ? schedulePressHandlers(appointment)
+              : undefined
+          }
         />
       ) : (
         <AppointmentList
@@ -1565,6 +1805,7 @@ export function AgendaScreen({
           onRetry={(button) => {
             watchRetryButton(button)
             void appointmentsQuery.refetch()
+            retryOtherLoads()
           }}
           titleRef={titleRef}
           getNow={getNow}
@@ -1582,7 +1823,7 @@ export function AgendaScreen({
           }
         />
       )}
-      {drag && !isMonthView && (
+      {drag && view === 'week' && (
         <DragGhost ref={ghostRef} appointment={drag.appointment} />
       )}
 

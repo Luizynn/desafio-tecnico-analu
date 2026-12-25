@@ -9,7 +9,7 @@
  * que o menu abre (D-08). A ação em si (API, aviso) fica com quem usa, por
  * `onAction`.
  */
-import { useId } from 'react'
+import { useId, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import {
   getAvailableActions,
@@ -50,6 +50,19 @@ const ITEM_STATE_CLASS = {
   disabled: 'cursor-not-allowed text-muted focus:bg-line-2',
 } as const
 
+/**
+ * Tudo o que faz de um `<button>` o botão do menu: ARIA, teclado, clique, a
+ * ref (para o foco e a posição do painel) e o id da consulta (para a tela
+ * achar o botão e devolver o foco, D-19). Quem desenha outro gatilho espalha
+ * estas props num `<button>` e dá a ele um nome acessível.
+ */
+export type MenuTriggerProps = ReturnType<
+  typeof useMenuButton
+>['buttonProps'] & {
+  readonly ref: RefObject<HTMLButtonElement | null>
+  readonly 'data-appointment-id': string
+}
+
 export interface ActionMenuProps {
   readonly appointment: Appointment
   /** Relógio lido a cada abertura do menu (D-08, CA-103). */
@@ -60,6 +73,11 @@ export interface ActionMenuProps {
   readonly pending?: boolean
   /** Classes extras do botão ⋯ (posição na grade da linha). */
   readonly className?: string
+  /**
+   * Desenha outro botão no lugar do ⋯, com o mesmo menu e as mesmas regras:
+   * o bloco da grade de horários (D-73, item 1). Sem ele, o ⋯ da lista.
+   */
+  readonly renderButton?: (trigger: MenuTriggerProps) => ReactNode
 }
 
 /** "Ações da consulta de Paula Reis às 15:00" (hora de São Paulo). */
@@ -76,6 +94,7 @@ export function ActionMenu({
   onAction,
   pending = false,
   className = '',
+  renderButton,
 }: ActionMenuProps) {
   const menu = useMenuButton<ActionAvailability>({
     getItems: () => getAvailableActions(appointment, getNow()),
@@ -91,19 +110,27 @@ export function ActionMenu({
     onScroll: menu.dismiss,
   })
 
+  const trigger: MenuTriggerProps = {
+    ...menu.buttonProps,
+    ref: buttonRef,
+    'data-appointment-id': appointment.id,
+  }
+
   return (
     <>
-      <button
-        ref={buttonRef}
-        {...menu.buttonProps}
-        aria-label={buttonLabel(appointment)}
-        data-appointment-id={appointment.id}
-        className={`${buttonClass} ${className}`}
-      >
-        <span aria-hidden="true" className="text-title-sm leading-none">
-          ⋯
-        </span>
-      </button>
+      {renderButton ? (
+        renderButton(trigger)
+      ) : (
+        <button
+          {...trigger}
+          aria-label={buttonLabel(appointment)}
+          className={`${buttonClass} ${className}`}
+        >
+          <span aria-hidden="true" className="text-title-sm leading-none">
+            ⋯
+          </span>
+        </button>
+      )}
 
       {isOpen &&
         createPortal(

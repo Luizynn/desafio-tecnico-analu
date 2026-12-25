@@ -24,8 +24,10 @@
  * appointments
  *   id uuid PK, professional_id uuid FK professionals, patient_name text,
  *   start_at timestamptz, end_at timestamptz, duration_minutes integer,
- *   service_id uuid NULL, status ('scheduled' | 'cancelled'),
+ *   service_id uuid NULL, status ('scheduled' | 'confirmed' | 'completed' |
+ *   'no_show' | 'cancelled') (API-D-24; CHECK appointments_status_check),
  *   cancelled_at timestamptz NULL, cancellation_reason text NULL (API-D-17),
+ *   status_before_cancel text NULL (API-D-26),
  *   override_reason text NULL, overridden_rules text[] NULL,
  *   overridden_at timestamptz NULL (API-D-22)
  *
@@ -36,6 +38,9 @@
  *   blocks_date_range_check  CHECK: from_date <= to_date
  *   blocks_time_pair_check   CHECK: start_time e end_time, os dois ou nenhum
  *   blocks_time_order_check  CHECK: start_time < end_time quando os dois existem (API-D-10)
+ *   appointments_status_before_cancel_check  CHECK: status_before_cancel nulo,
+ *                            ou 'scheduled', 'confirmed' ou 'no_show' e só
+ *                            com status 'cancelled' (API-D-26 e API-D-28)
  *   appointments_override_columns_check  CHECK: as três colunas do encaixe,
  *                            nulas juntas ou preenchidas juntas
  *   appointments_overridden_rules_check  CHECK: overridden_rules só tem os
@@ -48,7 +53,12 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
 import { randomUUID } from 'node:crypto'
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import {
+  MIGRATIONS_FOLDER,
+  applyMigrations,
   createTestDatabase,
   describeWithDatabase,
   type TestDatabase,
@@ -217,6 +227,15 @@ describeWithDatabase('migrações do Postgres', () => {
     ])
   })
 
+  it('cria a coluna status_before_cancel, que aceita nulo (API-D-26)', async () => {
+    const rows = await db.sql`
+      SELECT data_type, is_nullable FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'appointments'
+        AND column_name = 'status_before_cancel'`
+
+    expect([...rows]).toEqual([{ data_type: 'text', is_nullable: 'YES' }])
+  })
+
   it('aceita consulta sem serviço e sem data de cancelamento', async () => {
     const rows = await db.sql<{ column_name: string }[]>`
       SELECT column_name FROM information_schema.columns
@@ -354,7 +373,33 @@ describeWithDatabase('migrações do Postgres', () => {
       expect(row?.status).toBe('scheduled')
     })
 
-    it('recusa status fora de scheduled e cancelled', async () => {
+    it.each(['scheduled', 'confirmed', 'completed', 'no_show', 'cancelled'])(
+      'aceita o status %s (API-CA-52)',
+      async (status) => {
+        await insertAppointment({ status })
+
+        expect(await countAppointments()).toBe(1)
+      },
+    )
+
+    const ACTIVE = ['scheduled', 'confirmed', 'completed', 'no_show']
+
+    it.each(ACTIVE.flatMap((first) => ACTIVE.map((second) => [first, second])))(
+      'recusa a sobreposição de %s com %s (API-CA-52)',
+      async (first, second) => {
+        await insertAppointment({ status: first })
+
+        await expect(
+          insertAppointment({ status: second, from: '09:15', to: '09:45' }),
+        ).rejects.toMatchObject({
+          code: '23P01',
+          constraint_name: 'appointments_no_overlap',
+        })
+      },
+    )
+
+    // API-D-24: a lista passou de dois para cinco status.
+    it('recusa um status fora dos cinco', async () => {
       await expect(insertAppointment({ status: 'done' })).rejects.toMatchObject(
         {
           code: '23514',
@@ -372,6 +417,56 @@ describeWithDatabase('migrações do Postgres', () => {
         constraint_name: 'appointments_time_order_check',
       })
     })
+  })
+
+  describe('status de antes do cancelamento (API-D-26, API-D-28)', () => {
+    beforeEach(cleanAppointments)
+
+    const OPEN = ['scheduled', 'confirmed', 'no_show']
+
+    async function insertWithPrevious(status: string, previous: string | null) {
+      const cancelledAt = status === 'cancelled' ? '2027-03-01T12:00:00Z' : null
+      await db.sql`
+        INSERT INTO appointments
+          (id, professional_id, patient_name, start_at, end_at,
+           duration_minutes, status, cancelled_at, status_before_cancel)
+        VALUES
+          (${randomUUID()}, ${ANA}, 'Paciente Teste',
+           '2027-03-02T09:00:00-03:00', '2027-03-02T09:30:00-03:00', 30,
+           ${status}, ${cancelledAt}, ${previous})`
+    }
+
+    const refused = {
+      code: '23514',
+      constraint_name: 'appointments_status_before_cancel_check',
+    }
+
+    it.each([null, ...OPEN])(
+      'aceita cancelada com status anterior %s',
+      async (previous) => {
+        await insertWithPrevious('cancelled', previous)
+
+        expect(await countAppointments()).toBe(1)
+      },
+    )
+
+    it.each(['completed', 'cancelled', 'done', ''])(
+      'recusa cancelada com status anterior "%s"',
+      async (previous) => {
+        await expect(
+          insertWithPrevious('cancelled', previous),
+        ).rejects.toMatchObject(refused)
+      },
+    )
+
+    it.each(['scheduled', 'confirmed', 'completed', 'no_show'])(
+      'recusa status anterior numa consulta %s, que não está cancelada',
+      async (status) => {
+        await expect(
+          insertWithPrevious(status, 'scheduled'),
+        ).rejects.toMatchObject(refused)
+      },
+    )
   })
 
   describe('encaixe (API-D-22)', () => {
@@ -464,6 +559,59 @@ describeWithDatabase('migrações do Postgres', () => {
         constraint_name: 'appointments_override_reason_check',
       })
     })
+  })
+
+  describe('migração sobre um banco com consultas (API-CA-52)', () => {
+    /** Cópia das migrações até a 0004, a última antes dos status novos. */
+    async function migrationsBeforeNewStatuses(): Promise<string> {
+      const folder = await mkdtemp(join(tmpdir(), 'agenda-migrations-'))
+      await cp(MIGRATIONS_FOLDER, folder, { recursive: true })
+      const journalPath = join(folder, 'meta/_journal.json')
+      const journal = JSON.parse(await readFile(journalPath, 'utf8')) as {
+        entries: { idx: number }[]
+      }
+      journal.entries = journal.entries.filter(({ idx }) => idx <= 4)
+      await writeFile(journalPath, JSON.stringify(journal))
+      return folder
+    }
+
+    it('mantém o status das consultas que já existiam', async () => {
+      const folder = await migrationsBeforeNewStatuses()
+      const old = await createTestDatabase(folder)
+      try {
+        await old.sql`
+          INSERT INTO clinics
+            (id, name, time_zone, min_notice_minutes, horizon_days)
+          VALUES (${CLINIC}, 'Clínica Teste', 'America/Sao_Paulo', 120, 90)`
+        await old.sql`
+          INSERT INTO professionals
+            (id, clinic_id, name, specialty, appointment_duration_minutes)
+          VALUES (${ANA}, ${CLINIC}, 'Ana Teste', 'Clínica geral', 30)`
+        await old.sql`
+          INSERT INTO appointments
+            (id, professional_id, patient_name, start_at, end_at,
+             duration_minutes, status)
+          VALUES
+            (${randomUUID()}, ${ANA}, 'Paciente Um',
+             '2027-03-02T09:00:00-03:00', '2027-03-02T09:30:00-03:00', 30,
+             'scheduled'),
+            (${randomUUID()}, ${ANA}, 'Paciente Dois',
+             '2027-03-02T10:00:00-03:00', '2027-03-02T10:30:00-03:00', 30,
+             'cancelled')`
+
+        await applyMigrations(old.url)
+
+        const rows = await old.sql`
+          SELECT patient_name, status FROM appointments ORDER BY start_at`
+        expect([...rows]).toEqual([
+          { patient_name: 'Paciente Um', status: 'scheduled' },
+          { patient_name: 'Paciente Dois', status: 'cancelled' },
+        ])
+      } finally {
+        await old.drop()
+        await rm(folder, { recursive: true, force: true })
+      }
+    }, 30_000)
   })
 
   describe('instantes em UTC', () => {

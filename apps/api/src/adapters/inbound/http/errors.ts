@@ -25,15 +25,21 @@ export interface ErrorBody {
 }
 
 /**
- * Os erros que os casos de uso devolvem. As recusas de regra (API-D-16) já vêm
- * com o texto montado pelo domínio; as demais têm texto fixo, definido abaixo.
+ * Os erros que os casos de uso devolvem. As recusas de regra (API-D-16) e de
+ * status (API-D-25 a API-D-28) já vêm com o texto montado pelo domínio; as
+ * demais têm texto fixo, definido abaixo.
  */
 export type ApplicationError =
   | { code: 'VALIDATION_ERROR'; details: ErrorDetail[] }
+  | { code: 'CLINIC_NOT_FOUND' }
   | { code: 'PROFESSIONAL_NOT_FOUND' }
   | { code: 'APPOINTMENT_NOT_FOUND' }
   | { code: 'SERVICE_NOT_FOUND' }
   | { code: RejectionCode; message: string }
+  | {
+      code: 'TRANSITION_NOT_ALLOWED' | 'SAME_START' | 'UNDO_NOT_ALLOWED'
+      message: string
+    }
 
 // `Record` sobre todos os códigos: um código novo nos casos de uso não compila
 // enquanto não ganhar um status aqui.
@@ -42,11 +48,16 @@ export const STATUS_BY_CODE: Record<
   ContentfulStatusCode
 > = {
   VALIDATION_ERROR: 400,
+  CLINIC_NOT_FOUND: 404,
   PROFESSIONAL_NOT_FOUND: 404,
   APPOINTMENT_NOT_FOUND: 404,
   SERVICE_NOT_FOUND: 404,
-  // 409: conflito com outra consulta; 422: pedido bem formado que a regra recusa.
+  // 409: conflito com outra consulta ou com o estado atual da consulta
+  // (API-D-15); 422: pedido bem formado que a regra recusa.
   SLOT_TAKEN: 409,
+  TRANSITION_NOT_ALLOWED: 409,
+  UNDO_NOT_ALLOWED: 409,
+  SAME_START: 422,
   IN_THE_PAST: 422,
   TOO_SOON: 422,
   BEYOND_HORIZON: 422,
@@ -57,6 +68,7 @@ export const STATUS_BY_CODE: Record<
 
 const VALIDATION_MESSAGE = 'Dados inválidos.'
 const NOT_FOUND_MESSAGES = {
+  CLINIC_NOT_FOUND: 'Clínica não encontrada.',
   PROFESSIONAL_NOT_FOUND: 'Profissional não encontrado.',
   APPOINTMENT_NOT_FOUND: 'Consulta não encontrada.',
   SERVICE_NOT_FOUND: 'Serviço não encontrado.',
@@ -73,6 +85,7 @@ function errorBody(error: ApplicationError): ErrorBody {
           details: error.details,
         },
       }
+    case 'CLINIC_NOT_FOUND':
     case 'PROFESSIONAL_NOT_FOUND':
     case 'APPOINTMENT_NOT_FOUND':
     case 'SERVICE_NOT_FOUND':

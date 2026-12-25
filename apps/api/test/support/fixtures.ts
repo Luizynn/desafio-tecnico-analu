@@ -32,7 +32,9 @@ export function testClinic(...extraBlocks: Block[]): Clinic {
 }
 
 /** Segunda a sexta, com almoço, consulta de 30 minutos. */
-export function ana(...extraBlocks: Block[]): Professional {
+export function ana(
+  ...extraBlocks: Block[]
+): Professional & { specialty: string } {
   const day = () => [
     { start: '08:00', end: '12:00' },
     { start: '14:00', end: '18:00' },
@@ -40,6 +42,7 @@ export function ana(...extraBlocks: Block[]): Professional {
   return {
     id: 'aaaaaaaa-0000-4000-8000-000000000002',
     name: 'Ana (teste)',
+    specialty: 'Clínica geral (teste)',
     durationMinutes: 30,
     workingHours: {
       monday: day(),
@@ -56,11 +59,12 @@ export function ana(...extraBlocks: Block[]): Professional {
 }
 
 /** Terça a sábado, sem intervalo, consulta de 45 minutos, sem bloqueios. */
-export function bruno(): Professional {
+export function bruno(): Professional & { specialty: string } {
   const day = () => [{ start: '09:00', end: '15:00' }]
   return {
     id: 'aaaaaaaa-0000-4000-8000-000000000003',
     name: 'Bruno (teste)',
+    specialty: 'Dermatologia (teste)',
     durationMinutes: 45,
     workingHours: {
       tuesday: day(),
