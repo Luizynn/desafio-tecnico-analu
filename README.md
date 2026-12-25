@@ -12,7 +12,7 @@ Monorepo com npm workspaces: o front e o backend ficam juntos, cada um no seu ap
 
 ```
 apps/web/   front: a agenda (Next.js 16, React 19, Tailwind v4, TanStack Query). Desafio "Agenda com dropdown"
-apps/api/   backend: motor de disponibilidade de agenda (Bun, Hono, Drizzle, PostgreSQL). Desafio de backend, em construção
+apps/api/   backend: motor de disponibilidade de agenda (Bun, Hono, Drizzle, PostgreSQL). Desafio de backend completo, com encaixe e horário de verão (ver `apps/api/README.md`)
 docs/       histórias, decisões, specs de design e screenshots
 .claude/    agentes do time (PM, designer, testes, engenheiro, QA, planejador)
 ```
