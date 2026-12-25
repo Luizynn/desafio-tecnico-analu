@@ -129,3 +129,28 @@ export function booked(
     status,
   }
 }
+
+export const MANAUS = 'America/Manaus'
+export const NEW_YORK = 'America/New_York'
+
+/** Clínica de outro fuso (API-CA-47 a 49), sem bloqueios. */
+export function clinicIn(timeZone: string): Clinic {
+  return {
+    ...testClinic(),
+    id: 'dddddddd-0000-4000-8000-000000000001',
+    name: 'Clínica de outro fuso (teste)',
+    timeZone,
+    blocks: [],
+  }
+}
+
+/** Atende só no domingo, de madrugada, com consulta de 30 minutos. */
+export function sundayProfessional(start: string, end: string): Professional {
+  return {
+    id: 'dddddddd-0000-4000-8000-000000000002',
+    name: 'Plantonista (teste)',
+    durationMinutes: 30,
+    workingHours: { sunday: [{ start, end }] },
+    blocks: [],
+  }
+}

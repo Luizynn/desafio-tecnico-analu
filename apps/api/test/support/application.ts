@@ -9,7 +9,7 @@ import type {
 } from '../../src/application/ports/repositories'
 import type { DayAvailability } from '../../src/domain/availability'
 import { toWallClock } from '../../src/domain/clinic-time'
-import type { Block } from '../../src/domain/entities'
+import type { Block, Clinic, Professional } from '../../src/domain/entities'
 import {
   CONSULTA,
   NOW,
@@ -37,6 +37,18 @@ export function testRepositories(...anaBlocks: Block[]): Repositories {
       { ...bruno(), clinicId: clinic.id },
     ],
     services: [CONSULTA, RETORNO, PROCEDIMENTO, OTHER_CLINIC_SERVICE],
+  })
+}
+
+/** Uma clínica e um profissional só, para os casos de outros fusos. */
+export function repositoriesFor(
+  clinic: Clinic,
+  professional: Professional,
+): Repositories {
+  return createMemoryRepositories({
+    clinics: [clinic],
+    professionals: [{ ...professional, clinicId: clinic.id }],
+    services: [],
   })
 }
 
