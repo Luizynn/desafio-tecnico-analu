@@ -9,6 +9,10 @@
  * setas. Cada dia é uma `section` com um `h3`; os blocos ficam numa `ul`, na
  * ordem da D-15, e o dia sem blocos não tem lista. Horas, linhas, faixas e a
  * linha de "agora" ficam fora da leitura.
+ *
+ * Durante o arraste (D-75), as faixas onde a consulta não pode começar ficam
+ * listradas e a prévia aparece no encaixe. Nada disso muda nomes acessíveis
+ * nem regiões vivas (D-75, item 4).
  */
 import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import {
@@ -20,7 +24,10 @@ import {
   type DayCount,
 } from '@/lib/agenda-view'
 import type { Clock } from '@/lib/clock'
+import type { RowPressHandlers } from '@/hooks/useAppointmentDrag'
+import type { DragSlotState, ScheduleSlotTarget } from '@/lib/drag-target'
 import { holidayName, isClinicClosed } from '@/lib/holidays'
+import { SLOT_MINUTES } from '@/lib/clinic-hours'
 import {
   nowLinePosition,
   scheduleSlots,
@@ -28,7 +35,7 @@ import {
   type HourRange,
   type ScheduleSlot,
 } from '@/lib/schedule-layout'
-import type { Appointment, Professional } from '@/lib/types'
+import type { Action, Appointment, Professional } from '@/lib/types'
 import type { DayKey } from '@/lib/week'
 import { ScheduleBlock, SLOT_HEIGHT_PX } from './ScheduleBlock'
 import { secondaryButtonClass } from './styles'
@@ -38,6 +45,17 @@ const NOW_LINE_REFRESH_MS = 60_000
 
 /** Estado da semana: chegou, falhou sem dados ou ainda carrega. */
 export type ScheduleStatus = 'ready' | 'error' | 'loading'
+
+/** Uma consulta sendo arrastada na grade (D-74, D-75). */
+export interface ScheduleDrag {
+  readonly appointment: Appointment
+  /** Estado de cada faixa de cada dia, do começo do arraste. */
+  readonly states: Readonly<
+    Record<DayKey, Readonly<Record<string, DragSlotState>>>
+  >
+  /** Faixa onde o topo do bloco cai agora, ou `null` fora das colunas. */
+  readonly over: ScheduleSlotTarget | null
+}
 
 /** Aviso de semana sem blocos (D-69, item 7). */
 export interface ScheduleEmpty {
@@ -70,6 +88,13 @@ interface ScheduleGridProps {
   readonly onClearFilters: () => void
   /** "Tentar de novo"; recebe o botão, para a tela cuidar do foco quando ele sumir. */
   readonly onRetry: (button: HTMLElement) => void
+  /** Ação escolhida no menu ⋯ de um bloco (D-73). */
+  readonly onAction: (appointment: Appointment, action: Action) => void
+  /** Ouvintes do gesto, só para o bloco que pode ser arrastado (D-74, item 1). */
+  readonly dragOf: (appointment: Appointment) => RowPressHandlers | undefined
+  readonly drag: ScheduleDrag | null
+  /** Contém os corpos das colunas, onde o gesto procura a faixa sob o ponteiro. */
+  readonly gridRef?: Ref<HTMLDivElement>
 }
 
 export function ScheduleGrid({
@@ -87,6 +112,10 @@ export function ScheduleGrid({
   empty,
   onClearFilters,
   onRetry,
+  onAction,
+  dragOf,
+  drag,
+  gridRef,
 }: ScheduleGridProps) {
   const titleId = useId()
   const now = useMinuteClock(getNow)
@@ -120,6 +149,7 @@ export function ScheduleGrid({
       {/* Duas linhas: os topos e os corpos. Cada dia ocupa as duas com
           `grid-rows-subgrid`, para os topos terem a mesma altura. */}
       <div
+        ref={gridRef}
         className="grid"
         style={{
           gridTemplateColumns: `48px repeat(${days.length}, minmax(0, 1fr))`,
@@ -139,6 +169,11 @@ export function ScheduleGrid({
             isLast={index === days.length - 1}
             professionalsById={professionalsById}
             isPending={isPending}
+            getNow={getNow}
+            onAction={onAction}
+            dragOf={dragOf}
+            drag={drag}
+            range={range}
           />
         ))}
       </div>
@@ -201,6 +236,11 @@ interface DayColumnProps {
   readonly isLast: boolean
   readonly professionalsById: ReadonlyMap<string, Professional>
   readonly isPending: (appointment: Appointment) => boolean
+  readonly getNow: Clock
+  readonly onAction: (appointment: Appointment, action: Action) => void
+  readonly dragOf: (appointment: Appointment) => RowPressHandlers | undefined
+  readonly drag: ScheduleDrag | null
+  readonly range: HourRange
 }
 
 /** Um dia: o topo (o `h3` da seção) e o corpo com faixas e blocos. */
@@ -214,12 +254,24 @@ function DayColumn({
   isLast,
   professionalsById,
   isPending,
+  getNow,
+  onAction,
+  dragOf,
+  drag,
+  range,
 }: DayColumnProps) {
   const headingId = useId()
   // Domingo e feriado: o dia inteiro em cinza, com o motivo escrito no topo
   // (D-69, item 4). As consultas marcadas nele aparecem normais.
   const closed = isClinicClosed(day)
   const closedFill = closed ? 'bg-line-2' : ''
+  // Durante o arraste, o estado de cada faixa deste dia (D-75, item 3).
+  const slotStates = drag?.states[day]
+  const preview =
+    drag && drag.over?.day === day
+      ? { appointment: drag.appointment, time: drag.over.time }
+      : null
+  const previewState = preview && slotStates?.[preview.time]
 
   return (
     <section
@@ -242,8 +294,13 @@ function DayColumn({
             <div
               key={slot.time}
               data-schedule-slot={slot.time}
+              // Fora do atendimento sempre; no arraste, também onde a
+              // consulta não pode começar. A mesma listra para "aqui não dá".
               className={`h-[48px] border-t ${slotLineClass(slot)} ${
-                slot.outsideClinicHours ? 'bg-unavailable' : ''
+                slot.outsideClinicHours ||
+                slotStates?.[slot.time]?.kind === 'invalid'
+                  ? 'bg-unavailable'
+                  : ''
               }`}
             />
           ))}
@@ -260,13 +317,79 @@ function DayColumn({
                       ?.name ?? 'o profissional'
                   }
                   saving={isPending(layout.appointment)}
+                  getNow={getNow}
+                  onAction={(action) => onAction(layout.appointment, action)}
+                  pressHandlers={dragOf(layout.appointment)}
+                  dragging={drag?.appointment.id === layout.appointment.id}
                 />
               </li>
             ))}
           </ul>
         )}
+        {/* Na origem não há prévia: soltar ali não faz nada (D-75, item 2). */}
+        {preview && previewState && previewState.kind !== 'origin' && (
+          <DropPreview
+            appointment={preview.appointment}
+            time={preview.time}
+            valid={previewState.kind === 'valid'}
+            range={range}
+          />
+        )}
       </div>
     </section>
+  )
+}
+
+/** Minutos desde a meia-noite de um "HH:mm". */
+function minutesOf(time: string): number {
+  const [hour, minute] = time.split(':').map(Number)
+  return hour * 60 + minute
+}
+
+/**
+ * Prévia do encaixe (D-75, item 2; spec, "Prévia"): no horário da faixa, com
+ * a altura da duração e a largura toda da coluna. Válida, mostra
+ * "{novo horário} · {paciente}"; inválida, listrada com "Indisponível". Fora
+ * da leitura: o resultado é anunciado pelos avisos de sempre (D-75, item 4).
+ */
+function DropPreview({
+  appointment,
+  time,
+  valid,
+  range,
+}: {
+  readonly appointment: Appointment
+  readonly time: string
+  readonly valid: boolean
+  readonly range: HourRange
+}) {
+  const slotsFromTop = (minutesOf(time) - range.startMinute) / SLOT_MINUTES
+  const slotsTall = appointment.durationMinutes / SLOT_MINUTES
+  return (
+    <div
+      data-schedule-preview=""
+      aria-hidden="true"
+      style={{
+        top: `${slotsFromTop * SLOT_HEIGHT_PX}px`,
+        height: `${slotsTall * SLOT_HEIGHT_PX}px`,
+      }}
+      className={`@container pointer-events-none absolute inset-x-0 z-20 overflow-hidden rounded-tag border-2 px-1 py-[2px] text-caption font-medium shadow-menu ${
+        valid
+          ? 'border-accent bg-accent-soft text-ink'
+          : 'border-line-strong bg-card bg-unavailable'
+      }`}
+    >
+      {valid ? (
+        <span className="block truncate">
+          {time} · {appointment.patientName}
+        </span>
+      ) : (
+        // Fundo de cartão atrás do texto, para ele não ficar sobre a listra.
+        <span className="bg-card text-muted @max-[76px]:text-micro @max-[76px]:tracking-tight">
+          Indisponível
+        </span>
+      )}
+    </div>
   )
 }
 
