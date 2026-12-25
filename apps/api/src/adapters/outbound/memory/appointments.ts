@@ -8,10 +8,15 @@ import type {
 import { overlaps, type Interval } from '../../../domain/interval'
 import { normalizeId, requireId } from './ids'
 
-/** O que as chaves estrangeiras de `appointments` conferem no banco. */
+/**
+ * O que as chaves estrangeiras de `appointments` conferem no banco, e a
+ * clínica de cada profissional, que a leitura por clínica precisa.
+ */
 export interface MemoryReferences {
   professionalExists: (id: string) => boolean
   serviceExists: (id: string) => boolean
+  /** A clínica do profissional, ou `undefined` se ele não existe. */
+  clinicOfProfessional: (id: string) => string | undefined
 }
 
 /**
@@ -26,6 +31,7 @@ export interface MemoryReferences {
 export function createMemoryAppointments({
   professionalExists,
   serviceExists,
+  clinicOfProfessional,
 }: MemoryReferences): AppointmentRepository {
   const appointments = new Map<string, Appointment>()
 
@@ -47,8 +53,24 @@ export function createMemoryAppointments({
         .map((appointment) => structuredClone(appointment))
     },
 
-    async listByClinic() {
-      throw new Error('Não implementado (I1-T2).')
+    async listByClinic(rawClinicId, period: Interval) {
+      const clinicId = normalizeId(rawClinicId)
+      if (clinicId === null) return []
+      // Só o início conta, em [period.start, period.end): a consulta das 23:30
+      // do último dia entra mesmo terminando no dia seguinte.
+      return [...appointments.values()]
+        .filter(
+          (appointment) =>
+            clinicOfProfessional(appointment.professionalId) === clinicId &&
+            appointment.start >= period.start &&
+            appointment.start < period.end,
+        )
+        .sort(
+          (a, b) =>
+            a.start.getTime() - b.start.getTime() ||
+            (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+        )
+        .map((appointment) => structuredClone(appointment))
     },
 
     async create(data: NewAppointment) {

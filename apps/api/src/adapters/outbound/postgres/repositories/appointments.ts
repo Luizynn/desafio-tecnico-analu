@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, lt } from 'drizzle-orm'
+import { and, asc, eq, gt, gte, inArray, lt } from 'drizzle-orm'
 import { AppointmentConflictError } from '../../../../application/errors'
 import type {
   Appointment,
@@ -7,7 +7,7 @@ import type {
   NewAppointment,
 } from '../../../../application/ports/repositories'
 import type { Database } from '../client'
-import { appointments } from '../schema'
+import { appointments, professionals } from '../schema'
 import { overriddenRuleFromDatabase, parseUuid } from './rows'
 
 /**
@@ -135,8 +135,30 @@ export function createAppointmentRepository(
       return rows.map(appointmentFromRow)
     },
 
-    async listByClinic() {
-      throw new Error('Não implementado (I1-T2).')
+    async listByClinic(rawClinicId, period) {
+      const clinicId = parseUuid(rawClinicId)
+      if (!clinicId) return []
+
+      // Só o início conta, em [period.start, period.end) (API-D-29): a consulta
+      // das 23:30 do último dia entra mesmo terminando no dia seguinte.
+      const rows = await db
+        .select()
+        .from(appointments)
+        .where(
+          and(
+            inArray(
+              appointments.professionalId,
+              db
+                .select({ id: professionals.id })
+                .from(professionals)
+                .where(eq(professionals.clinicId, clinicId)),
+            ),
+            gte(appointments.startAt, period.start),
+            lt(appointments.startAt, period.end),
+          ),
+        )
+        .orderBy(asc(appointments.startAt), asc(appointments.id))
+      return rows.map(appointmentFromRow)
     },
 
     async create(appointment) {
