@@ -196,35 +196,44 @@ export function createAppointmentRepository(
       return writeUnderNoOverlap(() => insert(appointment))
     },
 
-    async updateStatus(rawId, { from, to }) {
+    async updateStatus(rawId, { from, to, start }) {
       const id = parseUuid(rawId)
       if (!id) return null
 
-      // Condicionada ao status que a regra conferiu (API-D-25, item 6): de
-      // duas mudanças simultâneas, a segunda espera a trava da linha, relê a
-      // condição com o status novo e não atualiza nada.
+      // Condicionada ao status e ao início que a regra conferiu (API-D-25,
+      // item 6): de duas mudanças simultâneas, a segunda espera a trava da
+      // linha, relê a condição com o status ou o início novos e não atualiza
+      // nada. `timestamptz` compara instantes, então o offset não importa.
       const [updated] = await db
         .update(appointments)
         .set({ status: to })
-        .where(and(eq(appointments.id, id), eq(appointments.status, from)))
+        .where(
+          and(
+            eq(appointments.id, id),
+            eq(appointments.status, from),
+            eq(appointments.startAt, start),
+          ),
+        )
         .returning()
       return updated ? appointmentFromRow(updated) : null
     },
 
-    async reschedule(rawId, interval) {
+    async reschedule(rawId, { start, end, fromStart }) {
       const id = parseUuid(rawId)
       if (!id) return null
 
-      // Uma instrução só, condicionada aos status abertos (API-D-27): uma
-      // consulta cancelada ou realizada no meio não é remarcada. A
-      // exclusion constraint confere o horário novo e não conta a própria
-      // linha, então mover 15 minutos para a frente passa.
+      // Uma instrução só, condicionada aos status abertos e ao início que as
+      // conferências leram (API-D-27, item 5): uma consulta cancelada,
+      // realizada ou remarcada no meio não é remarcada. De duas remarcações
+      // simultâneas, a segunda espera a trava da linha, relê o início novo e
+      // não atualiza nada. A exclusion constraint confere o horário novo e
+      // não conta a própria linha, então mover 15 minutos para a frente passa.
       const [moved] = await writeUnderNoOverlap(() =>
         db
           .update(appointments)
           .set({
-            startAt: interval.start,
-            endAt: interval.end,
+            startAt: start,
+            endAt: end,
             status: 'scheduled',
             // O horário novo passou por todas as regras: o encaixe não vale
             // mais (API-D-27, item 4).
@@ -234,6 +243,7 @@ export function createAppointmentRepository(
             and(
               eq(appointments.id, id),
               inArray(appointments.status, [...OPEN_STATUSES]),
+              eq(appointments.startAt, fromStart),
             ),
           )
           .returning(),

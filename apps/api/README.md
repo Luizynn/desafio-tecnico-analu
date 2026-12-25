@@ -91,12 +91,12 @@ Todos os comandos rodam na raiz do repositório.
 
 ### Variáveis de ambiente
 
-| Variável       | Para que serve                                                                                                                                                                                            |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL` | Conexão com o Postgres. Sem ela, o servidor não sobe e os testes de banco são pulados.                                                                                                                    |
-| `PORT`         | Porta do servidor HTTP. O padrão é 3001, porque o front usa a 3000.                                                                                                                                       |
-| `API_NOW`      | Instante ISO 8601 com offset. Fixa o relógio da API nesse instante (API-D-20). O `db:seed:demo` também a lê.                                                                                              |
-| `CORS_ORIGINS` | Origens que o navegador pode usar para chamar a API, separadas por vírgula, como `http://localhost:3000,http://127.0.0.1:3000` (API-D-30). Sem valor vale `http://localhost:3000`, a porta do `next dev`. |
+| Variável       | Para que serve                                                                                                                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL` | Conexão com o Postgres. Sem ela, o servidor não sobe e os testes de banco são pulados.                                                                                                                                                                              |
+| `PORT`         | Porta do servidor HTTP. O padrão é 3001, porque o front usa a 3000.                                                                                                                                                                                                 |
+| `API_NOW`      | Instante ISO 8601 com offset. Fixa o relógio da API nesse instante (API-D-20). O `db:seed:demo` também a lê.                                                                                                                                                        |
+| `CORS_ORIGINS` | Origens que o navegador pode usar para chamar a API, separadas por vírgula, como `http://localhost:3000,http://127.0.0.1:3000` (API-D-30). Sem valor vale `http://localhost:3000`, a porta do `next dev`. Com `*` na lista, o servidor não sobe e explica o motivo. |
 
 ### Testes
 
@@ -337,7 +337,7 @@ As rotas desta seção são da história 02 (API-D-24 a API-D-32). Os exemplos s
 | `no_show`   | Não compareceu         | Sim             |
 | `cancelled` | Cancelada              | Não             |
 
-Toda consulta nova nasce `scheduled`. Só a cancelada libera o horário, na conferência do domínio e na constraint do banco (API-D-24). As regras de cada mudança estão na API-D-25 (status), API-D-26 (cancelar), API-D-27 (remarcar) e API-D-28 (desfazer), com os mesmos textos do front.
+Toda consulta nova nasce `scheduled`. Só a cancelada libera o horário, na conferência do domínio e na constraint do banco (API-D-24). As regras de cada mudança estão na API-D-25 (status), API-D-26 (cancelar), API-D-27 (remarcar) e API-D-28 (desfazer), com os mesmos textos do front. A mudança de status e a remarcação só gravam se o status e o início ainda são os que as regras conferiram. Se outro pedido mudou a consulta no meio, a API lê de novo e confere outra vez (API-D-25, item 6, e API-D-27, item 5).
 
 ### Ler a clínica
 
@@ -500,7 +500,7 @@ curl -X POST http://localhost:3001/appointments/66666666-6666-4666-8666-00000000
 
 ### Desfazer o cancelamento
 
-`POST /appointments/:id/undo-cancellation`, sem corpo (API-D-28). Ao cancelar, a API guarda o status de antes; desfazer volta a ele e limpa `cancelledAt` e `cancellationReason`. Primeiro, cancele a consulta que acabou de ser confirmada:
+`POST /appointments/:id/undo-cancellation`, sem corpo (API-D-28). Ao cancelar, a API guarda o status de antes; desfazer volta a ele e limpa `cancelledAt` e `cancellationReason`. Um CHECK no banco garante que o status guardado é sempre `scheduled`, `confirmed` ou `no_show`, e só numa consulta cancelada (API-D-26, item 4). Primeiro, cancele a consulta que acabou de ser confirmada:
 
 ```bash
 curl -X DELETE http://localhost:3001/appointments/66666666-6666-4666-8666-000000000001 \
@@ -581,7 +581,7 @@ Repetir o mesmo pedido dá 422 `SAME_START`, "Escolha uma data ou um horário di
 
 ### CORS
 
-O navegador só aceita a resposta da API se a origem da página estiver em `CORS_ORIGINS` (API-D-30). A resposta traz a origem exata, nunca `*`, e sem credenciais. O preflight do navegador, sem o cabeçalho `Date`:
+O navegador só aceita a resposta da API se a origem da página estiver em `CORS_ORIGINS` (API-D-30). A resposta traz a origem exata, nunca `*`, e sem credenciais. `CORS_ORIGINS` com `*`, sozinho ou no meio da lista, impede o servidor de subir, com uma mensagem que explica o motivo e código de saída 1. O preflight do navegador, sem o cabeçalho `Date`:
 
 ```bash
 curl -i -X OPTIONS http://localhost:3001/appointments/66666666-6666-4666-8666-000000000001/undo-cancellation \

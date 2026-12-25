@@ -421,7 +421,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
   3. Recusa: 409 `TRANSITION_NOT_ALLOWED`, com o mesmo texto do motivo do front (`lib/appointment-rules.ts`) e ponto final. Os textos estão na API-CA-55. Quando mais de um requisito falha, vale o primeiro na ordem da D-07 (status final, status de origem, passado ou futuro).
   4. Pedir o status que a consulta já tem é recusa, não idempotência ("A consulta já está confirmada."), como no front.
   5. Sucesso: 200 com a consulta no formato da API-D-14.
-  6. A atualização é condicional no banco (só muda se o status ainda é o que a regra conferiu), para dois pedidos ao mesmo tempo não passarem pela mesma regra. Se a condição falhar, a rota lê de novo e responde com a recusa certa.
+  6. A atualização é condicional no banco: só muda se o status e o início ainda são os que a regra conferiu, comparando instantes. Assim dois pedidos ao mesmo tempo não passam pela mesma regra, e uma remarcação no meio não deixa marcar como Realizada ou Não compareceu uma consulta que, no horário novo, ainda não começou. Se a condição falhar, a rota lê de novo e confere a regra com o que achou: responde com a recusa certa ou, se a mudança ainda vale, grava a partir do status e do início novos. Depois de 3 tentativas seguidas sem gravar, o erro sobe como 500.
 - **Motivo:** uma regra só para o menu, nos dois lados. Usar os textos do front deixa a recusa da API pronta para a tela (D-27, item 6, do front), sem tradução. 409 é o código de "o estado atual não deixa" (API-D-15). O relógio é o da API porque o do navegador pode estar errado ou ser forjado.
 - **Consequência que aceitamos:** perto do início da consulta, o front e a API podem discordar por alguns segundos. A API decide, e o front faz a volta atrás com o motivo.
 - **Impacto no código:** função pura de transição em `src/domain/`, caso de uso novo, rota e schema Zod. Método novo no repositório para mudar o status com condição.
@@ -435,10 +435,10 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
   1. O `DELETE` cancela consultas `scheduled`, `confirmed` e `no_show`, no passado e no futuro (D-03 do front, API-D-17, item 5).
   2. Consulta `completed` é recusada com 409 `TRANSITION_NOT_ALLOWED` e "Consultas realizadas não podem ser alteradas.".
   3. Cancelar uma já cancelada continua idempotente (API-D-17, item 3).
-  4. Ao cancelar, a consulta guarda o status de antes numa coluna nova (`status_before_cancel`), que nunca sai na resposta. O cancelamento idempotente não troca esse valor.
+  4. Ao cancelar, a consulta guarda o status de antes numa coluna nova (`status_before_cancel`), que nunca sai na resposta. O cancelamento idempotente não troca esse valor. O CHECK `appointments_status_before_cancel_check` (migração `0006`) garante no banco que a coluna é nula ou, só em consulta `cancelled`, um dos status abertos: `scheduled`, `confirmed` ou `no_show`, gerados da mesma lista `OPEN_STATUSES` do domínio.
   5. O motivo continua obrigatório (API-D-17, item 6).
 - **Motivo:** Realizada é final na D-07. Guardar o status anterior no banco é o que a D-35 do front pede para o desfazer não virar um jeito de pôr qualquer status.
-- **Impacto no código:** migração com a coluna nova, caso de uso de cancelar com a regra do item 2, repositórios.
+- **Impacto no código:** migração com a coluna nova, migração `0006` com o CHECK do item 4, caso de uso de cancelar com a regra do item 2, repositórios.
 - **Impacto nos testes:** API-CA-57. A API-CA-35 continua valendo.
 
 ## API-D-27. Remarcar
@@ -454,7 +454,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
      4. As regras de horário livre da API-D-16, na mesma ordem e com os mesmos textos do `POST`, com a duração gravada na consulta. A própria consulta não conta como conflito.
   3. Sucesso: 200 com o mesmo id, o novo `start` e `end`, a mesma duração, o mesmo serviço, o mesmo paciente e `status` = `scheduled` (D-02 do front).
   4. O encaixe não vale aqui. Se a consulta era encaixe, o `override` dela é apagado, porque o novo horário passou por todas as regras.
-  5. A gravação é um `UPDATE` sob a mesma exclusion constraint. `23P01` vira 409 `SLOT_TAKEN`, e o `40P01` repete até 3 vezes, como na API-D-04, item 4.
+  5. A gravação é um `UPDATE` sob a mesma exclusion constraint, condicionado ao status aberto e ao início que as conferências leram (comparando instantes). Se outra remarcação, um cancelamento ou uma mudança para Realizada entrou no meio, nada muda: a rota lê de novo e confere tudo outra vez. Se a outra remarcação levou a consulta para o mesmo horário pedido, a resposta é 422 `SAME_START`; senão, as regras rodam com o início novo e, se passarem, grava. Depois de 3 tentativas seguidas sem gravar, o erro sobe como 500. `23P01` vira 409 `SLOT_TAKEN`, e o `40P01` repete até 3 vezes, como na API-D-04, item 4.
 - **Motivo:** remarcar é marcar de novo no mesmo registro: as regras precisam ser as mesmas do `POST`, senão remarcar seria um jeito de furar a antecedência ou o expediente. Atualizar o registro, em vez de cancelar e criar outro, mantém o id que o front já tem na tela. Ignorar a própria consulta deixa mover 15 minutos para frente.
 - **Impacto no código:** caso de uso novo, que reaproveita a validação de horário livre do `POST` com uma opção para ignorar um id. Método novo no repositório. Rota e schema Zod.
 - **Impacto nos testes:** API-CA-60 a API-CA-62.
@@ -465,7 +465,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
 - **Situação:** Pendente de aval
 - **Decisão:**
   1. Rota nova `POST /appointments/:id/undo-cancellation`, sem corpo.
-  2. Só desfaz uma consulta `cancelled` com `status_before_cancel` preenchido (API-D-26, item 4). Fora disso, 409 `UNDO_NOT_ALLOWED` com "Este cancelamento não pode mais ser desfeito." (texto da D-35 do front). Id inexistente dá 404 `APPOINTMENT_NOT_FOUND`.
+  2. Só desfaz uma consulta `cancelled` com `status_before_cancel` preenchido (API-D-26, item 4). O CHECK `appointments_status_before_cancel_check` garante que esse valor é sempre um status aberto, então o desfazer nunca devolve uma consulta como Realizada ou Cancelada. Fora disso, 409 `UNDO_NOT_ALLOWED` com "Este cancelamento não pode mais ser desfeito." (texto da D-35 do front). Id inexistente dá 404 `APPOINTMENT_NOT_FOUND`.
   3. Sucesso: 200, com o status de antes, o mesmo início, e `cancelledAt`, `cancellationReason` e `status_before_cancel` limpos.
   4. Não confere relógio nem regra de horário (D-35, item 4, do front). Só a constraint: se outra consulta ocupou o horário, 409 `SLOT_TAKEN`, e nada muda.
   5. O backend não tem prazo para desfazer. Quem decide quando oferecer o botão é a tela (D-34 do front).
@@ -493,10 +493,10 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
 - **Situação:** Pendente de aval
 - **Decisão:**
   1. A variável nova `CORS_ORIGINS` tem as origens permitidas, separadas por vírgula. Sem valor, vale `http://localhost:3000`, a porta do `next dev`.
-  2. Só essas origens recebem `Access-Control-Allow-Origin` (o valor exato, nunca `*`). Métodos `GET`, `POST`, `DELETE` e `OPTIONS`. Cabeçalho permitido `Content-Type`. Sem credenciais.
+  2. Só essas origens recebem `Access-Control-Allow-Origin` (o valor exato, nunca `*`). Um `*` em `CORS_ORIGINS`, sozinho, com espaços, no meio da lista ou dentro de uma origem, é configuração inválida: o servidor não sobe, explica o motivo citando `CORS_ORIGINS` e sai com código 1. Métodos `GET`, `POST`, `DELETE` e `OPTIONS`. Cabeçalho permitido `Content-Type`. Sem credenciais.
   3. Pedidos sem `Origin` (curl, testes) funcionam como hoje.
 - **Motivo:** o front roda numa porta e a API em outra, então o navegador exige CORS. Uma lista explícita, e não `*`, evita que qualquer site escreva na agenda de quem tem a API rodando na máquina. O padrão serve o caso comum sem configurar nada.
-- **Impacto no código:** o middleware de CORS do Hono no `app.ts`, com a lista vinda do `main.ts`. Linha nova no `.env.example`.
+- **Impacto no código:** o middleware de CORS do Hono no `app.ts`, com a lista vinda do `main.ts`, que recusa `*` na partida. Linha nova no `.env.example`.
 - **Impacto nos testes:** API-CA-63.
 
 ## API-D-31. Seed de demonstração em volta de hoje
@@ -507,7 +507,7 @@ As decisões abaixo são da história 02 do backend (`docs/backend/historias/02-
   1. Script novo `npm run db:seed:demo`. Ele roda o seed fixo (API-D-19) e depois cria consultas fictícias da Ana e do Bruno na semana anterior, na atual e na seguinte à data de hoje do relógio da API (com `API_NOW`, a data dele).
   2. As consultas respeitam o expediente, os bloqueios e a duração de cada profissional, nunca se sobrepõem e não colidem com as do seed fixo.
   3. Entre as que já passaram há pelo menos uma em cada um dos cinco status. Entre as do futuro há pelo menos uma `scheduled`, uma `confirmed` e uma `cancelled` (mesma ideia da D-10 do front). As canceladas têm motivo fictício e não têm status anterior guardado.
-  4. Para a mesma data, o resultado é sempre o mesmo (gerador com semente fixa, como o `generateSeed` do front). Os nomes são fictícios, no estilo dos dois seeds.
+  4. Para o mesmo instante do relógio, o resultado é sempre o mesmo (gerador com semente fixa, como o `generateSeed` do front). Os nomes são fictícios, no estilo dos dois seeds.
   5. Rodar de novo apaga e recria, porque o seed fixo já apaga todas as consultas da Ana e do Bruno (aprovado na história 01).
   6. O `db:seed` fixo não muda.
 - **Motivo:** o front abre na semana de hoje. Com só o seed fixo, a agenda integrada abriria vazia, e o menu ⋯ não teria nenhum caso para mostrar, porque o seed fixo tem só uma marcada e uma cancelada em março de 2027. Gerar em volta do relógio da API mantém os dois lados de acordo sobre o que é passado e futuro. Manter o seed fixo intacto preserva a API-CA-41 e os exemplos do README.

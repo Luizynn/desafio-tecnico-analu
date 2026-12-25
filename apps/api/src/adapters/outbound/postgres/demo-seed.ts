@@ -52,8 +52,8 @@ export interface DemoAppointment {
 }
 
 /**
- * Semente do `db:seed:demo`. Fixa: para a mesma data o script grava sempre a
- * mesma agenda (API-D-31, item 4).
+ * Semente do `db:seed:demo`. Fixa: para o mesmo instante do relógio o script
+ * grava sempre a mesma agenda (API-D-31, item 4).
  */
 export const DEMO_SEED = 20261218
 

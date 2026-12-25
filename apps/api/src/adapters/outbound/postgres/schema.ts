@@ -32,6 +32,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { OVERRIDABLE_REJECTION_CODES } from '../../../application/ports/repositories'
 import type { AppointmentStatus } from '../../../domain/availability'
+import { OPEN_STATUSES } from '../../../domain/transitions'
 
 /** Os cinco status da consulta (API-D-24). */
 export const appointmentStatuses = [
@@ -240,6 +241,14 @@ export const appointments = pgTable(
     check(
       'appointments_status_check',
       sql`${table.status} IN (${sql.raw(sqlTextList(appointmentStatuses))})`,
+    ),
+    // O status de antes do cancelamento só existe na cancelada e só pode ser
+    // um status aberto, o único que se cancela (API-D-26, item 4): é para ele
+    // que o desfazer volta (API-D-28). Nulo continua valendo, inclusive na
+    // cancelada, que então não se desfaz.
+    check(
+      'appointments_status_before_cancel_check',
+      sql`${table.statusBeforeCancel} IS NULL OR (${table.status} = 'cancelled' AND ${table.statusBeforeCancel} IN (${sql.raw(sqlTextList(OPEN_STATUSES))}))`,
     ),
     // `tstzrange` recusaria fim antes do início com um erro genérico, e com
     // início igual ao fim criaria um intervalo vazio que nunca conflita.

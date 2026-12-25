@@ -81,18 +81,22 @@ export function createRescheduleAppointment({
       if (rejection) return { ok: false, error: rejectionError(rejection) }
 
       try {
-        const moved = await repositories.appointments.reschedule(
-          current.id,
-          interval,
-        )
+        // Condicionada ao início lido (API-D-27, item 5): as conferências
+        // acima valem para a consulta como ela estava.
+        const moved = await repositories.appointments.reschedule(current.id, {
+          ...interval,
+          fromStart: current.start,
+        })
         if (moved)
           return {
             ok: true,
             appointment: moved,
             timeZone: schedule.clinic.timeZone,
           }
-        // `null`: a consulta foi cancelada ou realizada depois da leitura. A
-        // volta seguinte relê e recusa com o motivo certo.
+        // `null`: a consulta foi cancelada, realizada ou remarcada depois da
+        // leitura. A volta seguinte relê e confere de novo: recusa com o
+        // motivo certo (`SAME_START`, se já foi para este horário) ou, se
+        // ainda puder, grava a partir do início novo.
       } catch (error) {
         // Outra consulta ocupou o horário depois da conferência, e a
         // constraint do banco recusou a remarcação (API-D-27, item 5).

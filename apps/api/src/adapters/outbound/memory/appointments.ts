@@ -114,22 +114,35 @@ export function createMemoryAppointments({
       return structuredClone(appointment)
     },
 
-    async updateStatus(id, { from, to }) {
+    async updateStatus(id, { from, to, start }) {
       const stored = find(id)
-      // Condicional como o `UPDATE ... WHERE status = from` (API-D-25, item 6).
-      if (!stored || stored.status !== from) return null
+      // Condicional como o `UPDATE ... WHERE status = from AND start_at =
+      // start` (API-D-25, item 6). Compara instantes, não objetos `Date`.
+      if (
+        !stored ||
+        stored.status !== from ||
+        stored.start.getTime() !== start.getTime()
+      )
+        return null
       stored.status = to
       return structuredClone(stored)
     },
 
-    async reschedule(id, interval: Interval) {
+    async reschedule(id, { start, end, fromStart }) {
       const stored = find(id)
-      if (!stored || !isOpenStatus(stored.status)) return null
+      // Condicional como o `UPDATE` do banco: status aberto e o início que as
+      // conferências leram (API-D-27, item 5).
+      if (
+        !stored ||
+        !isOpenStatus(stored.status) ||
+        stored.start.getTime() !== fromStart.getTime()
+      )
+        return null
 
       const moved: Appointment = {
         ...stored,
-        start: new Date(interval.start.getTime()),
-        end: new Date(interval.end.getTime()),
+        start: new Date(start.getTime()),
+        end: new Date(end.getTime()),
         // Remarcar volta a aguardando confirmação e passa por todas as
         // regras, então o encaixe deixa de valer (API-D-27, itens 3 e 4).
         status: 'scheduled',

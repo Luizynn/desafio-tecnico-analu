@@ -54,13 +54,16 @@ export function createChangeStatus({
           error: { code: 'TRANSITION_NOT_ALLOWED', message: refusal },
         }
 
-      // Só grava se o status ainda é o que a regra conferiu (API-D-25, item
-      // 6). Com `null`, outra mudança entrou no meio: a volta seguinte relê e
-      // confere a regra de novo, que recusa com o motivo certo ou, se ainda
-      // permitir, grava a partir do status novo.
+      // Só grava se o status e o início ainda são os que a regra conferiu
+      // (API-D-25, item 6): realizar e faltou dependem de a consulta já ter
+      // começado, e uma remarcação no meio muda isso. Com `null`, outra
+      // mudança entrou no meio: a volta seguinte relê e confere a regra de
+      // novo, que recusa com o motivo certo ou, se ainda permitir, grava a
+      // partir do status e do início novos.
       const updated = await repositories.appointments.updateStatus(current.id, {
         from: current.status,
         to,
+        start: current.start,
       })
       if (updated) {
         const { clinic } = await requireAppointmentSchedule(
