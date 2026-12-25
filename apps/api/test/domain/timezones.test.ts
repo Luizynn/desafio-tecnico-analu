@@ -13,8 +13,9 @@ import {
   listAvailability,
   type AvailabilityContext,
 } from '../../src/domain/availability'
+import { findBlocks } from '../../src/domain/blocks'
 import { formatInstant } from '../../src/domain/clinic-time'
-import type { Professional } from '../../src/domain/entities'
+import type { Block, Professional } from '../../src/domain/entities'
 import type { Interval } from '../../src/domain/interval'
 import { slotGrid } from '../../src/domain/slot-grid'
 import {
@@ -184,5 +185,178 @@ describe('dia em que o relógio volta em America/New_York (API-CA-49)', () => {
 
   it('expediente que termina na hora repetida acaba na primeira ocorrência', () => {
     expect(grid(FALL_SUNDAY, '00:00', '01:30')).toEqual(FALL_SLOTS.slice(0, 3))
+  })
+})
+
+/**
+ * Bloqueio por trecho no dia em que o relógio volta (ponto em aberto 3 das
+ * tarefas do motor, aprovado em 2026-12-25; complementa a API-D-18): o bloqueio
+ * começa na primeira ocorrência do seu início e termina na última ocorrência
+ * do seu fim. Vale só para o trecho: expediente e grade continuam na primeira.
+ *
+ * Em New York, 2027-11-07: 01:00 -04:00 é 05:00Z e 01:00 -05:00 é 06:00Z.
+ */
+const stretch = (date: string, start: string, end: string): Block => ({
+  from: date,
+  to: date,
+  start,
+  end,
+  reason: 'Manutenção',
+})
+
+/** Contexto com o mesmo bloqueio na clínica ou no profissional. */
+function blockedContext(
+  source: 'clinic' | 'professional',
+  block: Block,
+  base: AvailabilityContext = fallContext(),
+): AvailabilityContext {
+  return {
+    ...base,
+    [source]: { ...base[source], blocks: [block] },
+  }
+}
+
+function found(start: string, availability: AvailabilityContext) {
+  return findBlocks(
+    halfHour(start),
+    availability.clinic,
+    availability.professional,
+  )
+}
+
+describe.each([
+  {
+    who: 'da clínica',
+    source: 'clinic' as const,
+    code: 'CLINIC_BLOCKED' as const,
+  },
+  {
+    who: 'do profissional',
+    source: 'professional' as const,
+    code: 'PROFESSIONAL_BLOCKED' as const,
+  },
+])('bloqueio $who na hora repetida', ({ source, code }) => {
+  // 01:00 a 01:30 pega os instantes [05:00Z, 06:30Z).
+  const block = stretch(FALL_SUNDAY, '01:00', '01:30')
+  const blocked = () => blockedContext(source, block)
+  const none = { clinic: null, professional: null }
+
+  it.each([
+    ['a primeira 01:00', '2027-11-07T01:00:00-04:00'],
+    ['a primeira 01:30, entre as duas', '2027-11-07T01:30:00-04:00'],
+    ['a segunda 01:00', '2027-11-07T01:00:00-05:00'],
+    ['a segunda 01:15', '2027-11-07T01:15:00-05:00'],
+  ])('pega %s', (_name, start) => {
+    expect(found(start, blocked())).toEqual({ ...none, [source]: block })
+    expect(checkAvailability(halfHour(start), blocked())).toEqual([
+      { code, block },
+    ])
+  })
+
+  it.each([
+    ['a segunda 01:30', '2027-11-07T01:30:00-05:00'],
+    ['a consulta que termina na primeira 01:00', '2027-11-07T00:30:00-04:00'],
+  ])('encostar não conflita: %s fica livre', (_name, start) => {
+    expect(found(start, blocked())).toEqual(none)
+    expect(checkAvailability(halfHour(start), blocked())).toEqual([])
+  })
+
+  it('a listagem do dia perde 01:00 e 01:30, os dois com -04:00', () => {
+    expect(listed(FALL_SUNDAY, blocked())).toEqual([
+      ...FALL_SLOTS.slice(0, 2),
+      ...FALL_SLOTS.slice(4),
+    ])
+  })
+})
+
+describe('pontas do trecho no dia em que o relógio volta', () => {
+  // O bloqueio de 00:30 a 01:00 não tem nenhum minuto da hora repetida
+  // (01:00 a 01:59): termina na primeira 01:00 e dura [04:30Z, 05:00Z). A
+  // última ocorrência só vale para o fim quando o minuto antes dele se repete.
+  const untilOne = () =>
+    blockedContext('professional', stretch(FALL_SUNDAY, '00:30', '01:00'))
+
+  it('fim às 01:00 não avança para a hora repetida', () => {
+    expect(
+      found('2027-11-07T00:30:00-04:00', untilOne()).professional,
+    ).not.toBeNull()
+    expect(
+      found('2027-11-07T01:00:00-04:00', untilOne()).professional,
+    ).toBeNull()
+    expect(
+      found('2027-11-07T01:30:00-04:00', untilOne()).professional,
+    ).toBeNull()
+  })
+
+  it('fim às 01:00 deixa a segunda 01:00 livre', () => {
+    expect(
+      checkAvailability(halfHour('2027-11-07T01:00:00-05:00'), untilOne()),
+    ).toEqual([])
+  })
+
+  // Início repetido e fim sem repetição: [05:30Z, 07:00Z).
+  const fromHalfPastOne = () =>
+    blockedContext('professional', stretch(FALL_SUNDAY, '01:30', '02:00'))
+
+  it('início às 01:30 começa na primeira ocorrência', () => {
+    expect(
+      found('2027-11-07T01:30:00-04:00', fromHalfPastOne()).professional,
+    ).not.toBeNull()
+    expect(
+      found('2027-11-07T01:00:00-04:00', fromHalfPastOne()).professional,
+    ).toBeNull()
+  })
+})
+
+describe('bloqueio por trecho fora da hora repetida', () => {
+  it('em dia comum, começa e termina na hora marcada', () => {
+    // 2027-11-14, o domingo seguinte: só existe -05:00.
+    const availability = blockedContext(
+      'professional',
+      stretch('2027-11-14', '01:00', '01:30'),
+    )
+
+    expect(listed('2027-11-14', availability).map((s) => s.start)).toEqual([
+      '2027-11-14T00:00:00-05:00',
+      '2027-11-14T00:30:00-05:00',
+      '2027-11-14T01:30:00-05:00',
+      '2027-11-14T02:00:00-05:00',
+      '2027-11-14T02:30:00-05:00',
+    ])
+  })
+
+  it('no dia em que o relógio pula, o fim na hora inexistente vai até 03:00', () => {
+    const availability = blockedContext(
+      'professional',
+      stretch(SPRING_SUNDAY, '01:30', '02:30'),
+      springContext(),
+    )
+
+    expect(listed(SPRING_SUNDAY, availability)).toEqual([
+      SPRING_SLOTS[0],
+      ...SPRING_SLOTS.slice(2),
+    ])
+  })
+
+  it('bloqueio de dia inteiro não invade a meia-noite repetida do dia seguinte', () => {
+    // Em Havana o relógio volta de 01:00 para 00:00 em 2027-11-07. O dia 06
+    // termina na primeira 00:00 do dia 07 (04:00Z), não na segunda.
+    const availability = context(
+      'America/Havana',
+      sundayProfessional('00:00', '03:00'),
+      FALL_NOW,
+    )
+    const wholeDay = {
+      from: '2027-11-06',
+      to: '2027-11-06',
+      reason: 'Recesso',
+    }
+
+    expect(
+      found(
+        '2027-11-07T00:00:00-04:00',
+        blockedContext('clinic', wholeDay, availability),
+      ).clinic,
+    ).toBeNull()
   })
 })

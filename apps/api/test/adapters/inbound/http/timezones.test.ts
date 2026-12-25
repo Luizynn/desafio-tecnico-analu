@@ -173,4 +173,27 @@ describe('dia em que o relógio volta em America/New_York (API-CA-49)', () => {
 
     expect([first.status, second.status]).toEqual([201, 201])
   })
+
+  it('com bloqueio das 01:00 às 01:30, marcar a segunda 01:00 dá 422', async () => {
+    const professional: Professional = {
+      ...sundayProfessional('00:00', '03:00'),
+      blocks: [
+        {
+          from: '2027-11-07',
+          to: '2027-11-07',
+          start: '01:00',
+          end: '01:30',
+          reason: 'Manutenção',
+        },
+      ],
+    }
+    const app = appFor(NEW_YORK, professional, '2027-11-01T09:00:00-04:00')
+
+    const response = await app.book('2027-11-07T01:00:00-05:00')
+
+    expect(response.status).toBe(422)
+    expect(await response.json()).toMatchObject({
+      error: { code: 'PROFESSIONAL_BLOCKED' },
+    })
+  })
 })
