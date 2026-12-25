@@ -191,8 +191,9 @@ describe('dia em que o relógio volta em America/New_York (API-CA-49)', () => {
 /**
  * Bloqueio por trecho no dia em que o relógio volta (ponto em aberto 3 das
  * tarefas do motor, aprovado em 2026-12-25; complementa a API-D-18): o bloqueio
- * começa na primeira ocorrência do seu início e termina na última ocorrência
- * do seu fim. Vale só para o trecho: expediente e grade continuam na primeira.
+ * começa na primeira ocorrência do seu início e termina um minuto depois da
+ * última ocorrência do minuto anterior ao fim (API-D-18, item 6). Vale só para
+ * o trecho: expediente e grade continuam na primeira.
  *
  * Em New York, 2027-11-07: 01:00 -04:00 é 05:00Z e 01:00 -05:00 é 06:00Z.
  */

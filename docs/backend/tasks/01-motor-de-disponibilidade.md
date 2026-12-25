@@ -194,32 +194,32 @@
 
 ## Fase B6 · Hard core e entrega
 
-- [ ] **B6-T1** · testes · `test: Manaus e horário de verão` (hard core)
+- [x] **B6-T1** · testes · `test: Manaus e horário de verão` (hard core)
   - Arquivos: `test/domain/timezones.test.ts`, `test/adapters/inbound/http/timezones.test.ts`
   - Pronto quando: Manaus com processo em UTC, relógio que pula e relógio que volta em `America/New_York` estão cobertos; o que já passar fica como teste de regressão
   - Critérios: API-CA-47, 48, 49
   - Decisões: API-D-03, API-D-18
-- [ ] **B6-T2** · engenheiro · `fix: tratar hora inexistente e repetida no horário de verão` (hard core)
+- [x] **B6-T2** · engenheiro · `fix: tratar hora inexistente e repetida no horário de verão` (hard core). Dispensada: os testes da B6-T1 já passavam. O bloqueio na hora repetida (ponto em aberto 3) entrou como `fix: bloqueio na hora repetida pega as duas ocorrências`.
   - Arquivos: `src/domain/clinic-time.ts`, `src/domain/slot-grid.ts`, `src/domain/working-hours.ts`
   - Pronto quando: testes do B6-T1 passam com `TZ=UTC` e `TZ=Asia/Tokyo`
   - Critérios: API-CA-47, 48, 49
   - Decisões: API-D-18
-- [ ] **B6-T3** · testes · `test: encaixe explícito e registrado` (hard core)
+- [x] **B6-T3** · testes · `test: encaixe explícito e registrado` (hard core)
   - Arquivos: `test/application/override.test.ts`, `test/adapters/inbound/http/override.test.ts`, contrato dos repositórios, teste de OpenAPI
   - Pronto quando: cobre encaixe aceito e registrado, sem `override`, `reason` inválido, horário ocupado, passado e Recesso
   - Critérios: API-CA-50
   - Decisões: API-D-22
-- [ ] **B6-T4** · engenheiro · `feat: encaixe com motivo registrado` (hard core)
+- [x] **B6-T4** · engenheiro · `feat: encaixe com motivo registrado` (hard core)
   - Arquivos: `src/application/book-appointment.ts`, portas, adaptadores em memória, Postgres e HTTP, nova migração
   - Pronto quando: testes do B6-T3 passam; `IN_THE_PAST` e `SLOT_TAKEN` nunca são ignorados; o documento OpenAPI descreve o `override`, se a B5 entrou
   - Critérios: API-CA-50
   - Decisões: API-D-04, API-D-22
-- [ ] **B6-T5** · engenheiro · `docs: README do backend` (obrigatório)
+- [x] **B6-T5** · engenheiro · `docs: README do backend` (obrigatório)
   - Arquivos: `README.md`, `README.md` da raiz se existir
   - Pronto quando: de um clone limpo, os passos sobem o banco, migram, carregam o seed, rodam testes e servidor; há exemplos das três rotas com `API_NOW=2027-02-26T09:00:00-03:00`, arquitetura, fuso, marcação dupla e o que ficou de fora
   - Critérios: API-CA-41, API-CA-44
   - Decisões: API-D-02, 03, 04, 19, 20
-- [ ] **B6-T6** · qa-pr · revisão final da entrega
+- [x] **B6-T6** · qa-pr · revisão final da entrega
   - Arquivos: diff da fase, `README.md`, enunciado
   - Pronto quando: cada entregável do enunciado e cada critério implementado tem evidência, o que foi cortado está declarado no README e não há achado bloqueante
 
