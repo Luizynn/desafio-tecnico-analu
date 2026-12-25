@@ -66,7 +66,9 @@ Mesmo controle segmentado da visão do mês, com três botões nessa ordem.
 - `<section>` com `rounded-card border border-line bg-card`, no desktop e no celular.
 - Cabeçalho: `border-b border-line px-4 py-3.5`. `h2` em `text-title-sm font-semibold`, `tabIndex={-1}`. Sem pílulas.
 - Título: "Horários · 14 dez – 20 dez". No celular: "Horários · sex, 18 dez".
-- Sem `overflow-hidden`: ele cortaria o anel de foco. Os cantos de baixo do corpo usam `rounded-b-card`.
+- Sem `overflow-hidden`: ele cortaria o anel de foco. Por isso o canto de baixo à direita do card é desenhado pelo corpo da última coluna (o `div` com `data-schedule-day`), que leva `rounded-br-card`. Sem isso, o cinza do domingo ou do feriado sairia do canto arredondado.
+- Só a última coluna leva o canto, no desktop (o domingo) e na coluna única do celular. As outras ficam retas. O canto de baixo à esquerda é da coluna de horas, que não tem fundo próprio, então nenhuma coluna usa `rounded-b-card` nem `rounded-bl-card`.
+- Por dentro do corpo, as faixas da última coluna ficam num `div` com `overflow-hidden rounded-br-card`, para a listra também respeitar o canto. Os blocos ficam fora desse `div`, e o anel de foco não é cortado.
 
 ## Grade
 
@@ -148,16 +150,19 @@ A utilidade soma a listra ao fundo que já existe (`card` ou `line-2`). A coluna
 
 O botão é `absolute`, por `style`:
 
-| Propriedade | Valor                                  |
-| ----------- | -------------------------------------- |
-| `top`       | 48px vezes o topo em faixas            |
-| `height`    | 48px vezes a altura em faixas          |
-| `left`      | largura da coluna vezes trilha / total |
-| `width`     | largura da coluna / total de trilhas   |
+| Propriedade | Valor                                         |
+| ----------- | --------------------------------------------- |
+| `top`       | 48px vezes o topo em faixas                   |
+| `height`    | 48px vezes a altura em faixas, no mínimo 24px |
+| `left`      | largura da coluna vezes trilha / total        |
+| `width`     | largura da coluna / total de trilhas          |
 
-- O botão ocupa a medida exata. É a área de toque.
+- O botão ocupa a medida da tabela acima. É a área de toque.
 - O desenho é um `span` interno em `absolute inset-px`. Assim os vizinhos não encostam.
-- 30 minutos dão 48px de alvo. 15 minutos dão 24px (mínimo da WCAG 2.5.8).
+- 30 minutos dão 48px de alvo. 15 minutos dão 24px.
+- Altura mínima de 24px (WCAG 2.5.8, alvo mínimo): o bloco é o botão do menu, então uma consulta com menos de 15 minutos fica com 24px de altura. A conta é feita no código (`max(duração / 30 × 48, 24)`, em px, no `style.height`), e não com `min-height` ou `max()` no CSS.
+- A altura mínima muda só o desenho. `top`, `data-top` e `data-height` continuam os reais, e as trilhas não mudam: são calculadas pela duração real (`lib/schedule-layout.ts`). Um bloco curto pode passar do seu fim real e cobrir o começo do bloco seguinte na mesma trilha. Esse vizinho fica por cima, porque vem depois no DOM (ordem da D-15).
+- Com 24px cabe exatamente a linha 1: 1px de folga (`inset-px`), 1px de borda e 2px de respiro em cima e embaixo, mais os 16px da linha de `text-caption`. Abaixo de 30 minutos não há linha 2 (ver "Classes"). O foco continua o anel global no botão inteiro.
 
 ### Trilhas
 

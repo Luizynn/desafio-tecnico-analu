@@ -35,7 +35,7 @@ A história é um extra. Não pode quebrar nenhum critério das histórias 01 a 
 
 ## Tarefas
 
-- [ ] G-T1 · designer · docs: especificar o visual da grade de horários (obrigatório)
+- [x] G-T1 · designer · docs: especificar o visual da grade de horários (obrigatório)
       CA: 300, 305 a 309, 311, 313, 315, 316, 320, 325, 333, 336, 337 · D: 68, 69, 70, 72, 75, 76, 30
       Arquivos: docs/design/grade-de-horarios.md
       Pronto quando: estão definidos, só com tokens existentes, o controle de três botões (desktop e celular), o card, a coluna de horas, a altura da faixa (48 px ou mais no celular), o topo das colunas, o dia fechado, a linha de "agora", o bloco (cores por status, duas linhas, reticências, ⋯, riscado, salvando, foco), as trilhas, a faixa listrada, os vazios, o carregando, o erro, a origem tracejada, a prévia, o "Indisponível", os cursores e o layout a 320 e 375 px; sem animação

@@ -27,6 +27,15 @@ import type { Action, Status } from '@/lib/types'
  */
 export const SLOT_HEIGHT_PX = 48
 
+/**
+ * Menor altura do bloco, em px (WCAG 2.5.8, alvo de 24 px): o bloco é o
+ * botão do menu, então uma consulta curta não pode virar um alvo fino. Só o
+ * desenho cresce; a duração (`data-height`) e o encaixe (`top`) continuam os
+ * reais. Com 24 px cabe exatamente a linha 1: 1 px de folga, 1 px de borda e
+ * 2 px de respiro em cima e embaixo, mais os 16 px da linha de `text-caption`.
+ */
+export const MIN_BLOCK_HEIGHT_PX = 24
+
 /** Fundo suave por status (identidade.md): o Tailwind só gera o que vê escrito. */
 const STATUS_FILL_CLASS: Readonly<Record<Status, string>> = {
   awaiting_confirmation: 'bg-status-awaiting-confirmation-soft',
@@ -86,6 +95,9 @@ export function ScheduleBlock({
   const { appointment, top, height, lane, laneCount } = layout
   // A linha 2 só cabe a partir de uma faixa inteira (30 minutos, D-70, item 2).
   const hasSecondLine = height >= 1
+  // Em JS, e não com `min-height` ou `max()` no CSS, para o `style` dizer a
+  // medida que a tela usa.
+  const heightPx = Math.max(height * SLOT_HEIGHT_PX, MIN_BLOCK_HEIGHT_PX)
   // Cancelada: riscada e esmaecida, como na lista. "Salvando…" nunca é riscado.
   const struck =
     appointment.status === 'cancelled' ? 'text-muted line-through' : ''
@@ -112,11 +124,11 @@ export function ScheduleBlock({
           data-lanes={laneCount}
           onPointerDown={pressHandlers?.onPointerDown}
           onMouseDown={pressHandlers?.onMouseDown}
-          // A medida exata do bloco é a área de clique e de toque; trilhas
-          // lado a lado, com a mesma largura (D-71).
+          // A medida do bloco é a área de clique e de toque, nunca abaixo de
+          // 24 px; trilhas lado a lado, com a mesma largura (D-71).
           style={{
             top: `${top * SLOT_HEIGHT_PX}px`,
-            height: `${height * SLOT_HEIGHT_PX}px`,
+            height: `${heightPx}px`,
             left: `${(lane / laneCount) * 100}%`,
             width: `${100 / laneCount}%`,
           }}

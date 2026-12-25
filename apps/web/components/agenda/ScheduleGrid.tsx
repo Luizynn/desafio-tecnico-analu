@@ -292,7 +292,14 @@ function DayColumn({
         count={count}
         className={closedFill}
       />
-      <div data-schedule-day={day} className={`relative ${closedFill}`}>
+      {/* Última coluna: o card não usa `overflow-hidden` (cortaria o anel de
+          foco), então o próprio corpo arredonda o canto de baixo à direita,
+          para o cinza do dia fechado não sair do card. As faixas, por dentro,
+          cortam as listras no mesmo canto. */}
+      <div
+        data-schedule-day={day}
+        className={`relative ${closedFill} ${isLast ? 'rounded-br-card' : ''}`}
+      >
         <div
           aria-hidden="true"
           className={isLast ? 'overflow-hidden rounded-br-card' : undefined}
