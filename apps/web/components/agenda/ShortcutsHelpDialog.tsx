@@ -6,6 +6,7 @@
  * controle que não muda nada: um Espaço por engano não desliga os atalhos.
  */
 import { useId, useRef, type ReactNode } from 'react'
+import type { AgendaView } from '@/lib/url-state'
 import { ModalDialog } from './ModalDialog'
 import { secondaryButtonClass } from './styles'
 
@@ -20,8 +21,12 @@ interface ShortcutItem {
   readonly description: string
 }
 
-/** Lista na ordem da D-41, item 3, com os textos de cada visão (D-52, item 6). */
-function shortcutItems(view: 'week' | 'month'): readonly ShortcutItem[] {
+/**
+ * Lista na ordem da D-41, item 3, com os textos de cada visão (D-52, item 6).
+ * A grade de horários navega por semana e usa os textos da semana (D-68,
+ * item 4).
+ */
+function shortcutItems(view: AgendaView): readonly ShortcutItem[] {
   const month = view === 'month'
   return [
     {
@@ -49,7 +54,7 @@ interface ShortcutsHelpDialogProps {
   readonly shortcutsEnabled: boolean
   readonly onShortcutsEnabledChange: (enabled: boolean) => void
   /** Visão da tela: muda o texto de ←, → e / (D-52, item 6). */
-  readonly view?: 'week' | 'month'
+  readonly view?: AgendaView
   /** "Fechar", Esc ou clique no fundo. */
   readonly onClose: () => void
 }

@@ -7,11 +7,18 @@
  */
 import { isPast } from './appointment-rules'
 import type { Instant } from './clinic-time'
-import { filterAppointments } from './filters'
-import { holidayName } from './holidays'
+import { filterAppointments, filterWeekAppointments } from './filters'
+import { holidayName, isClinicClosed } from './holidays'
 import type { AgendaParams } from './url-state'
-import type { Appointment, Status } from './types'
-import { dayOfWeek, startOfWeek, toDayKey, type DayKey } from './week'
+import { STATUS_LABEL, type Appointment, type Status } from './types'
+import {
+  addDays,
+  dayOfWeek,
+  formatClinicTime,
+  startOfWeek,
+  toDayKey,
+  type DayKey,
+} from './week'
 
 // Índice 0 = domingo, igual a `dayOfWeek`. Em minúsculas no DOM: a faixa mostra
 // em maiúsculas pelo CSS, e o leitor de tela lê "Seg" como palavra, sem soletrar.
@@ -264,6 +271,18 @@ export type EmptyState =
   | { kind: 'no-appointments' }
 
 /**
+ * Busca, profissional ou status fora do padrão: o vazio traz "Limpar
+ * filtros" (lista do dia e grade, D-69, item 7).
+ */
+export function hasActiveFilters(params: AgendaParams): boolean {
+  return (
+    params.query.trim() !== '' ||
+    params.professionalId !== 'all' ||
+    params.status !== 'all'
+  )
+}
+
+/**
  * Motivo da lista vazia. Busca e filtros vêm primeiro, porque só eles têm
  * a ação "Limpar filtros"; sem nenhum ativo, o dia explica (feriado, domingo).
  */
@@ -287,7 +306,8 @@ export function clearFilters(params: AgendaParams): AgendaParams {
 /**
  * Tela que mostra a consulta ("Ver consulta", D-47, item 6): a semana e o dia
  * dela, e no padrão só os filtros que a escondem (profissional, status,
- * busca). Os outros ficam como estão.
+ * busca). Os outros ficam como estão. Na grade de horários, a visão fica
+ * (D-68, item 5); vindo da semana ou do mês, abre a visão da semana.
  */
 export function showAppointmentParams(
   params: AgendaParams,
@@ -310,7 +330,26 @@ export function showAppointmentParams(
       : 'all',
     status: passes({ status: params.status }) ? params.status : 'all',
     query: passes({ query: params.query }) ? params.query : '',
+    ...(params.view === 'schedule' && { view: 'schedule' as const }),
   }
+}
+
+/**
+ * Consultas que a tela mostra com os filtros, na ordem da D-15: as do dia na
+ * lista da visão da semana, as da semana inteira na grade de horários, em
+ * que a busca vale para os 7 dias (D-69, item 6). É a "lista" do foco depois
+ * de uma ação (D-19; D-73, item 5) e do "Ver consulta" (D-47; D-73, item 6).
+ */
+export function shownAppointments(
+  appointments: readonly Appointment[],
+  params: AgendaParams,
+): Appointment[] {
+  return params.view === 'schedule'
+    ? filterWeekAppointments(appointments, {
+        ...params,
+        weekStart: params.week,
+      })
+    : filterAppointments(appointments, params)
 }
 
 /**
@@ -333,53 +372,126 @@ export function listAnnouncement(
     : `Nenhuma consulta ${where}`
 }
 
-// --- Grade de horários (D-69, D-70, D-78): assinaturas da tarefa G-T3 -------
+// --- Grade de horários (D-69, D-70, D-78) ----------------------------------
 
-/** Título do card: "Horários · 14 dez – 20 dez". */
-export function formatScheduleTitle(_days: readonly DayKey[]): string {
-  throw new Error('Não implementado')
+/** Título do card da grade no desktop: "Horários · 14 dez – 20 dez" (D-69, item 1). */
+export function formatScheduleTitle(days: readonly DayKey[]): string {
+  return `Horários · ${formatWeekRange(days)}`
 }
 
-/** Linha 1 do bloco: "15:00 · Paula Reis". */
-export function formatBlockTitle(_appointment: Appointment): string {
-  throw new Error('Não implementado')
+/**
+ * Status curto da linha 2 do bloco (D-70, item 2): os da D-28 (Aguardando,
+ * Confirmada, Não compareceu), mais Realizada e Cancelada.
+ */
+const BLOCK_STATUS_LABEL: Readonly<Record<Status, string>> = {
+  ...STATUS_LABEL,
+  awaiting_confirmation: 'Aguardando',
+}
+
+/** Linha 1 do bloco: "15:00 · Paula Reis", com a hora de São Paulo. */
+export function formatBlockTitle(appointment: Appointment): string {
+  return `${formatClinicTime(Date.parse(appointment.start))} · ${appointment.patientName}`
 }
 
 /** Linha 2 do bloco: "Aguardando · Dra. Ana Exemplo". */
 export function formatBlockSubtitle(
-  _appointment: Appointment,
-  _professionalName: string,
+  appointment: Appointment,
+  professionalName: string,
 ): string {
-  throw new Error('Não implementado')
+  return `${BLOCK_STATUS_LABEL[appointment.status]} · ${professionalName}`
 }
 
-/** Nome acessível do bloco (D-70, item 6). */
+/** "Quarta, 16 de dezembro" com a inicial minúscula, para o meio da frase. */
+function dayLongInSentence(day: DayKey): string {
+  const text = formatDayLong(day)
+  return `${text.charAt(0).toLowerCase()}${text.slice(1)}`
+}
+
+/**
+ * Nome acessível do bloco (D-70, item 6): "15:00 · Paula Reis, Aguardando
+ * confirmação, Dra. Ana Exemplo, sexta, 18 de dezembro, das 15:00 às 15:30".
+ * Começa pela linha 1 e contém a linha 2 (WCAG 2.5.3). Salvando, acrescenta
+ * ", salvando".
+ */
 export function formatBlockName(
-  _appointment: Appointment,
-  _professionalName: string,
-  _options?: { readonly saving?: boolean },
+  appointment: Appointment,
+  professionalName: string,
+  { saving = false }: { readonly saving?: boolean } = {},
 ): string {
-  throw new Error('Não implementado')
+  const start = Date.parse(appointment.start)
+  const end = start + appointment.durationMinutes * 60_000
+  const parts = [
+    formatBlockTitle(appointment),
+    STATUS_LABEL[appointment.status],
+    professionalName,
+    dayLongInSentence(toDayKey(start)),
+    `das ${formatClinicTime(start)} às ${formatClinicTime(end)}`,
+  ]
+  if (saving) parts.push('salvando')
+  return parts.join(', ')
 }
 
-/** Nome do título `h3` de uma coluna (D-78, item 1). */
+/**
+ * Nome do título `h3` de uma coluna (D-78, item 1): "{Dia da semana}, {dia}
+ * de {mês}, {contagem falada}[, hoje][, feriado: {nome}][, sem atendimento]".
+ * "Sem atendimento" é o motivo do domingo; no feriado, o nome dele já diz.
+ */
 export function formatColumnName(
-  _day: DayKey,
-  _count: DayCount,
-  _today: DayKey,
+  day: DayKey,
+  count: DayCount,
+  today: DayKey,
 ): string {
-  throw new Error('Não implementado')
+  const parts = [formatDayLong(day), formatDayCountSpoken(count)]
+  if (day === today) parts.push('hoje')
+  const holiday = holidayName(day)
+  if (holiday) parts.push(`feriado: ${holiday}`)
+  else if (isClinicClosed(day)) parts.push('sem atendimento')
+  return parts.join(', ')
 }
 
-/** Texto do aviso de semana sem blocos (D-69, item 7). */
-export function formatEmptyScheduleWeek(_params: AgendaParams): string {
-  throw new Error('Não implementado')
+/**
+ * Aviso de semana sem blocos no desktop (D-69, item 7). A busca vem primeiro,
+ * como no vazio da lista (`emptyStateFor`).
+ */
+export function formatEmptyScheduleWeek(params: AgendaParams): string {
+  const query = params.query.trim()
+  if (query !== '') return `Nenhuma consulta para “${query}” nesta semana.`
+  if (params.professionalId !== 'all' || params.status !== 'all') {
+    return 'Nenhuma consulta com esses filtros nesta semana.'
+  }
+  return 'Nenhuma consulta nesta semana.'
 }
 
-/** Frase da região viva na grade (D-78, item 2). */
+/**
+ * "semana de 14 a 20 de dezembro"; se a semana cruza meses, "semana de 28 de
+ * dezembro a 3 de janeiro".
+ */
+function weekInSentence(weekStart: DayKey): string {
+  const last = addDays(weekStart, 6)
+  const first = dayParts(weekStart)
+  const from =
+    first.monthIndex === dayParts(last).monthIndex
+      ? String(first.dayOfMonth)
+      : `${first.dayOfMonth} de ${monthLong(weekStart)}`
+  return `semana de ${from} a ${dayOfMonthLabel(last)} de ${monthLong(last)}`
+}
+
+/**
+ * Frase da região viva na grade depois de trocar de visão, de semana ou de
+ * filtro (D-78, item 2): "7 consultas na semana de 14 a 20 de dezembro",
+ * "Nenhuma consulta para “zz” na semana de …". `visibleCount` é o número de
+ * blocos visíveis, com as canceladas.
+ */
 export function scheduleAnnouncement(
-  _params: AgendaParams,
-  _visibleCount: number,
+  params: AgendaParams,
+  visibleCount: number,
 ): string {
-  throw new Error('Não implementado')
+  const where = `na ${weekInSentence(params.week)}`
+  if (visibleCount > 0) {
+    return `${formatAppointmentCount(visibleCount)} ${where}`
+  }
+  const query = params.query.trim()
+  return query !== ''
+    ? `Nenhuma consulta para “${query}” ${where}`
+    : `Nenhuma consulta ${where}`
 }

@@ -32,14 +32,15 @@ export interface AgendaParams {
   /** Como veio da URL, sem trim: quem ignora os espaços é o filtro (D-16). */
   readonly query: string
   /**
-   * Visão do mês (`visao=mes`, D-49). Ausente na visão da semana, que é o
-   * padrão e nunca vai para a URL. O mês mostrado é o mês de `day`.
+   * Visão do mês (`visao=mes`, D-49; o mês mostrado é o mês de `day`) ou
+   * grade de horários (`visao=horarios`, D-68). Ausente na visão da semana,
+   * que é o padrão e nunca vai para a URL.
    */
   readonly view?: 'month' | 'schedule'
 }
 
-/** As duas visões da agenda (controle "Semana | Mês", D-53). */
-export type AgendaView = 'week' | 'month'
+/** As três visões da agenda (controle "Semana | Horários | Mês", D-53, D-68). */
+export type AgendaView = 'week' | 'schedule' | 'month'
 
 export type AgendaSearch =
   URLSearchParams | Readonly<Record<string, string | undefined>>
@@ -54,8 +55,19 @@ const PARAM = {
   failures: 'falhas',
 } as const
 
-/** Único valor de `visao` que liga a visão do mês (D-49, item 1). */
-const MONTH_VIEW = 'mes'
+/**
+ * Valor de `visao` de cada visão que vai para a URL (D-49, item 1; D-68,
+ * item 1). Só estes valores exatos valem; qualquer outro é a semana.
+ */
+const VIEW_PARAM = { month: 'mes', schedule: 'horarios' } as const
+
+/** A visão gravada em `visao`, ou `undefined` (semana) para outro valor. */
+function readView(search: AgendaSearch): AgendaParams['view'] {
+  const value = readParam(search, PARAM.view)
+  if (value === VIEW_PARAM.month) return 'month'
+  if (value === VIEW_PARAM.schedule) return 'schedule'
+  return undefined
+}
 
 /** Valor de `falhas` que liga a simulação de falha (D-29). */
 const FAILURES_ON = '1'
@@ -105,6 +117,7 @@ export function parseAgendaParams(
 
   const professional = readParam(search, PARAM.professional)
   const status = readParam(search, PARAM.status)
+  const view = readView(search)
 
   return {
     week,
@@ -115,9 +128,8 @@ export function parseAgendaParams(
         : 'all',
     status: status !== undefined && isStatus(status) ? status : 'all',
     query: readParam(search, PARAM.query) ?? '',
-    ...(readParam(search, PARAM.view) === MONTH_VIEW && {
-      view: 'month' as const,
-    }),
+    // Sem a chave `view` na visão da semana.
+    ...(view !== undefined && { view }),
   }
 }
 
@@ -153,8 +165,8 @@ export function toAgendaSearch(
   const search = new URLSearchParams()
   search.set(PARAM.week, params.week)
   search.set(PARAM.day, params.day)
-  if (params.view === 'month') {
-    search.set(PARAM.view, MONTH_VIEW)
+  if (params.view !== undefined) {
+    search.set(PARAM.view, VIEW_PARAM[params.view])
   }
   if (params.professionalId !== 'all') {
     search.set(PARAM.professional, params.professionalId)
@@ -188,20 +200,20 @@ export function changeWeek(
   return { ...params, week, day: defaultDay(week, now) }
 }
 
-/** Visão da tela: a do mês com `view: 'month'`, senão a da semana. */
+/** Visão da tela: a de `view`, ou a da semana sem ele. */
 export function viewOf(params: AgendaParams): AgendaView {
-  return params.view === 'month' ? 'month' : 'week'
+  return params.view ?? 'week'
 }
 
 /**
- * Troca de visão (D-49, item 3): só põe ou tira `view`. Semana, dia e
- * filtros não mudam, então ir e voltar leva ao mesmo lugar.
+ * Troca de visão (D-49, item 3; D-68, item 3): só põe, troca ou tira `view`.
+ * Semana, dia e filtros não mudam, então ir e voltar leva ao mesmo lugar.
  */
 export function changeView(
   params: AgendaParams,
   view: AgendaView,
 ): AgendaParams {
-  if (view === 'month') return { ...params, view: 'month' }
+  if (view !== 'week') return { ...params, view }
   // Sem a chave `view` na visão da semana, como sai da leitura da URL.
   const { week, day, professionalId, status, query } = params
   return { week, day, professionalId, status, query }

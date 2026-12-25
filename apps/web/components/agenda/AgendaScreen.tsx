@@ -48,14 +48,19 @@ import {
   clearFilters,
   emptyStateFor,
   formatEmptyMonth,
+  formatEmptyScheduleWeek,
   formatListTitle,
   formatMonthLabel,
   formatMonthTitle,
   formatMonthTotal,
+  formatScheduleTitle,
   formatWeekRange,
+  hasActiveFilters,
   listAnnouncement,
   monthAnnouncement,
+  scheduleAnnouncement,
   showAppointmentParams,
+  shownAppointments,
   showsPastTag,
   summarizeDay,
   type DayCount,
@@ -63,6 +68,11 @@ import {
 import type { AgendaApi } from '@/lib/api'
 import { canDrag, dragDayStates, dropTarget } from '@/lib/drag-target'
 import { countByDayForStrip, filterAppointments } from '@/lib/filters'
+import {
+  CLINIC_HOUR_RANGE,
+  layoutWeek,
+  weekHourRange,
+} from '@/lib/schedule-layout'
 import type { Clock } from '@/lib/clock'
 import type { RescheduleError } from '@/lib/reschedule'
 import type { Shortcut } from '@/lib/keyboard-shortcuts'
@@ -107,6 +117,7 @@ import {
   type NewAppointmentFieldError,
 } from './NewAppointmentDialog'
 import { RescheduleDialog } from './RescheduleDialog'
+import { ScheduleGrid, type ScheduleStatus } from './ScheduleGrid'
 import { DayStrip } from './DayStrip'
 import { DragGhost } from './DragGhost'
 import { Filters } from './Filters'
@@ -343,8 +354,9 @@ export function AgendaScreen({
         ? 'unavailable'
         : 'loading'
 
+  // A lista do dia na visão da semana; a semana inteira na grade (D-69, item 6).
   const visible = useMemo(
-    () => appointments && filterAppointments(appointments, params),
+    () => appointments && shownAppointments(appointments, params),
     [appointments, params],
   )
 
@@ -375,6 +387,28 @@ export function AgendaScreen({
     listState = { kind: 'loading' }
   }
 
+  // --- Grade de horários (D-69 a D-72) --------------------------------------
+  // A faixa de horas usa a semana toda, sem filtro, para a grade não mudar de
+  // altura quando a recepção filtra (D-72, item 1).
+  const scheduleRange = useMemo(
+    () =>
+      appointments
+        ? weekHourRange(appointments, params.week)
+        : CLINIC_HOUR_RANGE,
+    [appointments, params.week],
+  )
+  // Carregando ou com erro, a grade fica sem blocos (D-69, item 8).
+  const scheduleBlocks = useMemo(
+    () => layoutWeek(visible ?? [], params.week, scheduleRange),
+    [visible, params.week, scheduleRange],
+  )
+  const scheduleStatus: ScheduleStatus =
+    listState.kind === 'error'
+      ? 'error'
+      : listState.kind === 'loading'
+        ? 'loading'
+        : 'ready'
+
   // --- Ações do menu ⋯ (issue #19) ---------------------------------------
   const queryClient = useQueryClient()
   const {
@@ -390,6 +424,9 @@ export function AgendaScreen({
   // --- Visão do mês (D-49 a D-56) -------------------------------------------
   const view = viewOf(params)
   const isMonthView = view === 'month'
+  // A grade de horários navega por semana, como a visão da semana (D-68,
+  // item 4): só o mês troca os nomes de ‹ › e os textos da ajuda.
+  const isScheduleView = view === 'schedule'
   // Na visão da semana a lista fica vazia e nenhuma semana a mais é buscada.
   const gridWeeks = useMemo(
     () => (isMonthView ? monthWeeks(params.day) : []),
@@ -512,7 +549,7 @@ export function AgendaScreen({
     const week = queryClient.getQueryData<Appointment[]>(
       agendaQueryKeys.week(current.week),
     )
-    const nextIds = filterAppointments(week ?? [], current).map((a) => a.id)
+    const nextIds = shownAppointments(week ?? [], current).map((a) => a.id)
     const target = focusTargetAfterAction(previousIds, nextIds, appointmentId)
     if (target.kind === 'title') {
       titleRef.current?.focus(focusOptions)
@@ -763,7 +800,7 @@ export function AgendaScreen({
     )
     // Semana ainda carregando ("Ver consulta" noutra semana): espera a lista.
     if (!week) return
-    const inList = filterAppointments(week, current).some(
+    const inList = shownAppointments(week, current).some(
       (a) => a.id === target.id,
     )
     if (inList) return
@@ -1037,7 +1074,7 @@ export function AgendaScreen({
     const week = queryClient.getQueryData<Appointment[]>(
       agendaQueryKeys.week(current.week),
     )
-    return filterAppointments(week ?? [], current).some(
+    return shownAppointments(week ?? [], current).some(
       (a) => a.id === appointmentId,
     )
   }
@@ -1170,10 +1207,11 @@ export function AgendaScreen({
       return appointmentsQuery.isError ? '' : 'Carregando consultas…'
     }
     const announced = { ...params, query: announcedQuery }
-    return listAnnouncement(
-      announced,
-      filterAppointments(appointments, announced).length,
-    )
+    const count = shownAppointments(appointments, announced).length
+    // Na grade, a frase é da semana (D-78, item 2).
+    return announced.view === 'schedule'
+      ? scheduleAnnouncement(announced, count)
+      : listAnnouncement(announced, count)
   }, [appointments, appointmentsQuery.isError, params, announcedQuery])
   // Na visão do mês (D-56, item 4): carregando, nada com erro (o alerta já é
   // anunciado), ou o total do mês.
@@ -1417,7 +1455,7 @@ export function AgendaScreen({
               descem para a segunda linha sem mudar a ordem do DOM e do Tab. */}
           <div className="grid basis-full grid-cols-[1fr_auto] items-center gap-2 desktop:flex desktop:basis-auto desktop:flex-nowrap desktop:justify-end desktop:gap-x-4">
             <WeekNav
-              unit={view}
+              unit={isMonthView ? 'month' : 'week'}
               rangeLabel={
                 isMonthView
                   ? formatMonthLabel(params.day)
@@ -1462,8 +1500,8 @@ export function AgendaScreen({
       </header>
 
       {/* Na visão do mês, a faixa e a lista do dia dão lugar ao card do mês
-          (D-51, item 1). */}
-      {!isMonthView && (
+          (D-51, item 1); na grade, ao card "Horários" (D-69, item 1). */}
+      {view === 'week' && (
         <DayStrip
           ref={dayStripRef}
           days={days}
@@ -1481,7 +1519,7 @@ export function AgendaScreen({
       <Filters
         onlyProfessional={isMonthView}
         // Sem a faixa, o mesmo espaço que ela deixa acima dos filtros.
-        className={isMonthView ? 'mt-5' : undefined}
+        className={view === 'week' ? undefined : 'mt-5'}
         professionals={professionals}
         professionalId={params.professionalId}
         status={params.status}
@@ -1554,6 +1592,33 @@ export function AgendaScreen({
             }
           }}
         />
+      ) : isScheduleView ? (
+        <ScheduleGrid
+          title={formatScheduleTitle(days)}
+          titleRef={titleRef}
+          days={days}
+          today={today}
+          getNow={getNow}
+          status={scheduleStatus}
+          range={scheduleRange}
+          blocksByDay={scheduleBlocks}
+          countOf={countOf}
+          professionalsById={professionalsById}
+          isPending={(appointment) => pendingIds.has(appointment.id)}
+          empty={
+            visible && visible.length === 0
+              ? {
+                  text: formatEmptyScheduleWeek(params),
+                  canClear: hasActiveFilters(params),
+                }
+              : null
+          }
+          onClearFilters={() => change(clearFilters)}
+          onRetry={(button) => {
+            watchRetryButton(button)
+            void appointmentsQuery.refetch()
+          }}
+        />
       ) : (
         <AppointmentList
           title={formatListTitle(params.day)}
@@ -1582,7 +1647,7 @@ export function AgendaScreen({
           }
         />
       )}
-      {drag && !isMonthView && (
+      {drag && view === 'week' && (
         <DragGhost ref={ghostRef} appointment={drag.appointment} />
       )}
 
