@@ -1,5 +1,5 @@
 import { useId, type Ref } from 'react'
-import type { EmptyState } from '@/lib/agenda-view'
+import { emptyDayText, type EmptyState } from '@/lib/agenda-view'
 import type { Clock } from '@/lib/clock'
 import type { Action, Appointment, Professional } from '@/lib/types'
 import { AppointmentRow, type RowDrag } from './AppointmentRow'
@@ -124,34 +124,6 @@ export function SkeletonRows() {
   )
 }
 
-/** Título e texto de cada vazio (tabela "Vazio" da spec). */
-function emptyText(reason: EmptyState): { title: string; text: string } {
-  switch (reason.kind) {
-    case 'search':
-      return {
-        title: `Nenhuma consulta para “${reason.query}”`,
-        text: 'Confira o nome ou limpe a busca.',
-      }
-    case 'filters':
-      return {
-        title: 'Nenhuma consulta com esses filtros',
-        text: 'Troque o dia ou limpe os filtros para ver mais consultas.',
-      }
-    case 'holiday':
-      return {
-        title: `Feriado: ${reason.name}`,
-        text: 'A clínica não atende neste dia.',
-      }
-    case 'sunday':
-      return { title: 'Domingo', text: 'A clínica não atende neste dia.' }
-    case 'no-appointments':
-      return {
-        title: 'Nenhuma consulta neste dia',
-        text: 'Escolha outro dia na faixa acima.',
-      }
-  }
-}
-
 function EmptyBlock({
   reason,
   onClearFilters,
@@ -159,7 +131,7 @@ function EmptyBlock({
   reason: EmptyState
   onClearFilters: () => void
 }) {
-  const { title, text } = emptyText(reason)
+  const { title, text } = emptyDayText(reason)
   const canClear = reason.kind === 'search' || reason.kind === 'filters'
   return (
     <div className="flex flex-col items-center gap-1 px-4 py-12 text-center">

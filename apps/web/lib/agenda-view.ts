@@ -17,6 +17,7 @@ import {
   formatClinicTime,
   startOfWeek,
   toDayKey,
+  weekDays,
   type DayKey,
 } from './week'
 
@@ -271,6 +272,40 @@ export type EmptyState =
   | { kind: 'no-appointments' }
 
 /**
+ * Título e texto de cada vazio do dia (tabela "Vazio" de `agenda.md`): na
+ * lista do dia e na grade de um dia do celular (D-76, item 2).
+ */
+export function emptyDayText(reason: EmptyState): {
+  title: string
+  text: string
+} {
+  switch (reason.kind) {
+    case 'search':
+      return {
+        title: `Nenhuma consulta para “${reason.query}”`,
+        text: 'Confira o nome ou limpe a busca.',
+      }
+    case 'filters':
+      return {
+        title: 'Nenhuma consulta com esses filtros',
+        text: 'Troque o dia ou limpe os filtros para ver mais consultas.',
+      }
+    case 'holiday':
+      return {
+        title: `Feriado: ${reason.name}`,
+        text: 'A clínica não atende neste dia.',
+      }
+    case 'sunday':
+      return { title: 'Domingo', text: 'A clínica não atende neste dia.' }
+    case 'no-appointments':
+      return {
+        title: 'Nenhuma consulta neste dia',
+        text: 'Escolha outro dia na faixa acima.',
+      }
+  }
+}
+
+/**
  * Busca, profissional ou status fora do padrão: o vazio traz "Limpar
  * filtros" (lista do dia e grade, D-69, item 7).
  */
@@ -335,21 +370,64 @@ export function showAppointmentParams(
 }
 
 /**
+ * Quantos dias a grade de horários desenha (D-76): a semana inteira a partir
+ * de 760 px, ou só o dia da URL no celular. A largura é lida pela tela; aqui
+ * fica só o que muda com ela.
+ */
+export type ScheduleSpan = 'week' | 'day'
+
+/**
+ * A tela mostra a semana inteira? Só a grade do desktop (D-69, item 6). A
+ * lista do dia e a grade de um dia do celular seguem o dia da URL, com a
+ * busca valendo para ele (D-16; D-76, item 2).
+ */
+export function showsWholeWeek(
+  params: AgendaParams,
+  span: ScheduleSpan,
+): boolean {
+  return params.view === 'schedule' && span === 'week'
+}
+
+/** As colunas da grade: os 7 dias da semana, ou só o dia da URL (D-76, item 1). */
+export function scheduleDays(
+  params: AgendaParams,
+  span: ScheduleSpan,
+): DayKey[] {
+  return span === 'week' ? weekDays(params.week) : [params.day]
+}
+
+/**
  * Consultas que a tela mostra com os filtros, na ordem da D-15: as do dia na
- * lista da visão da semana, as da semana inteira na grade de horários, em
- * que a busca vale para os 7 dias (D-69, item 6). É a "lista" do foco depois
- * de uma ação (D-19; D-73, item 5) e do "Ver consulta" (D-47; D-73, item 6).
+ * lista da visão da semana e na grade do celular (D-76, item 2), as da semana
+ * inteira na grade do desktop, em que a busca vale para os 7 dias (D-69,
+ * item 6). É a "lista" do foco depois de uma ação (D-19; D-73, item 5) e do
+ * "Ver consulta" (D-47; D-73, item 6). Sem `span`, vale a grade do desktop.
  */
 export function shownAppointments(
   appointments: readonly Appointment[],
   params: AgendaParams,
+  span: ScheduleSpan = 'week',
 ): Appointment[] {
-  return params.view === 'schedule'
+  return showsWholeWeek(params, span)
     ? filterWeekAppointments(appointments, {
         ...params,
         weekStart: params.week,
       })
     : filterAppointments(appointments, params)
+}
+
+/**
+ * Frase da região viva da lista ou da grade: a da semana na grade do desktop
+ * (D-78, item 2), a do dia na lista e na grade do celular (D-76, item 7).
+ */
+export function agendaAnnouncement(
+  params: AgendaParams,
+  visibleCount: number,
+  span: ScheduleSpan,
+): string {
+  return showsWholeWeek(params, span)
+    ? scheduleAnnouncement(params, visibleCount)
+    : listAnnouncement(params, visibleCount)
 }
 
 /**
@@ -377,6 +455,11 @@ export function listAnnouncement(
 /** Título do card da grade no desktop: "Horários · 14 dez – 20 dez" (D-69, item 1). */
 export function formatScheduleTitle(days: readonly DayKey[]): string {
   return `Horários · ${formatWeekRange(days)}`
+}
+
+/** Título do card da grade no celular: "Horários · sex, 18 dez" (D-76, item 1). */
+export function formatScheduleDayTitle(day: DayKey): string {
+  return `Horários · ${formatDayShort(day)}`
 }
 
 /**

@@ -57,19 +57,26 @@ export interface ScheduleDrag {
   readonly over: ScheduleSlotTarget | null
 }
 
-/** Aviso de semana sem blocos (D-69, item 7). */
+/**
+ * Aviso sem blocos: o da semana no desktop (D-69, item 7), só com o título; o
+ * da lista do dia no celular (D-76, item 2), com título e texto.
+ */
 export interface ScheduleEmpty {
-  readonly text: string
+  readonly title: string
+  readonly text?: string
   /** Busca ou filtro ativo: o aviso traz "Limpar filtros". */
   readonly canClear: boolean
 }
 
 interface ScheduleGridProps {
-  /** "Horários · 14 dez – 20 dez". */
+  /** "Horários · 14 dez – 20 dez", ou "Horários · sex, 18 dez" no celular. */
   readonly title: string
   /** Título do card: recebe o foco quando o elemento com foco some (D-69, item 8). */
   readonly titleRef?: Ref<HTMLHeadingElement>
-  /** As colunas, de segunda a domingo. */
+  /**
+   * As colunas: de segunda a domingo no desktop, ou só o dia mostrado no
+   * celular (D-76, item 1). Só elas vão para o DOM.
+   */
   readonly days: readonly DayKey[]
   readonly today: DayKey
   /** Relógio da tela, para a linha de "agora". */
@@ -432,7 +439,9 @@ function ColumnTop({
   return (
     <h3
       id={id}
-      className={`@container flex min-w-0 flex-col items-center px-[2px] py-2 text-center ${className}`}
+      // No celular há uma coluna só, larga: os itens ficam em linha (spec,
+      // "Topo das colunas").
+      className={`@container flex min-w-0 flex-col items-center px-[2px] py-2 text-center max-desktop:flex-row max-desktop:flex-wrap max-desktop:justify-center max-desktop:gap-x-2 ${className}`}
     >
       <span aria-hidden="true">
         {/* Em minúsculas no DOM e em maiúsculas pelo CSS, como na faixa. */}
@@ -496,7 +505,8 @@ function ScheduleEmptyBlock({
 }) {
   return (
     <div className="flex flex-col items-center gap-2 border-b border-line px-4 py-6 text-center">
-      <p className="font-medium text-ink-2">{empty.text}</p>
+      <p className="font-medium text-ink-2">{empty.title}</p>
+      {empty.text && <p className="text-muted">{empty.text}</p>}
       {empty.canClear && (
         <button
           type="button"
