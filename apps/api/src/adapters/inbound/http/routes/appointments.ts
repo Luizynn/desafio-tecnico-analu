@@ -6,45 +6,17 @@
 import { Hono, type Context } from 'hono'
 import type { BookAppointment } from '../../../../application/book-appointment'
 import type { CancelAppointment } from '../../../../application/cancel-appointment'
-import type { Appointment } from '../../../../application/ports/repositories'
-import { formatInstant } from '../../../../domain/clinic-time'
 import {
   errorResponse,
   invalidJsonResponse,
   validationErrorResponse,
 } from '../errors'
-import type { AppointmentResponse } from '../responses'
+import { formatAppointment } from '../responses'
 import {
   appointmentParamsSchema,
   bookAppointmentBodySchema,
   cancelAppointmentBodySchema,
 } from '../schemas'
-
-/** O formato único da consulta nas respostas (API-D-14, item 5). */
-function formatAppointment(
-  appointment: Appointment,
-  timeZone: string,
-): AppointmentResponse {
-  return {
-    id: appointment.id,
-    professionalId: appointment.professionalId,
-    patientName: appointment.patientName,
-    start: formatInstant(appointment.start, timeZone),
-    end: formatInstant(appointment.end, timeZone),
-    durationMinutes: appointment.durationMinutes,
-    serviceId: appointment.serviceId,
-    status: appointment.status,
-    cancelledAt: appointment.cancelledAt
-      ? formatInstant(appointment.cancelledAt, timeZone)
-      : null,
-    cancellationReason: appointment.cancellationReason,
-    override: appointment.override && {
-      reason: appointment.override.reason,
-      overriddenRules: [...appointment.override.overriddenRules],
-      at: formatInstant(appointment.override.at, timeZone),
-    },
-  }
-}
 
 type JsonBody = { ok: true; value: unknown } | { ok: false }
 

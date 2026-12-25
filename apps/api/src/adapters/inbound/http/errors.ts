@@ -30,6 +30,7 @@ export interface ErrorBody {
  */
 export type ApplicationError =
   | { code: 'VALIDATION_ERROR'; details: ErrorDetail[] }
+  | { code: 'CLINIC_NOT_FOUND' }
   | { code: 'PROFESSIONAL_NOT_FOUND' }
   | { code: 'APPOINTMENT_NOT_FOUND' }
   | { code: 'SERVICE_NOT_FOUND' }
@@ -42,6 +43,7 @@ export const STATUS_BY_CODE: Record<
   ContentfulStatusCode
 > = {
   VALIDATION_ERROR: 400,
+  CLINIC_NOT_FOUND: 404,
   PROFESSIONAL_NOT_FOUND: 404,
   APPOINTMENT_NOT_FOUND: 404,
   SERVICE_NOT_FOUND: 404,
@@ -57,6 +59,7 @@ export const STATUS_BY_CODE: Record<
 
 const VALIDATION_MESSAGE = 'Dados inválidos.'
 const NOT_FOUND_MESSAGES = {
+  CLINIC_NOT_FOUND: 'Clínica não encontrada.',
   PROFESSIONAL_NOT_FOUND: 'Profissional não encontrado.',
   APPOINTMENT_NOT_FOUND: 'Consulta não encontrada.',
   SERVICE_NOT_FOUND: 'Serviço não encontrado.',
@@ -73,6 +76,7 @@ function errorBody(error: ApplicationError): ErrorBody {
           details: error.details,
         },
       }
+    case 'CLINIC_NOT_FOUND':
     case 'PROFESSIONAL_NOT_FOUND':
     case 'APPOINTMENT_NOT_FOUND':
     case 'SERVICE_NOT_FOUND':
