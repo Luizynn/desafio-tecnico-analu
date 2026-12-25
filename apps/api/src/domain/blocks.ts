@@ -4,13 +4,20 @@
 import {
   addDays,
   isRealDate,
+  lastFromWallClock,
   toWallClock,
   type LocalDate,
   type WallTime,
 } from './clinic-time'
 import type { Block, Clinic, Professional } from './entities'
 import { overlaps, type Interval } from './interval'
-import { wallBoundaryInstant } from './working-hours'
+import {
+  minutesToWallTime,
+  wallBoundaryInstant,
+  wallTimeToMinutes,
+} from './working-hours'
+
+const MINUTE_MS = 60_000
 
 export class InvalidBlockError extends Error {
   override name = 'InvalidBlockError'
@@ -60,8 +67,29 @@ function intervalOn(
     }
   return {
     start: wallBoundaryInstant(date, stretch.start, timeZone),
-    end: wallBoundaryInstant(date, stretch.end, timeZone),
+    end: stretchEnd(date, stretch.end, timeZone),
   }
+}
+
+/**
+ * Fim de um trecho. Se o minuto antes do fim se repete (o relógio volta), o
+ * bloqueio pega as duas passagens: termina um minuto depois da última
+ * ocorrência desse minuto. Assim 01:00–01:30 no dia em que 01:00–01:59 se
+ * repete vai da primeira 01:00 até a segunda 01:30, e 00:30–01:00, que não tem
+ * minuto repetido, termina na primeira 01:00. Nos outros casos vale a regra do
+ * expediente (API-D-18, item 2).
+ */
+function stretchEnd(date: LocalDate, end: WallTime, timeZone: string): Date {
+  const minutes = wallTimeToMinutes(end)
+  if (minutes > 0) {
+    const lastMinute = lastFromWallClock(
+      date,
+      minutesToWallTime(minutes - 1),
+      timeZone,
+    )
+    if (lastMinute) return new Date(lastMinute.getTime() + MINUTE_MS)
+  }
+  return wallBoundaryInstant(date, end, timeZone)
 }
 
 /** O pedaço do bloqueio que se sobrepõe ao intervalo, ou null. */
